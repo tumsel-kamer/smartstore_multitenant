@@ -19,9 +19,9 @@
                         <i class="fas fa-shopping-cart me-1"></i>Ventes
                     </a>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-plus me-2"></i>Nouvelle vente</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-list me-2"></i>Liste des ventes</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-undo me-2"></i>Retours</a></li>
+                        <li><a class="dropdown-item" href="{{ route('sales.create') }}"><i class="fas fa-plus me-2"></i>Nouvelle vente</a></li>
+                        <li><a class="dropdown-item" href="{{ route('sales.index') }}"><i class="fas fa-list me-2"></i>Liste des ventes</a></li>
+                        <li><a class="dropdown-item" href="{{ route('sales.returns.index') }}"><i class="fas fa-undo me-2"></i>Retours</a></li>
                     </ul>
                 </li>
                 <li class="nav-item dropdown">
@@ -54,7 +54,14 @@
                         <li><a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i>Paramètres</a></li>
                         <li><a class="dropdown-item" href="#"><i class="fas fa-user me-2"></i>Profil</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-sign-out-alt me-2"></i>Déconnexion</a></li>
+                        <li>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="dropdown-item">
+                                    <i class="fas fa-sign-out-alt me-2"></i>Déconnexion
+                                </button>
+                            </form>
+                        </li>
                     </ul>
                 </li>
             </ul>

@@ -100,4 +100,9 @@ class Product extends Model
     {
         return $query->where('quantity', '<=', 0);
     }
+
+    public function returns()
+{
+    return $this->hasMany(SaleReturn::class);
+}
 }
