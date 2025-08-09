@@ -19,8 +19,25 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-// Authentication Routes - Add these if using Laravel Breeze/UI
-require __DIR__.'/auth.php';
+// Authentication Routes
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+
+Route::get('/login', [AuthenticatedSessionController::class, 'create'])
+    ->middleware('guest')
+    ->name('login');
+
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+    ->middleware('guest');
+
+Route::get('/register', [AuthenticatedSessionController::class, 'createRegistration'])
+    ->middleware('guest')
+    ->name('register');
+
+Route::post('/register', [AuthenticatedSessionController::class, 'storeRegistration'])
+    ->middleware('guest');
+
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->name('logout');
 
 // Root redirect
 Route::get('/', function () {
