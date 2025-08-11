@@ -33,6 +33,7 @@ class DashboardController extends Controller
             'returnsTodayCount'    => $dashboardData['returnsTodayCount'] ?? 0,
             'returnsThisMonthCount'=> $dashboardData['returnsThisMonthCount'] ?? 0,
             'recentSales'          => $dashboardData['recentSales'] ?? collect(),
+            'topSellingProducts'   => $dashboardData['topSellingProducts'] ?? collect(),
             // ajoute les autres variables nécessaires ici
         ]);
     }
