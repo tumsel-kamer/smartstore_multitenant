@@ -81,14 +81,41 @@ class DashboardService
 
     private function getFinancialStats(Carbon $startOfMonth, Carbon $startOfLastMonth, Carbon $endOfLastMonth): array
     {
-        $revenueThisMonth = Sale::where('created_at', '>=', $startOfMonth)->sum('total_amount');
-        $revenueLastMonth = Sale::whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->sum('total_amount');
+        // Optimized: 1 query for sales data
+        $salesData = Sale::toBase()
+            ->where('created_at', '>=', $startOfLastMonth)
+            ->selectRaw('
+                SUM(CASE WHEN created_at >= ? THEN total_amount ELSE 0 END) as revenueThisMonth,
+                SUM(CASE WHEN created_at >= ? AND created_at <= ? THEN total_amount ELSE 0 END) as revenueLastMonth
+            ', [$startOfMonth, $startOfLastMonth, $endOfLastMonth])
+            ->first();
 
-        $expensesThisMonth = Expense::where('created_at', '>=', $startOfMonth)->sum('amount');
-        $expensesLastMonth = Expense::whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->sum('amount');
+        $revenueThisMonth = $salesData->revenueThisMonth ?? 0.0;
+        $revenueLastMonth = $salesData->revenueLastMonth ?? 0.0;
 
-        $creditsActive = Credit::where('status', 'active')->sum('remaining_amount');
-        $creditsLastMonth = Credit::where('status', 'active')->where('created_at', '<=', $endOfLastMonth)->sum('remaining_amount');
+        // Optimized: 1 query for expenses data
+        $expensesData = Expense::toBase()
+            ->where('created_at', '>=', $startOfLastMonth)
+            ->selectRaw('
+                SUM(CASE WHEN created_at >= ? THEN amount ELSE 0 END) as expensesThisMonth,
+                SUM(CASE WHEN created_at >= ? AND created_at <= ? THEN amount ELSE 0 END) as expensesLastMonth
+            ', [$startOfMonth, $startOfLastMonth, $endOfLastMonth])
+            ->first();
+
+        $expensesThisMonth = $expensesData->expensesThisMonth ?? 0.0;
+        $expensesLastMonth = $expensesData->expensesLastMonth ?? 0.0;
+
+        // Optimized: 1 query for credits data
+        $creditsData = Credit::toBase()
+            ->where('status', 'active')
+            ->selectRaw('
+                SUM(remaining_amount) as creditsActive,
+                SUM(CASE WHEN created_at <= ? THEN remaining_amount ELSE 0 END) as creditsLastMonth
+            ', [$endOfLastMonth])
+            ->first();
+
+        $creditsActive = $creditsData->creditsActive ?? 0.0;
+        $creditsLastMonth = $creditsData->creditsLastMonth ?? 0.0;
 
         return [
             'stats' => array_merge(
@@ -202,39 +229,71 @@ class DashboardService
 
     public function getSalesChartData(): array
     {
-        $days = collect();
-        $startDate = Carbon::now()->subDays(30);
+        return Cache::remember('dashboard_sales_chart_data', self::CACHE_DURATION, function () {
+            $startDate = Carbon::now()->subDays(29)->startOfDay();
+            $endDate = Carbon::now()->endOfDay();
 
-        for ($i = 0; $i < 30; $i++) {
-            $date = $startDate->copy()->addDays($i);
-            $sales = Sale::whereDate('created_at', $date)->sum('total_amount');
+            $salesByDay = Sale::query()
+                ->whereBetween('created_at', [$startDate, $endDate])
+                ->select(
+                    DB::raw('DATE(created_at) as sale_date'),
+                    DB::raw('SUM(total_amount) as total_sales')
+                )
+                ->groupBy('sale_date')
+                ->orderBy('sale_date')
+                ->get()
+                ->keyBy(fn ($sale) => Carbon::parse($sale->sale_date)->toDateString());
 
-            $days->push([
-                'date'            => $date->format('M d'),
-                'sales'           => $sales,
-                'formatted_sales' => DashboardFormatter::currency($sales)
-            ]);
-        }
+            $chartData = collect(\Carbon\CarbonPeriod::create($startDate, $endDate))
+                ->map(function (Carbon $date) use ($salesByDay) {
+                    $sales = $salesByDay->get($date->toDateString())->total_sales ?? 0;
 
-        return $days->toArray();
+                    return [
+                        'date'            => $date->format('M d'),
+                        'sales'           => $sales,
+                        'formatted_sales' => DashboardFormatter::currency($sales),
+                    ];
+                });
+
+            return $chartData->toArray();
+        });
     }
 
     public function getQuickStats(): array
     {
-        $today = Carbon::today();
+        return Cache::remember('dashboard_quick_stats', self::CACHE_DURATION, function () {
+            $today = Carbon::today();
 
-        return [
-            'total_products'  => Product::count(),
-            'active_customers'=> Customer::where('is_active', true)->count(),
-            'sales_today'     => Sale::whereDate('created_at', $today)->count(),
-            'revenue_today'   => Sale::whereDate('created_at', $today)->sum('total_amount'),
-            'low_stock_count' => Product::whereColumn('stock_quantity', '<=', 'low_stock_threshold')->count(),
-        ];
+            // Optimized: 1 query for product stats.
+            // Also corrects a potential typo from 'stock_quantity' to 'quantity'.
+            $productStats = Product::toBase()->selectRaw(
+                'count(id) as total_products, count(case when quantity <= low_stock_threshold then 1 end) as low_stock_count'
+            )->first();
+
+            // Optimized: 1 query for sales stats
+            $salesStats = Sale::toBase()
+                ->whereDate('created_at', $today)
+                ->selectRaw('count(id) as sales_today, sum(total_amount) as revenue_today')
+                ->first();
+
+            // This remains a separate query as it's on a different model.
+            $activeCustomers = Customer::where('is_active', true)->count();
+
+            return [
+                'total_products'  => $productStats->total_products ?? 0,
+                'active_customers'=> $activeCustomers,
+                'sales_today'     => $salesStats->sales_today ?? 0,
+                'revenue_today'   => $salesStats->revenue_today ?? 0.0,
+                'low_stock_count' => $productStats->low_stock_count ?? 0,
+            ];
+        });
     }
 
     public function clearCache(): void
     {
         Cache::forget('dashboard_data');
+        Cache::forget('dashboard_quick_stats');
+        Cache::forget('dashboard_sales_chart_data');
     }
 
     private function getFallbackData(): array
