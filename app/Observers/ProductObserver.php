@@ -15,7 +15,9 @@ class ProductObserver
     public function created(Product $product): void
     {
         if (class_exists(Activity::class)) {
-            Activity::createProductActivity($product);
+            Activity::record(ActivityType::ProductAdd, $product, [
+                'description' => $product->name,
+            ]);
         }
     }
 
@@ -28,8 +30,9 @@ class ProductObserver
             // Check for low stock (using 'quantity' as defined in the Product model)
             if ($product->quantity <= $product->low_stock_threshold && 
                 $product->wasChanged('quantity')) {
-                
-                Activity::createLowStockActivity($product);
+                Activity::record(ActivityType::LowStockAlert, $product, [
+                    'description' => $product->name . ' (Stock: ' . $product->quantity . ')',
+                ]);
             }
 
             // Log stock updates
@@ -37,16 +40,11 @@ class ProductObserver
                 $oldStock = $product->getOriginal('quantity');
                 $newStock = $product->quantity;
                 $difference = $newStock - $oldStock;
-                
-                Activity::create([
-                    'title' => 'Stock mis à jour',
+
+                Activity::record(ActivityType::StockUpdate, $product, [
                     'description' => $product->name . ' - Stock: ' . $oldStock . ' → ' . $newStock,
                     'icon' => $difference > 0 ? 'fas fa-plus-circle' : 'fas fa-minus-circle',
                     'icon_color' => $difference > 0 ? '#28a745' : '#dc3545',
-                    'type' => ActivityType::StockUpdate,
-                    'related_id' => $product->id,
-                    'related_type' => Product::class,
-                    'user_id' => Auth::id(),
                     'metadata' => [
                         'old_stock' => $oldStock,
                         'new_stock' => $newStock,
