@@ -31,7 +31,7 @@ class PruneActivityLogCommand extends Command
 
         if ($days <= 0) {
             $this->error('The --days option must be a positive number.');
-            return Command::FAILURE;
+            return self::FAILURE;
         }
 
         $this->info("This command will delete activity logs older than {$days} days.");
@@ -39,7 +39,7 @@ class PruneActivityLogCommand extends Command
         if (!$this->option('force')) {
             if (!$this->confirm('Do you wish to continue?')) {
                 $this->info('Operation cancelled.');
-                return Command::SUCCESS;
+                return self::SUCCESS;
             }
         }
 
@@ -55,6 +55,6 @@ class PruneActivityLogCommand extends Command
             $this->info('No old activity logs to prune.');
         }
 
-        return Command::SUCCESS;
+        return self::SUCCESS;
     }
 }
