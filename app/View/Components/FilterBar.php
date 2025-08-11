@@ -12,6 +12,8 @@ class FilterBar extends Component
     public ?string $search;
     public ?string $categoryId;
     public ?string $stockStatus;
+    public ?string $dateFrom;
+    public ?string $dateTo;
     public bool $isFiltered;
 
     /**

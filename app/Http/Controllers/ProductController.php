@@ -19,8 +19,6 @@ class ProductController extends Controller
      */
     public function index(Request $request): View
     {
-        $search = $request->input('search');
-        $categoryId = $request->input('category_id');
         $sortBy = $request->input('sort_by', 'created_at');
         $sortDirection = $request->input('sort_direction', 'desc');
 
@@ -29,25 +27,38 @@ class ProductController extends Controller
         if (!in_array($sortBy, $sortableColumns)) {
             $sortBy = 'created_at';
         }
-
         if (!in_array(strtolower($sortDirection), ['asc', 'desc'])) {
             $sortDirection = 'desc';
         }
 
-        $query = Product::with('category');
+        $query = Product::query()
+            ->with('category')
+            // Apply search filter
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->input('search');
+                $q->where(function ($subQuery) use ($search) {
+                    $subQuery->where('name', 'like', "%{$search}%")
+                             ->orWhere('sku', 'like', "%{$search}%")
+                             ->orWhere('description', 'like', "%{$search}%");
+                });
+            })
+            // Apply category filter
+            ->when($request->filled('category_id'), function ($q) use ($request) {
+                $q->where('category_id', $request->input('category_id'));
+            })
+            // Apply stock status filter
+            ->when($request->filled('stock_status'), function ($q) use ($request) {
+                if ($request->input('stock_status') === 'in_stock') {
+                    $q->where('quantity', '>', 0);
+                } elseif ($request->input('stock_status') === 'out_of_stock') {
+                    $q->where('quantity', '<=', 0);
+                }
+            })
+            // Apply date range filter
+            ->when($request->filled('date_from'), fn($q) => $q->whereDate('stock_entry_date', '>=', $request->input('date_from')))
+            ->when($request->filled('date_to'), fn($q) => $q->whereDate('stock_entry_date', '<=', $request->input('date_to')));
 
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('sku', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
-
-        if ($categoryId) {
-            $query->where('category_id', $categoryId);
-        }
-
+        // Apply sorting
         if ($sortBy === 'category_name') {
             $query->select('products.*') // Avoid ambiguous 'id' column
                   ->join('categories', 'products.category_id', '=', 'categories.id')
@@ -56,11 +67,11 @@ class ProductController extends Controller
             $query->orderBy($sortBy, $sortDirection);
         }
 
-        $products = $query->paginate(10)->withQueryString();
+        $products = $query->paginate(15)->withQueryString();
         $categories = Category::orderBy('name')->get();
 
-        // Pass all necessary data to the view
-        return view('products.index', compact('products', 'categories', 'search', 'categoryId', 'sortBy', 'sortDirection'));
+        // The view components get their state from the request, so no need to pass filter/sort variables.
+        return view('products.index', compact('products', 'categories'));
     }
 
     /**
