@@ -108,93 +108,34 @@ class Activity extends Model
     }
 
     /**
-     * Create a new sale activity
+     * Record a new activity.
+     *
+     * @param  \App\Enums\ActivityType  $type
+     * @param  \Illuminate\Database\Eloquent\Model|null  $relatedModel
+     * @param  array<string, mixed>  $overrides
+     * @return self
      */
-    public static function createSaleActivity($sale, $user = null)
+    public static function record(ActivityType $type, ?Model $relatedModel = null, array $overrides = []): self
     {
-        return self::create([
-            'title' => 'Nouvelle vente #' . $sale->id,
-            'description' => 'Vente de ' . $sale->items->count() . ' produit(s)',
-            'icon' => 'fas fa-shopping-cart',
-            'icon_color' => '#28a745',
-            'amount' => $sale->total_amount,
-            'amount_color' => 'text-success',
-            'type' => ActivityType::Sale,
-            'related_id' => $sale->id,
-            'related_type' => Sale::class,
-            'user_id' => ($user && $user->id) ? $user->id : Auth::id(),
-        ]);
-    }
+        $metadata = $type->getMetadata();
 
-    /**
-     * Create a new return activity
-     */
-    public static function createReturnActivity($return, $user = null)
-    {
-        return self::create([
-            'title' => 'Retour de produit',
-            'description' => 'Retour effectué pour la vente #' . $return->sale_id,
-            'icon' => 'fas fa-undo',
-            'icon_color' => '#dc3545',
-            'amount' => -$return->refund_amount,
-            'amount_color' => 'text-danger',
-            'type' => ActivityType::Return,
-            'related_id' => $return->id,
-            'related_type' => SaleReturn::class,
-            'user_id' => ($user && $user->id) ? $user->id : Auth::id(),
-        ]);
-    }
-
-    /**
-     * Create a new product activity
-     */
-    public static function createProductActivity($product, $user = null)
-    {
-        return self::create([
-            'title' => 'Nouveau produit ajouté',
-            'description' => $product->name,
-            'icon' => 'fas fa-box',
-            'icon_color' => '#007bff',
-            'type' => ActivityType::ProductAdd,
-            'related_id' => $product->id,
-            'related_type' => Product::class,
-            'user_id' => ($user && $user->id) ? $user->id : Auth::id(),
-        ]);
-    }
-
-    /**
-     * Create a low stock alert activity
-     */
-    public static function createLowStockActivity($product, $user = null)
-    {
-        return self::create([
-            'title' => 'Alerte stock faible',
-            'description' => $product->name . ' (Stock: ' . $product->quantity . ')',
-            'icon' => 'fas fa-exclamation-triangle',
-            'icon_color' => '#ffc107',
-            'type' => ActivityType::LowStockAlert,
-            'related_id' => $product->id,
-            'related_type' => Product::class,
-            'user_id' => ($user && $user->id) ? $user->id : Auth::id(),
-        ]);
-    }
-
-    /**
-     * Create a new customer activity
-     */
-    public static function createCustomerActivity(Customer $customer, array $overrides = [])
-    {
-        $metadata = ActivityType::CustomerAdd->getMetadata();
-
-        return self::create(array_merge([
+        $data = [
             'title'        => $metadata['title'],
-            'description'  => $customer->name,
             'icon'         => $metadata['icon'],
             'icon_color'   => $metadata['color'],
-            'type'         => ActivityType::CustomerAdd,
-            'related_id'   => $customer->id,
-            'related_type' => get_class($customer),
+            'type'         => $type,
             'user_id'      => Auth::id(),
-        ], $overrides));
+        ];
+
+        if ($relatedModel) {
+            $data['related_id'] = $relatedModel->getKey();
+            $data['related_type'] = $relatedModel->getMorphClass();
+        }
+
+        // Merge defaults with any overrides provided by the caller.
+        // Overrides will take precedence.
+        $attributes = array_merge($data, $overrides);
+
+        return self::create($attributes);
     }
 }
