@@ -15,6 +15,9 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1>Liste des Produits</h1>
         <div class="btn-group">
+            <a href="{{ route('products.trashed') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-trash-alt me-2"></i>Corbeille
+            </a>
             <a href="{{ route('inventory-adjustments.create') }}" class="btn btn-outline-secondary">
                 <i class="fas fa-exchange-alt me-2"></i>Ajustement de Stock
             </a>
@@ -26,6 +29,13 @@
 
     @if ($message = Session::get('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ $message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if ($message = Session::get('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
             {{ $message }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
