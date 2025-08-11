@@ -29,7 +29,9 @@ class FilterBar extends Component
         $this->search = request('search');
         $this->categoryId = request('category_id');
         $this->stockStatus = request('stock_status');
-        $this->isFiltered = $this->search || $this->categoryId || $this->stockStatus;
+        $this->dateFrom = request('date_from');
+        $this->dateTo = request('date_to');
+        $this->isFiltered = $this->search || $this->categoryId || $this->stockStatus || $this->dateFrom || $this->dateTo;
     }
 
     /**
