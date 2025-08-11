@@ -6,6 +6,8 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Services\InventoryService;
+use App\Services\SaleStatisticsService;
+use App\Http\Requests\StoreSaleRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -18,29 +20,10 @@ class SaleController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): View
+    public function index(SaleStatisticsService $statisticsService): View
     {
-        // Calculate sales statistics
-        $today = Carbon::today();
-        $startOfMonth = Carbon::now()->startOfMonth();
-
-        // Optimized: Combine 4 stats queries into a single, index-friendly query.
-        $statsQuery = Sale::toBase()
-            ->where('created_at', '>=', $startOfMonth)
-            ->selectRaw('
-                count(id) as month_count,
-                sum(total_amount) as month_revenue,
-                count(case when created_at >= ? then 1 end) as today_count,
-                sum(case when created_at >= ? then total_amount else 0 end) as today_revenue
-            ', [$today, $today])
-            ->first();
-
-        $salesStats = [
-            'today_count'   => $statsQuery->today_count ?? 0,
-            'today_revenue' => $statsQuery->today_revenue ?? 0.0,
-            'month_count'   => $statsQuery->month_count ?? 0,
-            'month_revenue' => $statsQuery->month_revenue ?? 0.0,
-        ];
+        // Calculate sales statistics using the dedicated service
+        $salesStats = $statisticsService->calculateAll();
 
         // Fetch sales with items for performance (eager loading) and paginate
         $sales = Sale::with('items.product')->latest()->paginate(25);
@@ -53,26 +36,17 @@ class SaleController extends Controller
      */
     public function create(): View
     {
-        $products = Product::where('quantity', '>', 0)->orderBy('name')->get();
-        return view('sales.create', compact('products'));
+        // The product list is now fetched dynamically via an API call on the frontend.
+        // Pre-loading all products is no longer necessary.
+        return view('sales.create');
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, InventoryService $inventoryService): RedirectResponse
+    public function store(StoreSaleRequest $request, InventoryService $inventoryService): RedirectResponse
     {
-        $validated = $request->validate([
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
-            'items.*.price' => ['required', 'numeric', 'min:0'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'items.required' => 'Vous devez ajouter au moins un produit à la vente.',
-            'items.*.product_id.required' => 'Un produit est manquant.',
-            'items.*.quantity.min' => 'La quantité doit être d\'au moins 1.',
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
@@ -80,21 +54,13 @@ class SaleController extends Controller
             // Get all product IDs from the request
             $productIds = array_column($validated['items'], 'product_id');
             // Fetch all products at once and key by ID for easy access.
-            // lockForUpdate() prevents race conditions on stock levels during the transaction.
-            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
+            // lockForUpdate() is crucial to prevent race conditions on stock levels during the transaction.
+            Product::whereIn('id', $productIds)->lockForUpdate()->get();
 
-            // Check stock availability and calculate total amount
+            // Stock availability is already checked in StoreSaleRequest.
+            // We can now safely calculate the total amount.
             $totalAmount = 0;
             foreach ($validated['items'] as $item) {
-                $product = $products->get($item['product_id']);
-
-                if (!$product) {
-                    // This case should ideally not be hit due to 'exists:products,id' validation
-                    throw new \Exception("Produit avec ID {$item['product_id']} non trouvé.");
-                }
-                if ($product->quantity < $item['quantity']) {
-                    throw new \Exception("Stock insuffisant pour le produit : {$product->name}. Stock disponible : {$product->quantity}.");
-                }
                 $totalAmount += $item['quantity'] * $item['price'];
             }
 
@@ -140,7 +106,8 @@ class SaleController extends Controller
             
             return back()
                 ->withInput()
-                ->withErrors(['error' => $e->getMessage()]);
+                // Provide a user-friendly error message. The detailed error is logged.
+                ->withErrors(['error' => 'Une erreur est survenue lors de la création de la vente. ' . $e->getMessage()]);
         }
     }
 

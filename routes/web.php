@@ -51,6 +51,15 @@ Route::middleware(['auth'])->group(function () {
     
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        
+    // AJAX endpoints for dashboard data
+    Route::prefix('dashboard')->name('dashboard.')->group(function () {
+        Route::get('/data', [DashboardController::class, 'getData'])->name('data');
+        Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');
+        Route::get('/stats', [DashboardController::class, 'getQuickStats'])->name('stats');
+        Route::post('/refresh-cache', [DashboardController::class, 'refreshCache'])->name('refresh-cache');
+        Route::get('/export', [DashboardController::class, 'export'])->name('export');
+    });
 
     // Trashed products route
     // This route should be defined after the dashboard route to avoid conflicts
@@ -88,6 +97,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Sales Routes - Define AFTER returns routes
     Route::resource('sales', SaleController::class)->except(['edit', 'update']);
+    Route::get('/sales/export', [SaleController::class, 'export'])->name('sales.export');
 
     // Inventory Adjustment Routes
     Route::resource('inventory-adjustments', InventoryAdjustmentController::class)
