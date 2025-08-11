@@ -68,6 +68,7 @@ class InventoryService
 
             $movementsToCreate = [];
             $now = now();
+            $authUserId = $userId ?? Auth::id();
 
             foreach ($adjustments as $adjustment) {
                 $product = $products->get($adjustment['product_id']);
@@ -85,12 +86,26 @@ class InventoryService
                     throw new \InvalidArgumentException("Insufficient stock for product ID {$product->id} ({$product->name}).");
                 }
 
-                // Update product quantity and save
-                $product->quantity = $quantityAfter;
-                $product->save();
+                // This will run one update query per product, but it's safe within the transaction.
+                $product->update(['quantity' => $quantityAfter]);
 
-                // Create the immutable movement record using the existing single-movement logic
-                $this->recordMovement($product, $quantityChange, $adjustment['type'], $adjustment['reason'] ?? null, $userId);
+                // Prepare movement data for a single bulk insert.
+                $movementsToCreate[] = [
+                    'product_id'      => $product->id,
+                    'type'            => $adjustment['type'],
+                    'quantity_change' => $quantityChange,
+                    'quantity_before' => $quantityBefore,
+                    'quantity_after'  => $quantityAfter,
+                    'reason'          => $adjustment['reason'] ?? null,
+                    'user_id'         => $authUserId,
+                    'created_at'      => $now,
+                    'updated_at'      => $now,
+                ];
+            }
+
+            // Perform a single bulk insert for all movements, which is much more efficient.
+            if (!empty($movementsToCreate)) {
+                InventoryMovement::insert($movementsToCreate);
             }
         });
     }
