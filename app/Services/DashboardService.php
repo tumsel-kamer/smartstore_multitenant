@@ -59,13 +59,23 @@ class DashboardService
             ', [$today, $today])
             ->first();
 
+        // Optimized: Combine two queries for returns into one.
+        // Using a date range (`>=`) is more index-friendly than `whereDate`.
+        $returnsData = SaleReturn::toBase()
+            ->where('created_at', '>=', $startOfMonth)
+            ->selectRaw('
+                count(id) as returnsThisMonthCount,
+                count(case when created_at >= ? then 1 end) as returnsTodayCount
+            ', [$today])
+            ->first();
+
         return [
             'salesTodayCount'      => $salesData->salesTodayCount ?? 0,
             'salesTodayValue'      => $salesData->salesTodayValue ?? 0.0,
             'salesThisMonthCount'  => $salesData->salesThisMonthCount ?? 0,
             'salesThisMonthValue'  => $salesData->salesThisMonthValue ?? 0.0,
-            'returnsTodayCount'    => SaleReturn::whereDate('created_at', $today)->count(),
-            'returnsThisMonthCount'=> SaleReturn::where('created_at', '>=', $startOfMonth)->count(),
+            'returnsTodayCount'    => $returnsData->returnsTodayCount ?? 0,
+            'returnsThisMonthCount'=> $returnsData->returnsThisMonthCount ?? 0,
         ];
     }
 
