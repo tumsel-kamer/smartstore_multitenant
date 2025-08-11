@@ -6,7 +6,7 @@
 <header class="dashboard-header">
     <div class="container">
         <div class="welcome-section">
-            <h1>Bienvenue, Admin!</h1>
+            <h1>Bienvenue, {{ Auth::user()->name ?? 'Admin' }}!</h1>
             <p class="subtitle">Voici un aperçu de votre activité aujourd'hui.</p>
         </div>
     </div>
@@ -62,12 +62,9 @@
         <div class="col-lg-8 mb-4">
             <!-- Sales Chart -->
             <div class="card chart-container mb-4">
-                <div class="card-body">
-                    <h5 class="card-title">Performance des Ventes</h5>
-                    <div class="chart-placeholder">
-                        <i class="fas fa-chart-area fa-3x mb-2"></i>
-                        <p>Le graphique des ventes sera affiché ici.</p>
-                    </div>
+                <div class="card-body" style="height: 350px;">
+                    <h5 class="card-title">Performance des Ventes (30 derniers jours)</h5>
+                    <canvas id="salesChart"></canvas>
                 </div>
             </div>
 
@@ -75,10 +72,10 @@
             <div class="quick-actions">
                 <h5 class="mb-3">Actions Rapides</h5>
                 <div class="row">
-                    <div class="col-md-6"><a href="#" class="action-btn"><i class="fas fa-plus-circle text-success"></i> Nouvelle Vente</a></div>
-                    <div class="col-md-6"><a href="#" class="action-btn"><i class="fas fa-box text-primary"></i> Ajouter Produit</a></div>
-                    <div class="col-md-6"><a href="#" class="action-btn"><i class="fas fa-user-plus text-info"></i> Nouveau Client</a></div>
-                    <div class="col-md-6"><a href="#" class="action-btn"><i class="fas fa-file-alt text-secondary"></i> Générer Rapport</a></div>
+                    <div class="col-md-6"><a href="{{ route('sales.create') }}" class="action-btn"><i class="fas fa-plus-circle text-success"></i> Nouvelle Vente</a></div>
+                    <div class="col-md-6"><a href="{{ route('products.create') }}" class="action-btn"><i class="fas fa-box text-primary"></i> Ajouter Produit</a></div>
+                    <div class="col-md-6"><a href="{{ route('inventory-adjustments.create') }}" class="action-btn"><i class="fas fa-exchange-alt text-info"></i> Ajustement de Stock</a></div>
+                    <div class="col-md-6"><a href="{{ route('sales.returns.index') }}" class="action-btn"><i class="fas fa-undo text-warning"></i> Gérer les retours</a></div>
                 </div>
             </div>
         </div>
@@ -107,46 +104,45 @@
             </div>
 
             <!-- System Status -->
+            @if(isset($systemStatus))
             <div class="alert-card mb-4">
                 <h5 class="mb-3">Statut du Système</h5>
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span>Serveur API</span>
-                    <span class="status-indicator status-online">En ligne</span>
+                    <span class="status-indicator {{ $systemStatus['api_status'] === 'online' ? 'status-online' : 'status-offline' }}">{{ ucfirst($systemStatus['api_status']) }}</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span>Base de données</span>
-                    <span class="status-indicator status-online">Connectée</span>
+                    <span class="status-indicator {{ $systemStatus['database_status'] === 'online' ? 'status-online' : 'status-offline' }}">{{ $systemStatus['database_status'] === 'online' ? 'Connectée' : 'Déconnectée' }}</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center">
                     <span>Tâches en file d'attente</span>
-                    <span class="status-indicator status-warning">3 en attente</span>
+                    @php
+                        $queueStatusClass = $systemStatus['queue_jobs_count'] > 10 ? 'status-critical' : ($systemStatus['queue_jobs_count'] > 0 ? 'status-warning' : 'status-online');
+                    @endphp
+                    <span class="status-indicator {{ $queueStatusClass }}">{{ $systemStatus['queue_jobs_count'] }} en attente</span>
                 </div>
             </div>
+            @endif
 
             <!-- Low Stock Alerts -->
             <div class="alert-card">
                 <h5 class="mb-3">Alertes de Stock Faible</h5>
-                <div class="low-stock-item">
-                    <div class="stock-info">
-                        <div class="stock-name">Clavier Gamer RGB</div>
-                        <div class="stock-level">Seulement 2 restants</div>
+                @forelse($lowStockProducts ?? [] as $product)
+                    <a href="{{ route('products.show', $product) }}" class="text-decoration-none text-dark">
+                        <div class="low-stock-item">
+                            <div class="stock-info">
+                                <div class="stock-name">{{ $product->name }}</div>
+                                <div class="stock-level">Seulement {{ $product->quantity }} restant(s)</div>
+                            </div>
+                            <span class="stock-badge {{ $product->quantity <= 2 ? 'stock-critical' : 'stock-low' }}">{{ $product->quantity <= 2 ? 'Critique' : 'Faible' }}</span>
+                        </div>
+                    </a>
+                @empty
+                    <div class="text-center text-muted p-2">
+                        <p class="mb-0">Aucun produit en stock faible.</p>
                     </div>
-                    <span class="stock-badge stock-critical">Critique</span>
-                </div>
-                <div class="low-stock-item">
-                    <div class="stock-info">
-                        <div class="stock-name">Souris sans fil Pro</div>
-                        <div class="stock-level">Seulement 8 restants</div>
-                    </div>
-                    <span class="stock-badge stock-low">Faible</span>
-                </div>
-                <div class="low-stock-item">
-                    <div class="stock-info">
-                        <div class="stock-name">Écran 27" 4K</div>
-                        <div class="stock-level">Seulement 5 restants</div>
-                    </div>
-                    <span class="stock-badge stock-low">Faible</span>
-                </div>
+                @endforelse
             </div>
         </div>
     </div>
