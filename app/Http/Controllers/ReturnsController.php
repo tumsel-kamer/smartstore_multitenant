@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreSaleReturnRequest;
 use Illuminate\Http\Request;
 use App\Models\Sale;
 use App\Models\SaleReturn;
@@ -58,47 +59,20 @@ class ReturnsController extends Controller
     /**
      * Store a new return
      */
-    public function store(Request $request)
+    public function store(StoreSaleReturnRequest $request)
     {
-        $request->validate([
-            'sale_id' => 'required|exists:sales,id',
-            'product_id' => 'required|exists:products,id',
-            'quantity_returned' => 'required|integer|min:1',
-            'reason' => 'required|string|max:500',
-            'refund_amount' => 'required|numeric|min:0'
-        ]);
-        
-        // Validate that the product exists in the sale
-        $sale = Sale::with('items')->find($request->sale_id);
-        
-        if (!$sale) {
-            return back()->withErrors(['sale_id' => 'Vente non trouvée.']);
-        }
-        
-        $saleItem = $sale->items->where('product_id', $request->product_id)->first();
-            
-        if (!$saleItem) {
-            return back()->withErrors(['product_id' => 'Ce produit ne fait pas partie de cette vente.']);
-        }
-        
-        // Validate quantity
-        $alreadyReturned = SaleReturn::where('sale_id', $request->sale_id)
-            ->where('product_id', $request->product_id)
-            ->where('status', '!=', 'rejected')
-            ->sum('quantity_returned');
-            
-        if ($alreadyReturned + $request->quantity_returned > $saleItem->quantity) {
-            return back()->withErrors(['quantity_returned' => 'Quantité de retour trop élevée.']);
-        }
-        
-        DB::transaction(function () use ($request) {
+        // The validation is now handled by StoreSaleReturnRequest.
+        // We can directly access the validated data.
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($validated) {
             // Create the return record
             $return = SaleReturn::create([
-                'sale_id' => $request->sale_id,
-                'product_id' => $request->product_id,
-                'quantity_returned' => $request->quantity_returned,
-                'reason' => $request->reason,
-                'refund_amount' => $request->refund_amount,
+                'sale_id' => $validated['sale_id'],
+                'product_id' => $validated['product_id'],
+                'quantity_returned' => $validated['quantity_returned'],
+                'reason' => $validated['reason'],
+                'refund_amount' => $validated['refund_amount'],
                 'status' => 'pending',
                 'processed_by' => Auth::id()
             ]);
@@ -165,9 +139,11 @@ class ReturnsController extends Controller
                 'total_amount' => $sale->total_amount
             ],
             'items' => $sale->items->map(function ($item) {
+                // Add a check for a soft-deleted product to prevent errors.
+                // If $item->product is null, we'll use a default string.
                 return [
                     'product_id' => $item->product_id,
-                    'product_name' => $item->product->name,
+                    'product_name' => $item->product ? $item->product->name : 'Produit supprimé',
                     'quantity_sold' => $item->quantity,
                     'unit_price' => $item->price_at_sale,
                     'total_price' => $item->total
