@@ -99,8 +99,9 @@ class DashboardService
     private function getProductStats(Carbon $startOfMonth): array
     {
         return [
-            'lowStockProducts' => Product::whereColumn('stock_quantity', '<=', 'low_stock_threshold')
-                ->orderBy('stock_quantity', 'asc')
+            // Note: Assumes 'low_stock_threshold' is a column on the products table.
+            'lowStockProducts' => Product::whereColumn('quantity', '<=', 'low_stock_threshold')
+                ->orderBy('quantity', 'asc')
                 ->limit(config('dashboard.low_stock_limit', 5))
                 ->get(),
             'topSellingProducts' => Product::select('products.name', 'products.id', DB::raw('SUM(sale_items.quantity) as total_sold'))
