@@ -51,24 +51,25 @@ class Sale extends Model
         static::created(function ($sale) {
             // Only create activity if the Activity model exists
             if (class_exists(Activity::class)) {
-                Activity::createSaleActivity($sale);
+                Activity::record(ActivityType::Sale, $sale, [
+                    'title' => 'Nouvelle vente #' . $sale->id,
+                    'description' => 'Vente de ' . $sale->items->count() . ' produit(s)',
+                    'amount' => $sale->total_amount,
+                    'amount_color' => 'text-success',
+                ]);
             }
         });
 
         // Update activity when sale is updated
         static::updated(function ($sale) {
             if (class_exists(Activity::class) && $sale->wasChanged('total_amount')) {
-                Activity::create([
+                Activity::record(ActivityType::Sale, $sale, [
                     'title' => 'Vente modifiée #' . $sale->id,
                     'description' => 'Montant mis à jour: ' . number_format($sale->total_amount, 2) . ' €',
                     'icon' => 'fas fa-edit',
                     'icon_color' => '#17a2b8',
                     'amount' => $sale->total_amount,
                     'amount_color' => 'text-info',
-                    'type' => ActivityType::Sale,
-                    'related_id' => $sale->id,
-                    'related_type' => self::class,
-                    'user_id' => Auth::id(),
                 ]);
             }
         });
