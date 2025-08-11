@@ -13,6 +13,16 @@
 </header>
 
 <div class="container">
+    {{-- Alert for Fallback Data --}}
+    @if(isset($error) && $error)
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <strong>Attention:</strong> 
+            {{ $message ?? 'Les données du tableau de bord n\'ont pas pu être chargées. Les informations affichées peuvent être incomplètes ou obsolètes.' }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
     <!-- Stats Cards -->
     <div class="row mb-4">
         {{-- Customers Card --}}
