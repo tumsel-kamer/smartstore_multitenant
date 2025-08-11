@@ -46,11 +46,21 @@ class DashboardService
 
     private function getSalesStats(Carbon $today, Carbon $startOfMonth, Carbon $startOfLastMonth, Carbon $endOfLastMonth): array
     {
+        $salesData = Sale::toBase()
+            ->where('created_at', '>=', $startOfMonth)
+            ->selectRaw('
+                count(id) as salesThisMonthCount,
+                sum(total_amount) as salesThisMonthValue,
+                count(case when created_at >= ? then 1 end) as salesTodayCount,
+                sum(case when created_at >= ? then total_amount else 0 end) as salesTodayValue
+            ', [$today, $today])
+            ->first();
+
         return [
-            'salesTodayCount'      => Sale::whereDate('created_at', $today)->count(),
-            'salesTodayValue'      => Sale::whereDate('created_at', $today)->sum('total_amount'),
-            'salesThisMonthCount'  => Sale::where('created_at', '>=', $startOfMonth)->count(),
-            'salesThisMonthValue'  => Sale::where('created_at', '>=', $startOfMonth)->sum('total_amount'),
+            'salesTodayCount'      => $salesData->salesTodayCount ?? 0,
+            'salesTodayValue'      => $salesData->salesTodayValue ?? 0.0,
+            'salesThisMonthCount'  => $salesData->salesThisMonthCount ?? 0,
+            'salesThisMonthValue'  => $salesData->salesThisMonthValue ?? 0.0,
             'returnsTodayCount'    => SaleReturn::whereDate('created_at', $today)->count(),
             'returnsThisMonthCount'=> SaleReturn::where('created_at', '>=', $startOfMonth)->count(),
         ];
