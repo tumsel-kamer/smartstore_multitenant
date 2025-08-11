@@ -1,10 +1,12 @@
 <?php
+// app/Models/User.php
 
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Authenticatable
 {
@@ -13,10 +15,11 @@ class User extends Authenticatable
     /**
      * The attributes that are mass assignable.
      *
-     * @var list<string>
+     * @var array<int, string>
      */
     protected $fillable = [
         'name',
+        'username', // Nouveau champ pour connexion flexible
         'email',
         'password',
     ];
@@ -24,7 +27,7 @@ class User extends Authenticatable
     /**
      * The attributes that should be hidden for serialization.
      *
-     * @var list<string>
+     * @var array<int, string>
      */
     protected $hidden = [
         'password',
@@ -42,5 +45,33 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Relations avec le système de ventes
+     */
+    
+    /**
+     * Get all sales recorded by this user
+     */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class);
+    }
+
+    /**
+     * Get all returns processed by this user
+     */
+    public function processedReturns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class, 'processed_by');
+    }
+
+    /**
+     * Accessor pour obtenir le nom d'affichage (username ou name)
+     */
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->username ?? $this->name ?? $this->email;
     }
 }

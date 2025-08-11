@@ -1,7 +1,6 @@
 @extends('layouts.app')
 
 @section('title', 'Gestion des Catégories')
-
 @section('content')
 <div class="container-fluid">
     <div class="row">
@@ -49,7 +48,7 @@
                                         <th class="border-0 ps-4">Nom</th>
                                         <th class="border-0">Description</th>
                                         <th class="border-0">Statut</th>
-                                        <th class="border-0">Nombre de Produits</th>
+                                        <th class="border-0">Nombre de types</th>
                                         <th class="border-0">Date de Création</th>
                                         <th class="border-0 text-center">Actions</th>
                                     </tr>

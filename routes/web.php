@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 // Authentication Routes
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\RegisteredUserController;
 
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])
     ->middleware('guest')
@@ -29,11 +30,11 @@ Route::get('/login', [AuthenticatedSessionController::class, 'create'])
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])
     ->middleware('guest');
 
-Route::get('/register', [AuthenticatedSessionController::class, 'createRegistration'])
+Route::get('/register', [RegisteredUserController::class, 'create'])
     ->middleware('guest')
     ->name('register');
 
-Route::post('/register', [AuthenticatedSessionController::class, 'storeRegistration'])
+Route::post('/register', [RegisteredUserController::class, 'store'])
     ->middleware('guest');
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
@@ -81,5 +82,27 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('/products/search', [ProductController::class, 'searchApi'])->name('products.search');
         // Add other API routes here as needed
+    });
+
+    // In routes/web.php - Dashboard routes
+    Route::middleware(['auth'])->group(function () {
+        // Main dashboard
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+            
+        // AJAX endpoints for dashboard data
+        Route::prefix('dashboard')->name('dashboard.')->group(function () {
+            Route::get('/data', [DashboardController::class, 'getData'])->name('data');
+            Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');
+            Route::get('/stats', [DashboardController::class, 'getQuickStats'])->name('stats');
+            Route::post('/refresh-cache', [DashboardController::class, 'refreshCache'])->name('refresh-cache');
+            Route::get('/export', [DashboardController::class, 'export'])->name('export');
+        });
+    });
+
+    // Alternative API routes (in routes/api.php)
+    Route::middleware(['auth:sanctum'])->prefix('v1')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'getData']);
+        Route::get('/dashboard/chart', [DashboardController::class, 'getSalesChart']);
+        Route::get('/dashboard/stats', [DashboardController::class, 'getQuickStats']);
     });
 });
