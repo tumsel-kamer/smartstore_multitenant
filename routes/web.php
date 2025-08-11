@@ -58,8 +58,14 @@ Route::middleware(['auth'])->group(function () {
  
     // Define the route for restoring trashed products
     Route::post('products/{product}/restore', [ProductController::class, 'restore'])
-        ->name('products.restore');
-        
+        ->name('products.restore')
+        ->withTrashed();
+
+    // Define the route for permanently deleting trashed products
+    Route::delete('products/{product}/force-delete', [ProductController::class, 'forceDelete'])
+        ->name('products.forceDelete')
+        ->withTrashed();
+
     // Product Routes
     Route::resource('products', ProductController::class);
     Route::get('/products/{product}/inventory', [ProductController::class, 'inventory'])->name('products.inventory');
