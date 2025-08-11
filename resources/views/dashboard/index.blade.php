@@ -6,7 +6,7 @@
 <header class="dashboard-header">
     <div class="container">
         <div class="welcome-section">
-            <h1>Bienvenue, {{ Auth::user()->name ?? 'Admin' }}!</h1>
+            <h1>Bienvenue, {{ Auth::user()?->name ?? 'Admin' }}!</h1>
             <p class="subtitle">Voici un aperçu de votre activité aujourd'hui.</p>
         </div>
     </div>
@@ -139,15 +139,17 @@
             <div class="alert-card">
                 <h5 class="mb-3">Alertes de Stock Faible</h5>
                 @forelse($lowStockProducts ?? [] as $product)
-                    <a href="{{ route('products.show', $product) }}" class="text-decoration-none text-dark">
-                        <div class="low-stock-item">
-                            <div class="stock-info">
-                                <div class="stock-name">{{ $product->name }}</div>
-                                <div class="stock-level">Seulement {{ $product->quantity }} restant(s)</div>
+                    @if(is_object($product))
+                        <a href="{{ route('products.show', $product) }}" class="text-decoration-none text-dark">
+                            <div class="low-stock-item">
+                                <div class="stock-info">
+                                    <div class="stock-name">{{ $product->name }}</div>
+                                    <div class="stock-level">Seulement {{ $product->quantity }} restant(s)</div>
+                                </div>
+                                <span class="stock-badge {{ $product->quantity <= 2 ? 'stock-critical' : 'stock-low' }}">{{ $product->quantity <= 2 ? 'Critique' : 'Faible' }}</span>
                             </div>
-                            <span class="stock-badge {{ $product->quantity <= 2 ? 'stock-critical' : 'stock-low' }}">{{ $product->quantity <= 2 ? 'Critique' : 'Faible' }}</span>
-                        </div>
-                    </a>
+                        </a>
+                    @endif
                 @empty
                     <div class="text-center text-muted p-2">
                         <p class="mb-0">Aucun produit en stock faible.</p>
