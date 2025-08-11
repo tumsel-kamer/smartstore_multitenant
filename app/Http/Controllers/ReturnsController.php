@@ -163,7 +163,7 @@ class ReturnsController extends Controller
             'sale_link' => $return->sale_id ? route('sales.show', $return->sale_id) : '#',
             'product_name' => $return->product ? $return->product->name : 'Produit supprimé',
             'quantity_returned' => $return->quantity_returned,
-            'refund_amount' => number_format($return->refund_amount, 2) . ' €',
+            'refund_amount' => number_format((float) $return->refund_amount, 2) . ' €',
             'reason' => nl2br(e($return->reason)),
             'status' => $return->formatted_status,
             'status_class' => $return->status_badge_class,
