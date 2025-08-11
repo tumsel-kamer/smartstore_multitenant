@@ -153,9 +153,17 @@ class ProductController extends Controller
      */
     public function destroy(Product $product): RedirectResponse
     {
+        // To maintain data integrity, prevent deletion if the product is part of any sale.
+        // We check for the existence of related sale items.
+        if ($product->saleItems()->exists()) {
+            return redirect()->route('products.index')
+                ->with('error', 'Impossible de supprimer ce produit car il est inclus dans au moins une vente.');
+        }
+
         $product->delete();
 
-        return redirect()->route('products.index')->with('success', 'Produit supprimé avec succès!');
+        return redirect()->route('products.index')
+            ->with('success', 'Produit supprimé avec succès!');
     }
 
     /**
