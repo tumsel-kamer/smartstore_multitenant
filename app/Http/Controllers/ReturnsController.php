@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreSaleReturnRequest;
 use Illuminate\Http\Request;
 use App\Models\Sale;
+use App\Services\ReturnStatisticsService;
 use App\Models\SaleReturn;
 use App\Models\Product;
 use Carbon\Carbon;
@@ -17,43 +18,20 @@ class ReturnsController extends Controller
     /**
      * Display a listing of returns
      */
-    public function index()
+    public function index(ReturnStatisticsService $statisticsService)
     {
-        // Get returns statistics
-        $today = Carbon::today();
-        $thisMonth = Carbon::now()->startOfMonth();
-        
-        // Optimized: Combine multiple stats queries into one for better performance
-        $returnStats = SaleReturn::toBase()
-            ->selectRaw("
-                COUNT(id) as totalReturns,
-                SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as returnsThisMonth,
-                SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as returnsToday,
-                SUM(CASE WHEN created_at >= ? THEN refund_amount ELSE 0 END) as valueReturnedToday
-            ", [$thisMonth, $today, $today])
-            ->first();
-
-        $returnsToday = $returnStats->returnsToday ?? 0;
-        $valueReturnedToday = $returnStats->valueReturnedToday ?? 0.0;
-        $returnsThisMonth = $returnStats->returnsThisMonth ?? 0;
-        $totalReturns = $returnStats->totalReturns ?? 0;
-
-        // Calculate return rate (returns vs sales)
-        $totalSales = Sale::count();
-        $returnRate = $totalSales > 0 ? round(($totalReturns / $totalSales) * 100, 2) : 0;
+        // Calculate statistics using the dedicated service
+        $stats = $statisticsService->calculateAll();
         
         // Get recent returns with relationships
         $returns = SaleReturn::with(['sale', 'product'])
             ->orderBy('created_at', 'desc')
             ->paginate(15);
             
-        return view('sales.returns', compact(
-            'returns',
-            'returnsToday',
-            'valueReturnedToday',
-            'returnsThisMonth',
-            'returnRate'
-        ));
+        // Pass the returns collection and expand the stats array into individual
+        // variables for the view (e.g., $returnsToday, $returnRate, etc.).
+        return view('sales.returns', compact('returns'))
+            ->with($stats);
     }
     
     /**
