@@ -24,11 +24,22 @@ class SaleController extends Controller
         $today = Carbon::today();
         $startOfMonth = Carbon::now()->startOfMonth();
 
+        // Optimized: Combine 4 stats queries into a single, index-friendly query.
+        $statsQuery = Sale::toBase()
+            ->where('created_at', '>=', $startOfMonth)
+            ->selectRaw('
+                count(id) as month_count,
+                sum(total_amount) as month_revenue,
+                count(case when created_at >= ? then 1 end) as today_count,
+                sum(case when created_at >= ? then total_amount else 0 end) as today_revenue
+            ', [$today, $today])
+            ->first();
+
         $salesStats = [
-            'today_count' => Sale::whereDate('created_at', $today)->count(),
-            'today_revenue' => Sale::whereDate('created_at', $today)->sum('total_amount'),
-            'month_count' => Sale::whereDate('created_at', '>=', $startOfMonth)->count(),
-            'month_revenue' => Sale::whereDate('created_at', '>=', $startOfMonth)->sum('total_amount'),
+            'today_count'   => $statsQuery->today_count ?? 0,
+            'today_revenue' => $statsQuery->today_revenue ?? 0.0,
+            'month_count'   => $statsQuery->month_count ?? 0,
+            'month_revenue' => $statsQuery->month_revenue ?? 0.0,
         ];
 
         // Fetch sales with items for performance (eager loading) and paginate
