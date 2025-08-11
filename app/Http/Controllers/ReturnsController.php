@@ -7,6 +7,7 @@ use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\Product;
 use Carbon\Carbon;
+use App\Services\InventoryService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -101,36 +102,53 @@ class ReturnsController extends Controller
                 'status' => 'pending',
                 'processed_by' => Auth::id()
             ]);
-            
-            // Update product stock (add back the returned items)
-            $product = Product::find($request->product_id);
-            if ($product) {
-                $product->increment('stock_quantity', $request->quantity_returned);
-            }
         });
         
         return redirect()->route('sales.returns.index')
-            ->with('success', 'Retour enregistré avec succès.');
+            ->with('success', 'Demande de retour enregistrée. En attente d\'approbation.');
     }
     
     /**
      * Update return status
      */
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(Request $request, $id, InventoryService $inventoryService)
     {
         $request->validate([
-            'status' => 'required|in:pending,approved,rejected,refunded'
+            // A user should only be able to approve or reject a pending return.
+            'status' => 'required|in:approved,rejected'
         ]);
         
         $return = SaleReturn::findOrFail($id);
-        $return->update([
-            'status' => $request->status,
-            'processed_at' => now(),
-            'processed_by' => Auth::id()
-        ]);
+
+        // Prevent re-processing a return that is no longer pending.
+        // This is a critical check to avoid duplicate stock updates.
+        if ($return->status !== 'pending') {
+            return redirect()->back()
+                ->with('error', 'Ce retour a déjà été traité et son statut ne peut plus être modifié.');
+        }
+
+        DB::transaction(function () use ($return, $request, $inventoryService) {
+            $newStatus = $request->status;
+
+            // If the return is approved, update the product stock.
+            if ($newStatus === 'approved') {
+                $inventoryService->recordMovement(
+                    $return->product,
+                    $return->quantity_returned, // Positive quantity to add back to stock
+                    'return_approved',
+                    "Retour approuvé pour la vente #{$return->sale_id}"
+                );
+            }
+
+            // Finally, update the return's status.
+            $return->update([
+                'status' => $newStatus,
+                'processed_at' => now(),
+                'processed_by' => Auth::id()
+            ]);
+        });
         
-        return redirect()->back()
-            ->with('success', 'Statut du retour mis à jour.');
+        return redirect()->back()->with('success', 'Statut du retour mis à jour avec succès.');
     }
     
     /**
