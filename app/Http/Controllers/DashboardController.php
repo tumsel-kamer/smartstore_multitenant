@@ -2,37 +2,38 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Activity;
-use Illuminate\Http\Request;
+use App\Services\DashboardService;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    private DashboardService $dashboardService;
+
+    public function __construct(DashboardService $dashboardService)
+    {
+        $this->dashboardService = $dashboardService;
+        $this->middleware('auth');
+    }
+
     /**
-     * Display the dashboard.
+     * Affiche le tableau de bord
      */
     public function index(): View
     {
-        // In a real application, you would fetch this data from your database.
-        $stats = [
-            'salesCount' => 156,
-            'salesChange' => '+12.5%',
-            'productsCount' => 847,
-            'productsChange' => '+3.2%',
-            'customersCount' => 342,
-            'customersChange' => '+8.7%',
-            'revenue' => '2.5M',
-            'revenueChange' => '+15.3%',
-            'expenses' => '890K',
-            'expensesChange' => '-2.1%',
-            'credits' => '125K',
-            'creditsChange' => '42 en retard',
-            'creditsChangeType' => 'warning'
-        ];
+        // Récupère toutes les données du dashboard dans un tableau
+        $dashboardData = $this->dashboardService->getDashboardData();
 
-        // Fetch the last 5 activities, ordered by the most recent
-        $activities = Activity::latest()->take(5)->get();
-
-        return view('dashboard.index', compact('stats', 'activities'));
+        // Prépare les variables individuelles pour la vue
+        // Attention, certaines données sont dans des sous-tableaux 'stats' par exemple
+        return view('dashboard', [
+            'salesTodayCount'      => $dashboardData['salesTodayCount'] ?? 0,
+            'salesTodayValue'      => $dashboardData['salesTodayValue'] ?? 0.0,
+            'salesThisMonthCount'  => $dashboardData['salesThisMonthCount'] ?? 0,
+            'salesThisMonthValue'  => $dashboardData['salesThisMonthValue'] ?? 0.0,
+            'returnsTodayCount'    => $dashboardData['returnsTodayCount'] ?? 0,
+            'returnsThisMonthCount'=> $dashboardData['returnsThisMonthCount'] ?? 0,
+            'recentSales'          => $dashboardData['recentSales'] ?? collect(),
+            // ajoute les autres variables nécessaires ici
+        ]);
     }
 }
