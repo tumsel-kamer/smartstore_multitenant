@@ -27,14 +27,17 @@ class DashboardService
                 $startOfMonth = Carbon::now()->startOfMonth();
                 $startOfLastMonth = Carbon::now()->subMonth()->startOfMonth();
                 $endOfLastMonth = Carbon::now()->subMonth()->endOfMonth();
-
+                
+                $customerStats = $this->getCustomerStats($endOfLastMonth);
+                $financialStats = $this->getFinancialStats($startOfMonth, $startOfLastMonth, $endOfLastMonth);
+                
                 return array_merge(
                     $this->getSalesStats($today, $startOfMonth, $startOfLastMonth, $endOfLastMonth),
-                    $this->getCustomerStats($endOfLastMonth),
-                    $this->getFinancialStats($startOfMonth, $startOfLastMonth, $endOfLastMonth),
                     $this->getProductStats($startOfMonth),
                     ['activities' => $this->getActivityLogs()],
                     ['systemStatus' => $this->getSystemStatus()],
+                    // Combine customer and financial stats into a single 'stats' array
+                    ['stats' => array_merge($customerStats, $financialStats)],
                     $this->getMetaData()
                 );
             } catch (\Throwable $e) {
@@ -68,14 +71,21 @@ class DashboardService
 
     private function getCustomerStats(Carbon $endOfLastMonth): array
     {
-        $customersCount = Customer::where('is_active', true)->count();
-        $customersLastMonth = Customer::where('is_active', true)->where('created_at', '<=', $endOfLastMonth)->count();
+        // Optimized from 2 queries to a single, more efficient query
+        $customerData = Customer::toBase()
+            ->where('is_active', true)
+            ->selectRaw('
+                count(id) as total,
+                count(case when created_at <= ? then 1 end) as count_last_month
+            ', [$endOfLastMonth])
+            ->first();
+
+        $customersCount = $customerData->total ?? 0;
+        $customersLastMonth = $customerData->count_last_month ?? 0;
 
         return [
-            'stats' => [
-                'customersCount'  => number_format($customersCount),
-                'customersChange' => DashboardFormatter::percentageChange($customersCount, $customersLastMonth),
-            ]
+            'customersCount'  => number_format($customersCount),
+            'customersChange' => DashboardFormatter::percentageChange($customersCount, $customersLastMonth),
         ];
     }
 
@@ -118,18 +128,13 @@ class DashboardService
         $creditsLastMonth = $creditsData->creditsLastMonth ?? 0.0;
 
         return [
-            'stats' => array_merge(
-                $this->getExistingStats(),
-                [
-                    'revenue'           => DashboardFormatter::currency($revenueThisMonth),
-                    'revenueChange'     => DashboardFormatter::percentageChange($revenueThisMonth, $revenueLastMonth),
-                    'expenses'          => DashboardFormatter::currency($expensesThisMonth),
-                    'expensesChange'    => DashboardFormatter::percentageChange($expensesThisMonth, $expensesLastMonth),
-                    'credits'           => DashboardFormatter::currency($creditsActive),
-                    'creditsChange'     => DashboardFormatter::percentageChange($creditsActive, $creditsLastMonth),
-                    'creditsChangeType' => $creditsActive > $creditsLastMonth ? 'negative' : 'positive'
-                ]
-            )
+            'revenue'           => DashboardFormatter::currency($revenueThisMonth),
+            'revenueChange'     => DashboardFormatter::percentageChange($revenueThisMonth, $revenueLastMonth),
+            'expenses'          => DashboardFormatter::currency($expensesThisMonth),
+            'expensesChange'    => DashboardFormatter::percentageChange($expensesThisMonth, $expensesLastMonth),
+            'credits'           => DashboardFormatter::currency($creditsActive),
+            'creditsChange'     => DashboardFormatter::percentageChange($creditsActive, $creditsLastMonth),
+            'creditsChangeType' => $creditsActive > $creditsLastMonth ? 'negative' : 'positive'
         ];
     }
 
@@ -301,12 +306,7 @@ class DashboardService
         return [
             'salesTodayCount' => 0,
             'salesTodayValue' => 0.0,
-            'stats' => []
+            'stats' => [], // Provide an empty array to prevent view errors
         ];
-    }
-
-    private function getExistingStats(): array
-    {
-        return []; // placeholder for merging other stats if needed
     }
 }
