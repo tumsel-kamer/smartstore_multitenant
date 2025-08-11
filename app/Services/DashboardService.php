@@ -303,10 +303,34 @@ class DashboardService
 
     private function getFallbackData(): array
     {
+        // Return a complete data structure with default/error values
+        // to prevent "undefined array key" errors in the view.
         return [
-            'salesTodayCount' => 0,
-            'salesTodayValue' => 0.0,
-            'stats' => [], // Provide an empty array to prevent view errors
+            'salesTodayCount'       => 0,
+            'salesTodayValue'       => 0.0,
+            'salesThisMonthCount'   => 0,
+            'salesThisMonthValue'   => 0.0,
+            'returnsTodayCount'     => 0,
+            'returnsThisMonthCount' => 0,
+            'lowStockProducts'      => collect(),
+            'topSellingProducts'    => collect(),
+            'activities'            => collect(),
+            'systemStatus'          => $this->getSystemStatus(), // Can still attempt to get this
+            'stats' => [
+                'customersCount'    => '0',
+                'customersChange'   => 'N/A',
+                'revenue'           => 'N/A',
+                'revenueChange'     => 'N/A',
+                'expenses'          => 'N/A',
+                'expensesChange'    => 'N/A',
+                'credits'           => 'N/A',
+                'creditsChange'     => 'N/A',
+                'creditsChangeType' => 'neutral',
+            ],
+            'last_updated'          => now()->toISOString(),
+            'cache_expires_at'      => now()->toISOString(),
+            'error'                 => true,
+            'message'               => 'Failed to load dashboard data. Displaying fallback information.'
         ];
     }
 }
