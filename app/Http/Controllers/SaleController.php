@@ -183,4 +183,32 @@ class SaleController extends Controller
                 ->withErrors(['error' => 'Erreur lors de la suppression : ' . $e->getMessage()]);
         }
     }
+
+    /**
+     * Export sales data to CSV
+     */
+    public function export()
+    {
+        $sales = Sale::with('items.product')->get();
+        
+        $csvData = "ID,Date,Total Amount,Items\n";
+        
+        foreach ($sales as $sale) {
+            $items = $sale->items->map(function($item) {
+                return "{$item->product->name} ({$item->quantity} x {$item->price_at_sale})";
+            })->implode('; ');
+            
+            $csvData .= sprintf(
+                "%s,%s,%s,\"%s\"\n",
+                $sale->id,
+                $sale->created_at->format('Y-m-d H:i'),
+                $sale->total_amount,
+                $items
+            );
+        }
+
+        return response($csvData)
+            ->header('Content-Type', 'text/csv')
+            ->header('Content-Disposition', 'attachment; filename="sales_export_'.date('Y-m-d').'.csv"');
+    }
 }
