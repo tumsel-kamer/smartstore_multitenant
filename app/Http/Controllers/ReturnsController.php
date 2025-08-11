@@ -21,13 +21,23 @@ class ReturnsController extends Controller
         $today = Carbon::today();
         $thisMonth = Carbon::now()->startOfMonth();
         
-        $returnsToday = SaleReturn::whereDate('created_at', $today)->count();
-        $valueReturnedToday = SaleReturn::whereDate('created_at', $today)->sum('refund_amount');
-        $returnsThisMonth = SaleReturn::where('created_at', '>=', $thisMonth)->count();
-        
+        // Optimized: Combine multiple stats queries into one for better performance
+        $returnStats = SaleReturn::toBase()
+            ->selectRaw("
+                COUNT(id) as totalReturns,
+                SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as returnsThisMonth,
+                SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as returnsToday,
+                SUM(CASE WHEN created_at >= ? THEN refund_amount ELSE 0 END) as valueReturnedToday
+            ", [$thisMonth, $today, $today])
+            ->first();
+
+        $returnsToday = $returnStats->returnsToday ?? 0;
+        $valueReturnedToday = $returnStats->valueReturnedToday ?? 0.0;
+        $returnsThisMonth = $returnStats->returnsThisMonth ?? 0;
+        $totalReturns = $returnStats->totalReturns ?? 0;
+
         // Calculate return rate (returns vs sales)
         $totalSales = Sale::count();
-        $totalReturns = SaleReturn::count();
         $returnRate = $totalSales > 0 ? round(($totalReturns / $totalSales) * 100, 2) : 0;
         
         // Get recent returns with relationships
