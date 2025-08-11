@@ -97,14 +97,14 @@ class SalesManager {
             
             return `
                 <div class="list-group-item d-flex justify-content-between align-items-center" 
-                     data-id="${product.id}" 
-                     data-name="${product.name}" 
-                     data-sku="${product.sku}" 
-                     data-price="${product.selling_price}" 
-                     data-stock="${product.stock_quantity}">
+                     data-id="${product.id}"
+                     data-name="${product.name}"
+                     data-sku="${product.sku}"
+                     data-selling-price="${product.selling_price}"
+                     data-stock-quantity="${product.stock_quantity}">
                     <div>
                         <strong>${product.name}</strong><br>
-                        <small class="text-muted">SKU: ${product.sku} | Prix: ${product.selling_price} €</small>
+                        <small class="text-muted">SKU: ${product.sku} | Prix: ${parseFloat(product.selling_price).toFixed(2)} €</small>
                     </div>
                     ${stockStatus}
                 </div>
@@ -124,7 +124,7 @@ class SalesManager {
         }
 
         // Check stock availability
-        if (productData.stock <= 0) {
+        if (productData.stockQuantity <= 0) {
             alert('Ce produit n\'est pas disponible en stock.');
             return;
         }
@@ -134,8 +134,8 @@ class SalesManager {
             id: productId,
             name: productData.name,
             sku: productData.sku,
-            price: parseFloat(productData.price),
-            stock_quantity: parseInt(productData.stock),
+            price: parseFloat(productData.sellingPrice),
+            stock_quantity: parseInt(productData.stockQuantity),
             sale_quantity: 1
         };
 
@@ -243,7 +243,7 @@ class SalesManager {
             $inputsContainer.append(`
                 <input type="hidden" name="items[${index}][product_id]" value="${item.id}">
                 <input type="hidden" name="items[${index}][quantity]" value="${item.sale_quantity}">
-                <input type="hidden" name="items[${index}][price_at_sale]" value="${item.price}">
+                <input type="hidden" name="items[${index}][price]" value="${item.price}">
             `);
         });
     }
