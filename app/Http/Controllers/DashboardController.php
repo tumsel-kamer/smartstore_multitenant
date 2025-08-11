@@ -3,38 +3,31 @@
 namespace App\Http\Controllers;
 
 use App\Services\DashboardService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    private DashboardService $dashboardService;
-
-    public function __construct(DashboardService $dashboardService)
+    public function __construct(protected DashboardService $dashboardService)
     {
-        $this->dashboardService = $dashboardService;
-        $this->middleware('auth');
     }
 
     /**
-     * Affiche le tableau de bord
+     * Display the main dashboard view.
      */
     public function index(): View
     {
-        // Récupère toutes les données du dashboard dans un tableau
-        $dashboardData = $this->dashboardService->getDashboardData();
+        // This method renders your main dashboard page
+        return view('dashboard.index');
+    }
 
-        // Prépare les variables individuelles pour la vue
-        // Attention, certaines données sont dans des sous-tableaux 'stats' par exemple
-        return view('dashboard', [
-            'salesTodayCount'      => $dashboardData['salesTodayCount'] ?? 0,
-            'salesTodayValue'      => $dashboardData['salesTodayValue'] ?? 0.0,
-            'salesThisMonthCount'  => $dashboardData['salesThisMonthCount'] ?? 0,
-            'salesThisMonthValue'  => $dashboardData['salesThisMonthValue'] ?? 0.0,
-            'returnsTodayCount'    => $dashboardData['returnsTodayCount'] ?? 0,
-            'returnsThisMonthCount'=> $dashboardData['returnsThisMonthCount'] ?? 0,
-            'recentSales'          => $dashboardData['recentSales'] ?? collect(),
-            'topSellingProducts'   => $dashboardData['topSellingProducts'] ?? collect(),
-            // ajoute les autres variables nécessaires ici
-        ]);
+    /**
+     * Provides the "Quick Stats" data as a JSON response for AJAX calls.
+     */
+    public function getQuickStats(): JsonResponse
+    {
+        $stats = $this->dashboardService->getQuickStats();
+        return response()->json($stats);
     }
 }
