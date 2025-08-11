@@ -18,8 +18,9 @@ class DashboardController extends Controller
      */
     public function index(): View
     {
-        // This method renders your main dashboard page
-        return view('dashboard.index');
+        // Fetch all dashboard data from the service
+        $dashboardData = $this->dashboardService->getDashboardData();
+        return view('dashboard.index', $dashboardData);
     }
 
     /**
@@ -29,5 +30,14 @@ class DashboardController extends Controller
     {
         $stats = $this->dashboardService->getQuickStats();
         return response()->json($stats);
+    }
+
+    /**
+     * Provides the sales chart data as a JSON response for AJAX calls.
+     */
+    public function getSalesChart(): JsonResponse
+    {
+        $chartData = $this->dashboardService->getSalesChartData();
+        return response()->json($chartData);
     }
 }
