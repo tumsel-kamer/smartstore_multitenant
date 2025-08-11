@@ -69,9 +69,10 @@ class ProductController extends Controller
 
         $products = $query->paginate(15)->withQueryString();
         $categories = Category::orderBy('name')->get();
+        $trashedCount = Product::onlyTrashed()->count();
 
         // The view components get their state from the request, so no need to pass filter/sort variables.
-        return view('products.index', compact('products', 'categories'));
+        return view('products.index', compact('products', 'categories', 'trashedCount'));
     }
 
     /**
@@ -177,12 +178,57 @@ class ProductController extends Controller
             return response()->json([]);
         }
 
-        $products = Product::where('name', 'LIKE', "%{$term}%")
-            ->orWhere('sku', 'LIKE', "%{$term}%")
-            ->select('id', 'name', 'sku', 'quantity')
+        $products = Product::query()
+            ->where(function ($query) use ($term) {
+                $query->where('name', 'LIKE', "%{$term}%")
+                      ->orWhere('sku', 'LIKE', "%{$term}%");
+            })
+            ->where('quantity', '>', 0) // Only search for products in stock
+            ->select('id', 'name', 'sku', 'price as selling_price', 'quantity as stock_quantity')
             ->take(10)
             ->get();
 
         return response()->json($products);
+    }
+
+    /**
+     * Display a listing of the trashed resources.
+     *
+     * @return \Illuminate\View\View
+     */
+    public function trashed(): View
+    {
+        $products = Product::onlyTrashed()->paginate(15);
+
+        // You will need a view to display the trashed products
+        return view('products.trashed', compact('products'));
+    }
+
+    /**
+     * Restore a trashed product.
+     *
+     * @param  \App\Models\Product  $product
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function restore(Product $product): RedirectResponse
+    {
+        $product->restore();
+
+        return redirect()->route('products.trashed')
+            ->with('success', 'Produit restauré avec succès!');
+    }
+
+    /**
+     * Permanently delete a trashed product.
+     *
+     * @param  \App\Models\Product  $product
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function forceDelete(Product $product): RedirectResponse
+    {
+        $product->forceDelete();
+
+        return redirect()->route('products.trashed')
+            ->with('success', 'Produit supprimé définitivement avec succès!');
     }
 }
