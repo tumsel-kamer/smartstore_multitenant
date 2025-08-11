@@ -67,40 +67,22 @@
                         <tr>
                             <th scope="col">#</th>
                             <th scope="col">
-                                <a href="{{ route('products.index', array_merge(request()->query(), ['sort_by' => 'name', 'sort_direction' => ($sortBy == 'name' && $sortDirection == 'asc') ? 'desc' : 'asc'])) }}" class="text-decoration-none text-dark">
-                                    Nom
-                                    @if ($sortBy == 'name')<i class="fas fa-sort-{{ $sortDirection == 'asc' ? 'up' : 'down' }} ms-1"></i>@endif
-                                </a>
+                                <x-sortable-link column="name" title="Nom" />
                             </th>
                             <th scope="col">
-                                <a href="{{ route('products.index', array_merge(request()->query(), ['sort_by' => 'sku', 'sort_direction' => ($sortBy == 'sku' && $sortDirection == 'asc') ? 'desc' : 'asc'])) }}" class="text-decoration-none text-dark">
-                                    SKU
-                                    @if ($sortBy == 'sku')<i class="fas fa-sort-{{ $sortDirection == 'asc' ? 'up' : 'down' }} ms-1"></i>@endif
-                                </a>
+                                <x-sortable-link column="sku" title="SKU" />
                             </th>
                             <th scope="col">
-                                <a href="{{ route('products.index', array_merge(request()->query(), ['sort_by' => 'category_name', 'sort_direction' => ($sortBy == 'category_name' && $sortDirection == 'asc') ? 'desc' : 'asc'])) }}" class="text-decoration-none text-dark">
-                                    Catégorie
-                                    @if ($sortBy == 'category_name')<i class="fas fa-sort-{{ $sortDirection == 'asc' ? 'up' : 'down' }} ms-1"></i>@endif
-                                </a>
+                                <x-sortable-link column="category_name" title="Catégorie" />
                             </th>
                             <th scope="col">
-                                <a href="{{ route('products.index', array_merge(request()->query(), ['sort_by' => 'price', 'sort_direction' => ($sortBy == 'price' && $sortDirection == 'asc') ? 'desc' : 'asc'])) }}" class="text-decoration-none text-dark">
-                                    Prix
-                                    @if ($sortBy == 'price')<i class="fas fa-sort-{{ $sortDirection == 'asc' ? 'up' : 'down' }} ms-1"></i>@endif
-                                </a>
+                                <x-sortable-link column="price" title="Prix" />
                             </th>
                             <th scope="col">
-                                <a href="{{ route('products.index', array_merge(request()->query(), ['sort_by' => 'quantity', 'sort_direction' => ($sortBy == 'quantity' && $sortDirection == 'asc') ? 'desc' : 'asc'])) }}" class="text-decoration-none text-dark">
-                                    Quantité
-                                    @if ($sortBy == 'quantity')<i class="fas fa-sort-{{ $sortDirection == 'asc' ? 'up' : 'down' }} ms-1"></i>@endif
-                                </a>
+                                <x-sortable-link column="quantity" title="Quantité" />
                             </th>
                             <th scope="col">
-                                <a href="{{ route('products.index', array_merge(request()->query(), ['sort_by' => 'stock_entry_date', 'sort_direction' => ($sortBy == 'stock_entry_date' && $sortDirection == 'asc') ? 'desc' : 'asc'])) }}" class="text-decoration-none text-dark">
-                                    Date d'entrée
-                                    @if ($sortBy == 'stock_entry_date')<i class="fas fa-sort-{{ $sortDirection == 'asc' ? 'up' : 'down' }} ms-1"></i>@endif
-                                </a>
+                                <x-sortable-link column="stock_entry_date" title="Date d'entrée" />
                             </th>
                             <th scope="col" class="text-end">Actions</th>
                         </tr>
@@ -144,11 +126,11 @@
                 </table>
             </div>
         </div>
-        @if($products->hasPages())
+    @if($products->hasPages())
         <div class="card-footer">
-            {{ $products->links() }}
+            <div class="d-flex justify-content-center">
+                {{ $products->appends(request()->query())->links('pagination::bootstrap-4', ['class' => 'pagination-sm']) }}
+            </div>
         </div>
-        @endif
-    </div>
-</div>
+    @endif
 @endsection
