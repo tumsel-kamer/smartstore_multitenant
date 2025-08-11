@@ -8,6 +8,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\ReturnsController;
 use Illuminate\Support\Facades\Route;
 
+
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -51,6 +52,14 @@ Route::middleware(['auth'])->group(function () {
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Trashed products route
+    // This route should be defined after the dashboard route to avoid conflicts
+    Route::get('products/trashed', [ProductController::class, 'trashed'])->name('products.trashed');
+ 
+    // Define the route for restoring trashed products
+    Route::post('products/{product}/restore', [ProductController::class, 'restore'])
+        ->name('products.restore');
+        
     // Product Routes
     Route::resource('products', ProductController::class);
     Route::get('/products/{product}/inventory', [ProductController::class, 'inventory'])->name('products.inventory');
