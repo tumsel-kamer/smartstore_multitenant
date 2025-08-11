@@ -11,6 +11,7 @@ class FilterBar extends Component
     public Collection $categories;
     public ?string $search;
     public ?string $categoryId;
+    public ?string $stockStatus;
     public bool $isFiltered;
 
     /**
@@ -25,7 +26,8 @@ class FilterBar extends Component
         $this->categories = $categories;
         $this->search = request('search');
         $this->categoryId = request('category_id');
-        $this->isFiltered = $this->search || $this->categoryId;
+        $this->stockStatus = request('stock_status');
+        $this->isFiltered = $this->search || $this->categoryId || $this->stockStatus;
     }
 
     /**
