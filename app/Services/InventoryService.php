@@ -20,16 +20,24 @@ class InventoryService
      */
     public function recordMovement(Product $product, int $quantityChange, string $type, ?string $reason = null, ?int $userId = null): InventoryMovement
     {
-        return DB::transaction(function () use ($product, $quantityChange, $type, $reason, $userId) {
+        return DB::transaction(function () use ($product, $quantityChange, $type, $reason, $userId) {            
+            // Re-fetch and lock the product row for update to prevent race conditions
+            $product = Product::where('id', $product->id)->lockForUpdate()->firstOrFail();
+
             $quantityBefore = $product->quantity;
             $quantityAfter = $quantityBefore + $quantityChange;
+
+            if ($quantityChange < 0 && $quantityAfter < 0) {
+                // Or handle this based on business logic, e.g., allow backorders by checking a product setting.
+                throw new \InvalidArgumentException('Insufficient stock for product: ' . $product->name);
+            }
 
             // Update the product's quantity first
             $product->quantity = $quantityAfter;
             $product->save();
 
             // Then, create the immutable movement record
-            return InventoryMovement::create([
+            $movement = InventoryMovement::create([
                 'product_id'      => $product->id,
                 'type'            => $type,
                 'quantity_change' => $quantityChange,
@@ -38,6 +46,8 @@ class InventoryService
                 'reason'          => $reason,
                 'user_id'         => $userId ?? Auth::id(),
             ]);
+
+            return $movement;
         });
     }
 
@@ -56,17 +66,24 @@ class InventoryService
             // Lock the products to prevent race conditions during the update
             $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
 
+            $movementsToCreate = [];
+            $now = now();
+
             foreach ($adjustments as $adjustment) {
                 $product = $products->get($adjustment['product_id']);
 
                 if (!$product) {
                     // This case should be caught by validation, but as a safeguard:
-                    throw new \RuntimeException("Product with ID {$adjustment['product_id']} not found during transaction.");
+                    throw new \InvalidArgumentException("Product with ID {$adjustment['product_id']} not found during transaction.");
                 }
 
                 $quantityChange = (int) $adjustment['quantity_change'];
                 $quantityBefore = $product->quantity;
                 $quantityAfter = $quantityBefore + $quantityChange;
+
+                if ($quantityChange < 0 && $quantityAfter < 0) {
+                    throw new \InvalidArgumentException("Insufficient stock for product ID {$product->id} ({$product->name}).");
+                }
 
                 // Update product quantity and save
                 $product->quantity = $quantityAfter;
