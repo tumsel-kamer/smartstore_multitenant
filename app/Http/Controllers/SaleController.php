@@ -77,18 +77,24 @@ class SaleController extends Controller
         try {
             DB::beginTransaction();
 
-            // Check stock availability and calculate total
+            // Get all product IDs from the request
+            $productIds = array_column($validated['items'], 'product_id');
+            // Fetch all products at once and key by ID for easy access.
+            // lockForUpdate() prevents race conditions on stock levels during the transaction.
+            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
+
+            // Check stock availability and calculate total amount
             $totalAmount = 0;
-            $products = [];
-            
             foreach ($validated['items'] as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                
+                $product = $products->get($item['product_id']);
+
+                if (!$product) {
+                    // This case should ideally not be hit due to 'exists:products,id' validation
+                    throw new \Exception("Produit avec ID {$item['product_id']} non trouvé.");
+                }
                 if ($product->quantity < $item['quantity']) {
                     throw new \Exception("Stock insuffisant pour le produit : {$product->name}. Stock disponible : {$product->quantity}.");
                 }
-                
-                $products[$item['product_id']] = $product;
                 $totalAmount += $item['quantity'] * $item['price'];
             }
 
@@ -103,8 +109,6 @@ class SaleController extends Controller
             $inventoryAdjustments = [];
             
             foreach ($validated['items'] as $itemData) {
-                $product = $products[$itemData['product_id']];
-                
                 // Create sale item
                 $sale->items()->create([
                     'product_id' => $itemData['product_id'],
@@ -183,15 +187,18 @@ class SaleController extends Controller
         try {
             DB::beginTransaction();
 
-            // Restore inventory for each item using InventoryService
-            foreach ($sale->items as $item) {
-                $inventoryService->recordMovement(
-                    $item->product,
-                    $item->quantity, // Positive to restore stock
-                    'return',
-                    "Annulation vente #{$sale->id} - {$item->quantity} unité(s) restituée(s)"
-                );
-            }
+            // Prepare an array of inventory changes for bulk restoration.
+            $inventoryRestorations = $sale->items->map(function ($item) use ($sale) {
+                return [
+                    'product_id'      => $item->product_id,
+                    'quantity_change' => $item->quantity, // Positive value to restore stock
+                    'type'            => 'sale_cancellation',
+                    'reason'          => "Annulation de la vente #{$sale->id}",
+                ];
+            })->all();
+
+            // Process all inventory restorations in a single batch operation.
+            $inventoryService->recordBulkMovements($inventoryRestorations);
 
             // Delete the sale (items will be deleted via cascade)
             $sale->delete();
@@ -200,7 +207,7 @@ class SaleController extends Controller
 
             return redirect()
                 ->route('sales.index')
-                ->with('success', 'Vente supprimée avec succès !');
+                ->with('success', 'Vente supprimée et stock restauré avec succès !');
 
         } catch (\Exception $e) {
             DB::rollBack();
