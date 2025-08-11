@@ -17,6 +17,9 @@
         <div class="btn-group">
             <a href="{{ route('products.trashed') }}" class="btn btn-outline-secondary">
                 <i class="fas fa-trash-alt me-2"></i>Corbeille
+                @if($trashedCount > 0)
+                    <span class="badge bg-secondary ms-1">{{ $trashedCount }}</span>
+                @endif
             </a>
             <a href="{{ route('inventory-adjustments.create') }}" class="btn btn-outline-secondary">
                 <i class="fas fa-exchange-alt me-2"></i>Ajustement de Stock
