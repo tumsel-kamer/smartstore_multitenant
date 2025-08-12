@@ -63,7 +63,7 @@
                             <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
                                 Valeur Retournée Aujourd'hui
                             </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ number_format($valueReturnedToday ?? 0, 2) }} €</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ number_format($valueReturnedToday ?? 0, 2) }} FCFA</div>
                         </div>
                         <div class="col-auto">
                             <i class="fas fa-euro-sign fa-2x text-gray-300"></i>
@@ -159,7 +159,7 @@
                             <td>{{ $return->created_at ? $return->created_at->format('d/m/Y H:i') : 'N/A' }}</td>
                             <td>{{ optional($return)->product->name ?? 'Produit supprimé' }}</td>
                             <td>{{ $return->quantity_returned ?? 0 }}</td>
-                            <td>{{ number_format($return->refund_amount ?? 0, 2) }} €</td>
+                            <td>{{ number_format($return->refund_amount ?? 0, 2) }} FCFA</td>
                             <td>
                                 <span class="text-truncate" style="max-width: 150px;" title="{{ $return->reason ?? '' }}">
                                     {{ Str::limit($return->reason ?? 'Aucune raison', 30) }}
@@ -290,7 +290,7 @@
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="refund_amount" class="form-label">Montant du Remboursement (€)</label>
+                                <label for="refund_amount" class="form-label">Montant du Remboursement (FCFA)</label>
                                 <input type="number" class="form-control" id="refund_amount" name="refund_amount" step="0.01" min="0" required>
                             </div>
                         </div>

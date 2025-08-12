@@ -85,7 +85,7 @@
                     <div class="col-md-6"><a href="{{ route('sales.create') }}" class="action-btn"><i class="fas fa-plus-circle text-success"></i> Nouvelle Vente</a></div>
                     <div class="col-md-6"><a href="{{ route('products.create') }}" class="action-btn"><i class="fas fa-box text-primary"></i> Ajouter Produit</a></div>
                     <div class="col-md-6"><a href="{{ route('inventory-adjustments.create') }}" class="action-btn"><i class="fas fa-exchange-alt text-info"></i> Ajustement de Stock</a></div>
-                    <div class="col-md-6"><a href="{{ route('sales.returns.index') }}" class="action-btn"><i class="fas fa-undo text-warning"></i> Gérer les retours</a></div>
+                    <div class="col-md-6"><a href="{{ route('orders.returns.index') }}" class="action-btn"><i class="fas fa-undo text-warning"></i> Gérer les retours</a></div>
                 </div>
             </div>
         </div>
