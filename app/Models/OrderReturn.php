@@ -4,95 +4,66 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderReturn extends Model
 {
     use HasFactory;
 
+    /**
+     * The table associated with the model.
+     *
+     * @var string
+     */
     protected $table = 'order_returns';
 
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var array<int, string>
+     */
     protected $fillable = [
         'order_id',
         'product_id',
         'quantity_returned',
         'reason',
-        'refund_amount',
         'status',
         'processed_by',
         'processed_at',
-        'notes'
-    ];
-
-    protected $casts = [
-        'processed_at' => 'datetime',
-        'refund_amount' => 'decimal:2'
+        'notes',
     ];
 
     /**
-     * Get the order that this return belongs to
+     * The attributes that should be cast.
+     *
+     * @var array<string, string>
      */
-    public function order()
+    protected $casts = [
+        'quantity_returned' => 'integer',
+        'processed_at' => 'datetime',
+    ];
+
+    /**
+     * Get the order that this return belongs to.
+     */
+    public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
     }
 
     /**
-     * Get the product being returned
+     * Get the product that was returned.
      */
-    public function product()
+    public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
     }
 
     /**
-     * Get the user who processed the return
+     * Get the user who processed the return.
      */
-    public function processedBy()
+    public function processedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'processed_by');
-    }
-
-    /**
-     * Scope for pending returns
-     */
-    public function scopePending($query)
-    {
-        return $query->where('status', 'pending');
-    }
-
-    /**
-     * Scope for approved returns
-     */
-    public function scopeApproved($query)
-    {
-        return $query->where('status', 'approved');
-    }
-
-    /**
-     * Get status badge class for display
-     */
-    public function getStatusBadgeClassAttribute()
-    {
-        return match($this->status) {
-            'pending' => 'badge-warning',
-            'approved' => 'badge-success',
-            'rejected' => 'badge-danger',
-            'refunded' => 'badge-info',
-            default => 'badge-secondary'
-        };
-    }
-
-    /**
-     * Get formatted status for display
-     */
-    public function getFormattedStatusAttribute()
-    {
-        return match($this->status) {
-            'pending' => 'En Attente',
-            'approved' => 'Approuvé',
-            'rejected' => 'Rejeté',
-            'refunded' => 'Remboursé',
-            default => 'Inconnu'
-        };
     }
 }
