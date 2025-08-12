@@ -5,12 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class SaleReturn extends Model
+class OrderReturn extends Model
 {
     use HasFactory;
 
     protected $fillable = [
         'sale_id',
+        'order_id',
         'product_id',
         'quantity_returned',
         'reason',
@@ -27,7 +28,7 @@ class SaleReturn extends Model
     ];
 
     /**
-     * Get the sale that this return belongs to
+     * Get the order that this return belongs to
      */
     public function order()
     {
