@@ -16,7 +16,7 @@
             <button class="btn btn-info btn-sm" onclick="window.print()">
                 <i class="fas fa-print me-2"></i>Imprimer
             </button>
-            <button class="btn btn-warning btn-sm" onclick="processReturn({{ $order->id }})">
+            <button class="btn btn-warning btn-sm" data-order-id="{{ $order->id }}" >
                 <i class="fas fa-undo me-2"></i>Retour
             </button>
         </div>
@@ -48,7 +48,7 @@
                             <p><strong>Statut:</strong> 
                                 @php
                                     $statusClass = match($order->status) {
-                                        \App\Enums\OrderStatus::DELIVERED
+                                        \App\Enums\OrderStatus::DELIVERED => 'badge-success',
                                         default => 'badge-secondary',
                                     };
                                 @endphp
@@ -147,8 +147,8 @@
                         <button class="btn btn-info" onclick="window.print()">
                             <i class="fas fa-print me-2"></i>Imprimer Reçu
                         </button>
-                        <button class="btn btn-warning" onclick="processReturn({{ $order->id }})">
-                            <i class="fas fa-undo me-2"></i>Traiter Retour
+                        <button class="btn btn-warning" data-order-id="{{ $order->id }}" >
+                            <i class="fas fa-undo me-2"></i>Traiter Retour                        
                         </button>
                         <a href="{{ route('orders.create') }}" class="btn btn-success">
                             <i class="fas fa-plus me-2"></i>Nouvelle Commande
@@ -219,11 +219,22 @@
 @push('scripts')
 <script>
 function processReturn(orderId) {
+    if (!orderId) {
+        alert('Erreur: ID de commande manquant.');
+        return;
+    }
+    
     if (confirm('Voulez-vous traiter un retour pour cette commande?')) {
         // Redirect to the new return creation page with the order ID pre-filled.
         window.location.href = `{{ route('orders.returns.create') }}?order_id=${orderId}`;
     }
 }
+
+document.querySelectorAll('.process-return-btn').forEach(button => {
+    button.addEventListener('click', function() {
+        processReturn(this.dataset.orderId);
+    });
+});
 
 // Print-specific styles
 window.addEventListener('beforeprint', function() {
