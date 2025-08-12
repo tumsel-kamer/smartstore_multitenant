@@ -61,9 +61,9 @@ class Product extends Model
     /**
      * Get the sale items for the product.
      */
-    public function saleItems(): HasMany
+    public function orderItems(): HasMany
     {
-        return $this->hasMany(SaleItem::class);
+        return $this->hasMany(OrderItem::class);
     }
 
     /**
