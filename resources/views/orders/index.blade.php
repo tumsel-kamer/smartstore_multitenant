@@ -11,7 +11,7 @@
             <a href="{{ route('sales.create') }}" class="btn btn-primary btn-sm">
                 <i class="fas fa-plus me-2"></i>Nouvelle Vente
             </a>
-            <a href="{{ route('sales.returns.index') }}" class="btn btn-info btn-sm">
+            <a href="{{ route('orders.returns.index') }}" class="btn btn-info btn-sm">
                 <i class="fas fa-undo me-2"></i>Retours
             </a>
         </div>
@@ -56,7 +56,7 @@
                                 Revenus Aujourd'hui
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($salesStats['today_revenue'] ?? 0, 2) }} €
+                                {{ number_format($salesStats['today_revenue'] ?? 0, 2) }} FCFA
                             </div>
                         </div>
                         <div class="col-auto">
@@ -96,7 +96,7 @@
                                 Revenus Ce Mois
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($salesStats['month_revenue'] ?? 0, 2) }} €
+                                {{ number_format($salesStats['month_revenue'] ?? 0, 2) }} FCFA
                             </div>
                         </div>
                         <div class="col-auto">
@@ -144,7 +144,7 @@
                             <td>#{{ $sale->id }}</td>
                             <td>{{ $sale->created_at->format('d/m/Y H:i') }}</td>
                             <td>{{ $sale->items->sum('quantity') }}</td>
-                            <td>{{ number_format($sale->total_amount, 2) }} €</td>
+                            <td>{{ number_format($sale->total_amount, 2) }} FCFA</td>
                             <td>{{ $sale->notes ? Str::limit(e($sale->notes), 50) : '-' }}</td>
                             <td>
                                 <a href="{{ route('sales.show', $sale) }}" class="btn btn-info btn-sm" title="Voir détails">

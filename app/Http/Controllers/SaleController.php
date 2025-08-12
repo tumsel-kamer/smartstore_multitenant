@@ -7,7 +7,6 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Services\InventoryService;
 use App\Services\SaleStatisticsService;
-use App\Http\Requests\StoreSaleRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;

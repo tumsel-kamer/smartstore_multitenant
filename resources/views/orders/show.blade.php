@@ -58,7 +58,7 @@
                         <div class="col-md-6">
                             <p><strong>Nombre d'Articles:</strong> {{ $order->items->sum('quantity') ?? '0' }}</p>
                             <p><strong>Total:</strong> 
-                                <span class="h5 text-success">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} €</span>
+                                <span class="h5 text-success">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} FCFA</span>
                             </p>
                         </div>
                     </div>
@@ -107,9 +107,9 @@
                                         @endif
                                     </td>
                                     <td>{{ $item->product->sku ?? 'N/A' }}</td>
-                                    <td>{{ number_format($item->price, 2, ',', ' ') }} €</td>
+                                    <td>{{ number_format($item->price, 2, ',', ' ') }} FCFA</td>
                                     <td>{{ $item->quantity }}</td>
-                                    <td><strong>{{ number_format($item->total, 2, ',', ' ') }} €</strong></td>
+                                    <td><strong>{{ number_format($item->total, 2, ',', ' ') }} FCFA</strong></td>
                                 </tr>
                                 @empty
                                 <tr>
@@ -126,7 +126,7 @@
                             <tfoot class="table-light">
                                 <tr>
                                     <th colspan="4" class="text-end">Total Général:</th>
-                                    <th class="text-success fs-5">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} €</th>
+                                    <th class="text-success fs-5">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} FCFA</th>
                                 </tr>
                             </tfoot>
                         </table>
@@ -176,7 +176,7 @@
                         <div class="mb-3">
                             <i class="fas fa-receipt fa-3x text-primary mb-2"></i>
                         </div>
-                        <h4 class="text-success">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} €</h4>
+                        <h4 class="text-success">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} FCFA</h4>
                         <p class="text-muted">Total de la commande</p>
                         
                         <hr>
@@ -202,7 +202,7 @@
                 </div>
                 <div class="card-body">
                     <small class="text-muted">Prix moyen par article</small>
-                    <div class="h6 mb-2">{{ number_format(($order->total_price ?? 0) / max(1, $order->items->sum('quantity') ?? 1), 2, ',', ' ') }} €</div>
+                    <div class="h6 mb-2">{{ number_format(($order->total_price ?? 0) / max(1, $order->items->sum('quantity') ?? 1), 2, ',', ' ') }} FCFA</div>
                     
                     <small class="text-muted">Commande créée</small>
                     <div class="h6 mb-2">{{ $order->created_at->diffForHumans() ?? 'Aujourd\'hui' }}</div>
