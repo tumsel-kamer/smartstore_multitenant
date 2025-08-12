@@ -72,6 +72,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Orders
     Route::resource('orders', OrderController::class)->except(['edit', 'update']);
+    Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
     Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
 
     // Inventory Adjustment Routes
