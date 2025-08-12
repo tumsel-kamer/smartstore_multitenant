@@ -29,9 +29,9 @@ class SaleReturn extends Model
     /**
      * Get the sale that this return belongs to
      */
-    public function sale()
+    public function order()
     {
-        return $this->belongsTo(Sale::class);
+        return $this->belongsTo(Order::class);
     }
 
     /**
