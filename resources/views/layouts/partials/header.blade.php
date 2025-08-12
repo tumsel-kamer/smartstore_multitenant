@@ -20,8 +20,16 @@
                     </a>
                     <ul class="dropdown-menu">
                         <li><a class="dropdown-item" href="{{ route('sales.create') }}"><i class="fas fa-plus me-2"></i>Nouvelle vente</a></li>
-                        <li><a class="dropdown-item" href="{{ route('orders.index') }}"><i class="fas fa-list me-2"></i>Liste des ventes</a></li>
-                        <li><a class="dropdown-item" href="{{ route('sales.returns.index') }}"><i class="fas fa-undo me-2"></i>Retours</a></li>
+                        <li><a class="dropdown-item" href="{{ route('sales.index') }}"><i class="fas fa-list me-2"></i>Historique des ventes</a></li>
+                    </ul>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle {{ Route::is('orders.*') ? 'active' : '' }}" href="#" id="ordersDropdown" role="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-dolly me-1"></i>Commandes
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{{ route('orders.index') }}"><i class="fas fa-list me-2"></i>Liste des commandes</a></li>
+                        <li><a class="dropdown-item" href="{{ route('orders.returns.index') }}"><i class="fas fa-undo me-2"></i>Gérer les retours</a></li>
                     </ul>
                 </li>
                 <li class="nav-item dropdown">
