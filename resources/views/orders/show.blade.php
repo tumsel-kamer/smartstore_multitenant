@@ -48,10 +48,7 @@
                             <p><strong>Statut:</strong> 
                                 @php
                                     $statusClass = match($order->status) {
-                                        'completed' => 'badge-success',
-                                        'pending' => 'badge-warning',
-                                        'processing' => 'badge-info',
-                                        'cancelled' => 'badge-danger',
+                                        \App\Enums\OrderStatus::DELIVERED
                                         default => 'badge-secondary',
                                     };
                                 @endphp
