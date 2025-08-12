@@ -48,11 +48,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Relations avec le système de ventes
+     * Relations avec le système de commandes
      */
     
     /**
-     * Get all sales recorded by this user
+     * Get all orders recorded by this user
      */
     public function orders(): HasMany
     {
@@ -64,7 +64,7 @@ class User extends Authenticatable
      */
     public function processedReturns(): HasMany
     {
-        return $this->hasMany(SaleReturn::class, 'processed_by');
+        return $this->hasMany(OrderReturn::class, 'processed_by');
     }
 
     /**
