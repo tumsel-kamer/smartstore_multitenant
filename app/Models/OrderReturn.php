@@ -9,8 +9,9 @@ class OrderReturn extends Model
 {
     use HasFactory;
 
+    protected $table = 'order_returns';
+
     protected $fillable = [
-        'sale_id',
         'order_id',
         'product_id',
         'quantity_returned',
