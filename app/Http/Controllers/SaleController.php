@@ -15,6 +15,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
+/**
+ * Manages Point-of-Sale (POS) transactions.
+ * A "Sale" represents an immediate, in-person transaction where items are paid for
+ * and taken by the customer. Inventory is adjusted instantly. Sales can be cancelled
+ * (destroy), which reverses the transaction and restores stock.
+ */
 class SaleController extends Controller
 {
     /**
