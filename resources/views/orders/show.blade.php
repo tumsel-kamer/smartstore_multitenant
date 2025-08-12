@@ -1,22 +1,22 @@
 @extends('layouts.app')
 
-@section('title', 'Détails de la Vente')
+@section('title', 'Détails de la Commande')
 
 @section('content')
 <div class="container-fluid">
     <!-- Page Heading -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800">
-            Détails de la Vente #{{ $sale->id ?? 'XXX' }}
+            Détails de la Commande #{{ $order->id ?? 'XXX' }}
         </h1>
-        <div>
+        <div class="no-print">
             <a href="{{ route('orders.index') }}" class="btn btn-secondary btn-sm">
                 <i class="fas fa-arrow-left me-2"></i>Retour à la liste
             </a>
             <button class="btn btn-info btn-sm" onclick="window.print()">
                 <i class="fas fa-print me-2"></i>Imprimer
             </button>
-            <button class="btn btn-warning btn-sm" onclick="processReturn({{ $sale->id }})">
+            <button class="btn btn-warning btn-sm" onclick="processReturn({{ $order->id }})">
                 <i class="fas fa-undo me-2"></i>Retour
             </button>
         </div>
@@ -36,33 +36,42 @@
             <!-- Sale Details Card -->
             <div class="card shadow mb-4">
                 <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Informations de la Vente</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">Informations de la Commande</h6>
                 </div>
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-6">
-                            <p><strong>ID de la Vente:</strong> #{{ $sale->id ?? 'XXX' }}</p>
-                            <p><strong>Date de la Vente:</strong> 
-                                {{ $sale->created_at->format('d/m/Y à H:i') ?? date('d/m/Y à H:i') }}
+                            <p><strong>ID de la Commande:</strong> #{{ $order->id ?? 'XXX' }}</p>
+                            <p><strong>Date:</strong> 
+                                {{ $order->created_at->format('d/m/Y à H:i') ?? date('d/m/Y à H:i') }}
                             </p>
                             <p><strong>Statut:</strong> 
-                                <span class="badge bg-success">Complétée</span>
+                                @php
+                                    $statusClass = match($order->status) {
+                                        'completed' => 'badge-success',
+                                        'pending' => 'badge-warning',
+                                        'processing' => 'badge-info',
+                                        'cancelled' => 'badge-danger',
+                                        default => 'badge-secondary',
+                                    };
+                                @endphp
+                                <span class="badge {{ $statusClass }}">{{ ucfirst($order->status) }}</span>
                             </p>
                         </div>
                         <div class="col-md-6">
-                            <p><strong>Nombre d'Articles:</strong> {{ $sale->items->sum('quantity') ?? '0' }}</p>
+                            <p><strong>Nombre d'Articles:</strong> {{ $order->items->sum('quantity') ?? '0' }}</p>
                             <p><strong>Total:</strong> 
-                                <span class="h5 text-success">{{ number_format($sale->total_amount ?? 0, 2) }} €</span>
+                                <span class="h5 text-success">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} €</span>
                             </p>
                         </div>
                     </div>
                     
-                    @if(isset($sale->notes) && $sale->notes)
+                    @if(isset($order->notes) && $order->notes)
                     <div class="row mt-3">
                         <div class="col-12">
                             <p><strong>Notes:</strong></p>
                             <div class="alert alert-info">
-                                {{ $sale->notes }}
+                                {{ $order->notes }}
                             </div>
                         </div>
                     </div>
@@ -88,7 +97,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse($sale->items ?? [] as $item)
+                                @forelse($order->items ?? [] as $item)
                                 <tr>
                                     <td>
                                         @if($item->product)
@@ -101,16 +110,16 @@
                                         @endif
                                     </td>
                                     <td>{{ $item->product->sku ?? 'N/A' }}</td>
-                                    <td>{{ number_format($item->price_at_sale, 2) }} €</td>
+                                    <td>{{ number_format($item->price, 2, ',', ' ') }} €</td>
                                     <td>{{ $item->quantity }}</td>
-                                    <td><strong>{{ number_format($item->total, 2) }} €</strong></td>
+                                    <td><strong>{{ number_format($item->total, 2, ',', ' ') }} €</strong></td>
                                 </tr>
                                 @empty
                                 <tr>
                                     <td colspan="5" class="text-center py-4">
                                         <div class="text-muted">
                                             <i class="fas fa-box fa-2x mb-3"></i>
-                                            <p>Aucun article dans cette vente</p>
+                                            <p>Aucun article dans cette commande</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -120,7 +129,7 @@
                             <tfoot class="table-light">
                                 <tr>
                                     <th colspan="4" class="text-end">Total Général:</th>
-                                    <th class="text-success fs-5">{{ number_format($sale->total_amount ?? 0, 2) }} €</th>
+                                    <th class="text-success fs-5">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} €</th>
                                 </tr>
                             </tfoot>
                         </table>
@@ -141,19 +150,19 @@
                         <button class="btn btn-info" onclick="window.print()">
                             <i class="fas fa-print me-2"></i>Imprimer Reçu
                         </button>
-                        <button class="btn btn-warning" onclick="processReturn({{ $sale->id }})">
+                        <button class="btn btn-warning" onclick="processReturn({{ $order->id }})">
                             <i class="fas fa-undo me-2"></i>Traiter Retour
                         </button>
-                        <a href="{{ route('sales.create') }}" class="btn btn-success">
-                            <i class="fas fa-plus me-2"></i>Nouvelle Vente
+                        <a href="{{ route('orders.create') }}" class="btn btn-success">
+                            <i class="fas fa-plus me-2"></i>Nouvelle Commande
                         </a>
                         <hr>
-                        <form method="POST" action="{{ route('sales.destroy', $sale->id ?? 1) }}" 
-                              onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cette vente? Cette action est irréversible.')">
+                        <form method="POST" action="{{ route('orders.destroy', $order->id ?? 1) }}" 
+                              onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cette commande? Cette action est irréversible.')">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-danger w-100">
-                                <i class="fas fa-trash me-2"></i>Supprimer Vente
+                                <i class="fas fa-trash me-2"></i>Supprimer Commande
                             </button>
                         </form>
                     </div>
@@ -170,18 +179,18 @@
                         <div class="mb-3">
                             <i class="fas fa-receipt fa-3x text-primary mb-2"></i>
                         </div>
-                        <h4 class="text-success">{{ number_format($sale->total_amount ?? 0, 2) }} €</h4>
-                        <p class="text-muted">Total de la vente</p>
+                        <h4 class="text-success">{{ number_format($order->total_price ?? 0, 2, ',', ' ') }} €</h4>
+                        <p class="text-muted">Total de la commande</p>
                         
                         <hr>
                         
                         <div class="row text-center">
                             <div class="col-6">
-                                <h6 class="text-primary">{{ $sale->items->count() ?? 0 }}</h6>
+                                <h6 class="text-primary">{{ $order->items->count() ?? 0 }}</h6>
                                 <small class="text-muted">Types d'articles</small>
                             </div>
                             <div class="col-6">
-                                <h6 class="text-info">{{ $sale->items->sum('quantity') ?? 0 }}</h6>
+                                <h6 class="text-info">{{ $order->items->sum('quantity') ?? 0 }}</h6>
                                 <small class="text-muted">Quantité totale</small>
                             </div>
                         </div>
@@ -196,13 +205,13 @@
                 </div>
                 <div class="card-body">
                     <small class="text-muted">Prix moyen par article</small>
-                    <div class="h6 mb-2">{{ number_format(($sale->total_amount ?? 0) / max(1, $sale->items->sum('quantity') ?? 1), 2) }} €</div>
+                    <div class="h6 mb-2">{{ number_format(($order->total_price ?? 0) / max(1, $order->items->sum('quantity') ?? 1), 2, ',', ' ') }} €</div>
                     
-                    <small class="text-muted">Vente créée</small>
-                    <div class="h6 mb-2">{{ $sale->created_at->diffForHumans() ?? 'Aujourd\'hui' }}</div>
+                    <small class="text-muted">Commande créée</small>
+                    <div class="h6 mb-2">{{ $order->created_at->diffForHumans() ?? 'Aujourd\'hui' }}</div>
                     
                     <small class="text-muted">Dernière modification</small>
-                    <div class="h6">{{ $sale->updated_at->diffForHumans() ?? 'Aujourd\'hui' }}</div>
+                    <div class="h6">{{ $order->updated_at->diffForHumans() ?? 'Aujourd\'hui' }}</div>
                 </div>
             </div>
         </div>
@@ -212,10 +221,12 @@
 
 @push('scripts')
 <script>
-function processReturn(saleId) {
-    if (confirm('Voulez-vous traiter un retour pour cette vente?')) {
-        // Redirect to returns page with pre-filled sale ID
-        window.location.href = `{{ route('sales.returns.index') }}?sale_id=${saleId}`;
+function processReturn(orderId) {
+    // Note: The returns routes might still be under 'sales.returns.*'. 
+    // For a full refactor, you might want to move them to 'orders.returns.*'.
+    if (confirm('Voulez-vous traiter un retour pour cette commande?')) {
+        // Redirect to returns page with pre-filled order ID
+        window.location.href = `{{ route('sales.returns.index') }}?order_id=${orderId}`;
     }
 }
 
