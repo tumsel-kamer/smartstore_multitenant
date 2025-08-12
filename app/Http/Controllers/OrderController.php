@@ -120,7 +120,7 @@ class OrderController extends Controller
         $csvData = "ID,Date,Total Price,Status,Items\n";
 
         foreach ($orders as $order) {
-            $items = $sale->items->map(function($item) {
+            $items = $order->items->map(function($item) {
                 return "{$item->product->name} ({$item->quantity} x {$item->price})";
             })->implode('; ');
 
