@@ -20,7 +20,7 @@
                     </a>
                     <ul class="dropdown-menu">
                         <li><a class="dropdown-item" href="{{ route('sales.create') }}"><i class="fas fa-plus me-2"></i>Nouvelle vente</a></li>
-                        <li><a class="dropdown-item" href="{{ route('sales.index') }}"><i class="fas fa-list me-2"></i>Liste des ventes</a></li>
+                        <li><a class="dropdown-item" href="{{ route('orders.index') }}"><i class="fas fa-list me-2"></i>Liste des ventes</a></li>
                         <li><a class="dropdown-item" href="{{ route('sales.returns.index') }}"><i class="fas fa-undo me-2"></i>Retours</a></li>
                     </ul>
                 </li>
