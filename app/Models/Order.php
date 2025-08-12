@@ -25,6 +25,6 @@ class Order extends Model
 
     public function returns()
     {
-        return $this->hasMany(SaleReturn::class);
+        return $this->hasMany(OrderReturn::class);
     }
 }
