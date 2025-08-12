@@ -5,6 +5,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\InventoryAdjustmentController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\SaleController;
 use App\Http\Controllers\OrderReturnController;
 // Authentication Routes
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -51,6 +52,10 @@ Route::middleware(['auth'])->group(function () {
     // Products
     Route::resource('products', ProductController::class);
     Route::post('products/{product}/sell', [ProductController::class, 'sell'])->name('products.sell');
+
+    // Sales
+    Route::resource('sales', SaleController::class);
+    Route::get('sales/export', [SaleController::class, 'export'])->name('sales.export');
 
     // Categories
     Route::resource('categories', CategoryController::class);
