@@ -222,11 +222,9 @@
 @push('scripts')
 <script>
 function processReturn(orderId) {
-    // Note: The returns routes might still be under 'sales.returns.*'. 
-    // For a full refactor, you might want to move them to 'orders.returns.*'.
     if (confirm('Voulez-vous traiter un retour pour cette commande?')) {
-        // Redirect to returns page with pre-filled order ID
-        window.location.href = `{{ route('sales.returns.index') }}?order_id=${orderId}`;
+        // Redirect to the new return creation page with the order ID pre-filled.
+        window.location.href = `{{ route('orders.returns.create') }}?order_id=${orderId}`;
     }
 }
 
