@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
 {
@@ -84,15 +86,7 @@ class Customer extends Model
         return $this->hasMany(Order::class);
     }
 
-    /**
-     * Relation avec les ventes du client
-     */
-    public function sales(): HasMany
-    {
-        return $this->hasMany(Sale::class);
-    }
-
-    /**
+   /**
      * Obtient le contact principal du client
      */
     public function primaryContact()
@@ -204,33 +198,13 @@ class Customer extends Model
         ];
     }
 
-    /**
-     * Scope pour les clients actifs
-     */
-    public function scopeActive($query)
-    {
-        return $query->where('is_active', true);
-    }
-
-    /**
-     * Scope pour rechercher des clients
-     */
-    public function scopeSearch($query, $search)
-    {
-        return $query->where(function ($q) use ($search) {
-            $q->where('company_name', 'like', "%{$search}%")
-              ->orWhere('customer_code', 'like', "%{$search}%")
-              ->orWhere('email', 'like', "%{$search}%")
-              ->orWhere('phone', 'like', "%{$search}%");
-        });
-    }
-
-    /**
+   
+   /**
      * Scope pour filtrer par groupe
      */
     public function scopeInGroup($query, $groupId)
     {
-        return $query->where('group_id', $groupId);
+        return $query->where('customer_group_id', $groupId);
     }
 
     /**
