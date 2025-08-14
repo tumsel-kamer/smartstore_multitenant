@@ -9,7 +9,7 @@ export function setupDeleteConfirmation(selector) {
 export function setupReturnProcessing(selector) {
     $(document).on('click', selector, function() {
         if (confirm('Voulez-vous traiter un retour pour cette vente?')) {
-            window.location.href = `/sales/returns?sale_id=${$(this).data('sale-id')}`;
+            window.location.href = `/sales/returns/create?sale_id=${$(this).data('sale-id')}`;
         }
     });
 }

@@ -81,9 +81,9 @@ class DashboardService
 
     private function getCustomerStats(Carbon $endOfLastMonth): array
     {
-        // Optimized from 2 queries to a single, more efficient query
+        // Optimized from 2 queries to a single, more efficient query.
+        // FIX: Removed `where('is_active', true)` which was causing an SQL error.
         $customerData = Customer::toBase()
-            ->where('is_active', true)
             ->selectRaw('
                 count(id) as total,
                 count(case when created_at <= ? then 1 end) as count_last_month
@@ -174,21 +174,44 @@ class DashboardService
 
     private function getSystemStatus(): array
     {
-        $dbStatus = 'offline';
+        // Database status check
         try {
             DB::connection()->getPdo();
-            $dbStatus = 'online';
-        } catch (\Exception $e) {}
+            $dbStatus = ['status' => 'online', 'label' => 'Opérationnelle'];
+        } catch (\Exception $e) {
+            $dbStatus = ['status' => 'critical', 'label' => 'Déconnectée'];
+        }
 
-        $queueJobsCount = 0;
+        // Backup status (placeholder logic)
+        // In a real app, you might check the timestamp of the latest backup file.
+        $backupStatus = ['status' => 'online', 'label' => 'Il y a 1h'];
+
+        // Sync status (placeholder logic)
+        // This could be tied to a background job status.
+        $syncStatus = ['status' => 'warning', 'label' => 'En cours'];
+
+        // Storage space check
         try {
-            $queueJobsCount = DB::table('jobs')->count();
-        } catch (\Exception $e) {}
+            $diskFree = disk_free_space(storage_path());
+            $diskTotal = disk_total_space(storage_path());
+            if ($diskTotal > 0) {
+                $freePercent = ($diskFree / $diskTotal) * 100;
+                $storageStatus = [
+                    'status' => $freePercent < 10 ? 'critical' : ($freePercent < 25 ? 'warning' : 'online'),
+                    'label' => sprintf('%.1f%% libre', $freePercent)
+                ];
+            } else {
+                $storageStatus = ['status' => 'warning', 'label' => 'Inconnu'];
+            }
+        } catch (\Exception $e) {
+            $storageStatus = ['status' => 'critical', 'label' => 'Erreur'];
+        }
 
         return [
-            'api_status'      => 'online',
-            'database_status' => $dbStatus,
-            'queue_jobs_count'=> $queueJobsCount,
+            'database' => $dbStatus,
+            'backup'   => $backupStatus,
+            'sync'     => $syncStatus,
+            'storage'  => $storageStatus,
         ];
     }
 
@@ -325,7 +348,12 @@ class DashboardService
             'lowStockProducts'      => collect(),
             'topSellingProducts'    => collect(),
             'activities'            => collect(),
-            'systemStatus'          => $this->getSystemStatus(), // Can still attempt to get this
+            'systemStatus'          => [
+                'database' => ['status' => 'warning', 'label' => 'Indisponible'],
+                'backup'   => ['status' => 'warning', 'label' => 'Indisponible'],
+                'sync'     => ['status' => 'warning', 'label' => 'Indisponible'],
+                'storage'  => ['status' => 'warning', 'label' => 'Indisponible'],
+            ],
             'stats' => [
                 'customersCount'    => '0',
                 'customersChange'   => 'N/A',

@@ -1,14 +1,21 @@
 <?php
 
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\InventoryAdjustmentController;
-use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\OrderReturnController;
-// Authentication Routes
-use App\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\{
+    CustomerController,
+    CustomerInteractionController,
+    CustomerDocumentController,
+    CustomerGroupController,
+    DashboardController,
+    ProductController,
+    InventoryAdjustmentController,
+    OrderController,
+    OrderReturnController,
+    SaleController,
+    SaleReturnController,
+    CategoryController,
+    Auth\AuthenticatedSessionController,
+    Auth\RegisteredUserController
+};
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -53,26 +60,44 @@ Route::middleware(['auth'])->group(function () {
     Route::post('products/{product}/sell', [ProductController::class, 'sell'])->name('products.sell');
 
     // Sales
-    Route::resource('sales', SaleController::class);
-    Route::get('sales/export', [SaleController::class, 'export'])->name('sales.export');
+    Route::prefix('sales')->name('sales.')->group(function () {
+        Route::resource('/', SaleController::class)->parameters(['' => 'sale']);
+        Route::get('export', [SaleController::class, 'export'])->name('export');
+
+        // Sale Return Routes (now correctly associated with Sales)
+        Route::get('returns', [SaleReturnController::class, 'index'])->name('returns.index');
+        Route::get('returns/create', [SaleReturnController::class, 'create'])->name('returns.create');
+        Route::post('returns', [SaleReturnController::class, 'store'])->name('returns.store');
+        Route::get('returns/{return}', [SaleReturnController::class, 'show'])->name('returns.show');
+        Route::patch('returns/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('returns.updateStatus');
+        Route::get('{sale}/details-for-return', [SaleReturnController::class, 'getSaleDetails'])->name('returns.getSaleDetails');
+    });
 
     // Categories
     Route::resource('categories', CategoryController::class);
 
-    // Order Return Routes
-    Route::prefix('orders')->name('orders.')->group(function () {
-        Route::get('returns', [OrderReturnController::class, 'index'])->name('returns.index');
-        Route::get('returns/create', [OrderReturnController::class, 'create'])->name('returns.create');
-        Route::post('returns', [OrderReturnController::class, 'store'])->name('returns.store');
-        Route::get('returns/{return}', [OrderReturnController::class, 'show'])->name('returns.show');
-        Route::patch('returns/{return}/status', [OrderReturnController::class, 'updateStatus'])->name('returns.updateStatus');
-        Route::get('{order}/details-for-return', [OrderReturnController::class, 'getOrderDetails'])->name('returns.getOrderDetails');
-    });
-
-    // Orders
+    // Orders - Routes spécifiques en premier
+    Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
+    
+    // Orders - Routes resource
     Route::resource('orders', OrderController::class)->except(['edit', 'update']);
     Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
-    Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
+    
+    // FIXED: Global Order Returns Routes - using consistent naming
+    Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');
+    Route::get('order-returns/create', [OrderReturnController::class, 'create'])->name('order-returns.create');
+    Route::post('order-returns', [OrderReturnController::class, 'store'])->name('order-returns.store');
+    Route::get('order-returns/{return}', [OrderReturnController::class, 'showGlobal'])->name('order-returns.show');
+    Route::patch('order-returns/{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('order-returns.updateStatus');
+    Route::get('order-returns/order/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('order-returns.getOrderDetails');
+
+    // Order Returns - Specific to order (nested routes)
+    Route::prefix('orders/{order}/returns')->name('orders.returns.')->group(function() {
+        Route::get('/', [OrderReturnController::class, 'index'])->name('index');
+        Route::get('/{return}', [OrderReturnController::class, 'show'])->name('show');
+        Route::post('/', [OrderReturnController::class, 'store'])->name('store');
+        Route::patch('/{return}/status', [OrderReturnController::class, 'updateStatus'])->name('updateStatus');
+    });
 
     // Inventory Adjustment Routes
     Route::resource('inventory-adjustments', InventoryAdjustmentController::class)->only(['create', 'store']);
@@ -81,4 +106,78 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('products/search', [ProductController::class, 'searchApi'])->name('products.search');
     });
+
+    Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('orders.details');
+
+    Route::middleware(['auth', 'verified'])->group(function () {
+    
+    // Dashboard
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    
+    // Routes des clients
+    Route::prefix('customers')->name('customers.')->group(function () {
+        
+        // CRUD principal
+        Route::get('/', [CustomerController::class, 'index'])->name('index');
+        Route::get('/create', [CustomerController::class, 'create'])->name('create');
+        Route::post('/', [CustomerController::class, 'store'])->name('store');
+        Route::get('/{customer}', [CustomerController::class, 'show'])->name('show');
+        Route::get('/{customer}/edit', [CustomerController::class, 'edit'])->name('edit');
+        Route::put('/{customer}', [CustomerController::class, 'update'])->name('update');
+        Route::delete('/{customer}', [CustomerController::class, 'destroy'])->name('destroy');
+        
+        // Actions spécialisées
+        Route::post('/bulk-action', [CustomerController::class, 'bulkAction'])->name('bulk-action');
+        Route::post('/export', [CustomerController::class, 'export'])->name('export');
+        Route::get('/api/search', [CustomerController::class, 'search'])->name('search');
+        Route::get('/api/quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
+        Route::patch('/{customer}/status', [CustomerController::class, 'updateStatus'])->name('update-status');
+        
+        // Interactions
+        Route::prefix('{customer}/interactions')->name('interactions.')->group(function () {
+            Route::get('/', [CustomerInteractionController::class, 'index'])->name('index');
+            Route::get('/create', [CustomerInteractionController::class, 'create'])->name('create');
+            Route::post('/', [CustomerInteractionController::class, 'store'])->name('store');
+            Route::get('/{interaction}', [CustomerInteractionController::class, 'show'])->name('show');
+            Route::get('/{interaction}/edit', [CustomerInteractionController::class, 'edit'])->name('edit');
+            Route::put('/{interaction}', [CustomerInteractionController::class, 'update'])->name('update');
+            Route::delete('/{interaction}', [CustomerInteractionController::class, 'destroy'])->name('destroy');
+        });
+        
+        // Documents
+        Route::prefix('{customer}/documents')->name('documents.')->group(function () {
+            Route::get('/', [CustomerDocumentController::class, 'index'])->name('index');
+            Route::post('/', [CustomerDocumentController::class, 'store'])->name('store');
+            Route::get('/{document}/download', [CustomerDocumentController::class, 'download'])->name('download');
+            Route::delete('/{document}', [CustomerDocumentController::class, 'destroy'])->name('destroy');
+        });
+    });
+    
+    // Groupes de clients
+    Route::resource('customer-groups', CustomerGroupController::class)->names([
+        'index' => 'customer-groups.index',
+        'create' => 'customer-groups.create',
+        'store' => 'customer-groups.store',
+        'show' => 'customer-groups.show',
+        'edit' => 'customer-groups.edit',
+        'update' => 'customer-groups.update',
+        'destroy' => 'customer-groups.destroy',
+    ]);
+});
+
+// Routes API pour AJAX
+Route::middleware(['auth'])->prefix('api')->name('api.')->group(function () {
+    Route::get('customers/search', [CustomerController::class, 'search'])->name('customers.search');
+    Route::get('customers/{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('customers.stats');
+    Route::get('dashboard/stats', [DashboardController::class, 'getStats'])->name('dashboard.stats');
+});
+
+// Routes publiques (si nécessaire)
+Route::get('/', function () {
+    return redirect()->route('dashboard');
+});
+
+// Routes d'authentification (Laravel Breeze/Jetstream)
+require __DIR__.'/auth.php';
+
 });

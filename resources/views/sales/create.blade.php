@@ -1,232 +1,106 @@
 @extends('layouts.app')
 
+@section('title', 'Nouvelle Vente')
+
+@push('styles')
+@vite(['resources/css/sales/create.css'])
+@endpush
+
 @section('content')
-<div class="container">
-    <h1>Créer une Nouvelle Vente</h1>
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Créer une nouvelle vente</h1>
+        <a href="{{ route('sales.index') }}" class="btn btn-secondary btn-sm">
+            <i class="fas fa-arrow-left me-2"></i>Retour à la liste
+        </a>
+    </div>
 
-    {{-- Display any validation errors --}}
-    @if ($errors->any())
-        <div class="alert alert-danger">
-            <ul>
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">Détails de la vente</h6>
         </div>
-    @endif
+        <div class="card-body">
+            <form action="{{ route('sales.store') }}" method="POST" id="sale-form" 
+                  data-search-url="{{ route('api.products.search') }}"
+                  data-currency-symbol="{{ config('app_settings.currency_symbol', 'FCFA') }}"
+            >
+                @csrf
 
-    <form action="{{ route('sales.store') }}" method="POST">
-        @csrf
-
-        <div class="card">
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label for="customer_id" class="form-label">Client</label>
-                        <select class="form-control" id="customer_id" name="customer_id" required>
-                            <option value="">Sélectionner un client</option>
-                            @isset($customers)
-                                @foreach($customers as $customer)
-                                    <option value="{{ $customer->id }}">{{ $customer->name }}</option>
-                                @endforeach
-                            @endisset
+                <div class="row mb-3">
+                    <!-- Customer Selection -->
+                    <div class="col-md-6">
+                        <label for="customer_id" class="form-label fw-bold">Client</label>
+                        <select name="customer_id" id="customer_id" class="form-select" required>
+                            <option value="">-- Sélectionner un client --</option>
+                            @foreach($customers as $customer)
+                                <option value="{{ $customer->id }}" {{ old('customer_id') == $customer->id ? 'selected' : '' }}>{{ $customer->name }}</option>
+                            @endforeach
                         </select>
                     </div>
                 </div>
 
-                <hr>
-
-                <h4>Produits</h4>
-                <div id="sale-items">
-                    {{-- Sale Item Row --}}
-                    <div class="row sale-item mb-3 align-items-end">
-                        <div class="col-md-4">
-                            <label class="form-label">Produit</label>
-                            <select name="items[0][product_id]" class="form-control product-select">
-                                <option value="" data-price="0">Sélectionner un produit</option>
-                                {{-- Assuming $products is passed from the controller --}}
-                                @isset($products)
-                                    @foreach($products as $product)
-                                        <option value="{{ $product->id }}" data-price="{{ $product->price }}">{{ $product->name }} ({{ number_format($product->price, 2) }} FCFA)</option>
-                                    @endforeach
-                                @endisset
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Quantité</label>
-                            <input type="number" name="items[0][quantity]" class="form-control quantity-input" value="1" min="1" required>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Prix Unitaire (FCFA)</label>
-                            <input type="number" name="items[0][price]" class="form-control price-input" step="0.01" min="0" placeholder="Rempli auto." required>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Total Ligne</label>
-                            <input type="text" class="form-control line-total" readonly>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">&nbsp;</label>
-                            <button type="button" class="btn btn-danger w-100 remove-item-btn">Retirer</button>
+                <!-- Product Search -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="product-search" class="form-label fw-bold">Rechercher un produit</label>
+                        <div class="position-relative" id="product-search-container">
+                            <input type="text" id="product-search" class="form-control" placeholder="Entrez le nom ou le SKU du produit..." autocomplete="off">
+                            <div id="product-search-results"></div>
                         </div>
                     </div>
                 </div>
 
-                <button type="button" id="add-item-btn" class="btn btn-success mt-2">Ajouter un autre produit</button>
+                <!-- Sale Items Table -->
+                <h5 class="mb-3">Produits à vendre</h5>
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="sale-items-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 35%;">Produit</th>
+                                <th style="width: 15%;">SKU</th>
+                                <th style="width: 15%;">Prix Unitaire</th>
+                                <th style="width: 10%;">Quantité</th>
+                                <th style="width: 15%;">Total</th>
+                                <th style="width: 10%;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr id="no-items-row">
+                                <td colspan="6" class="text-center">Aucun produit ajouté.</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-top">
+                                <th colspan="4" class="text
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
 
-                <hr>
-
-                <div class="row">
-                    <div class="col-md-12 mb-3">
-                        <label for="notes" class="form-label">Notes</label>
-                        <textarea class="form-control" id="notes" name="notes" rows="3" placeholder="Notes optionnelles sur la vente...">{{ old('notes') }}</textarea>
+                <!-- Notes -->
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes (Optionnel)</label>
+                            <textarea name="notes" id="notes" class="form-control" rows="3" placeholder="Ajouter des notes sur la vente..."></textarea>
+                        </div>
                     </div>
                 </div>
 
-                <div class="row justify-content-end mt-3">
-                    <div class="col-md-4 text-end">
-                        <h4 class="mb-0">Total Général : <span id="grand-total">0.00 FCFA</span></h4>
-                    </div>
-                </div>
+                <!-- Hidden inputs for sale items will be populated by JS -->
+                <div id="sale-items-inputs"></div>
 
-                <div class="mt-3">
-                    <button type="submit" class="btn btn-primary">Créer la Vente</button>
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Enregistrer la vente</button>
                     <a href="{{ route('sales.index') }}" class="btn btn-secondary">Annuler</a>
                 </div>
-            </div>
+            </form>
         </div>
-    </form>
+    </div>
 </div>
 @endsection
 
 @push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const saleItemsContainer = document.getElementById('sale-items');
-    const addItemBtn = document.getElementById('add-item-btn');
-    const grandTotalSpan = document.getElementById('grand-total');
-    let itemIndex = 1; // Start with 1 since row 0 already exists.
-
-    // --- Helper Functions ---
-
-    // Initializes a Select2 dropdown on a given jQuery element
-    function initializeSelect2(element) {
-        $(element).select2({
-            placeholder: 'Sélectionner un produit',
-            width: '100%' // Ensures it fits the container
-        });
-    }
-    // --- Core Functions ---
-
-    // Calculates the total for a single product row
-    function calculateLineTotal(saleItemRow) {
-        const quantityInput = saleItemRow.querySelector('.quantity-input');
-        const priceInput = saleItemRow.querySelector('.price-input');
-        const lineTotalInput = saleItemRow.querySelector('.line-total');
-
-        const quantity = parseFloat(quantityInput.value) || 0;
-        const price = parseFloat(priceInput.value) || 0;
-
-        if (lineTotalInput) {
-            lineTotalInput.value = (quantity * price).toFixed(2) + ' FCFA';
-        }
-        updateGrandTotal();
-    }
-
-    // Calculates the grand total for the entire sale
-    function updateGrandTotal() {
-        let total = 0;
-        document.querySelectorAll('.sale-item').forEach(row => {
-            const price = parseFloat(row.querySelector('.price-input').value) || 0;
-            const quantity = parseFloat(row.querySelector('.quantity-input').value) || 0;
-            total += price * quantity;
-        });
-        grandTotalSpan.textContent = total.toFixed(2) + ' FCFA';
-    }
-
-    // Manages the state of the "Remove" buttons (disables the last one)
-    function updateRemoveButtons() {
-        const rows = document.querySelectorAll('.sale-item');
-        rows.forEach(row => {
-            const removeBtn = row.querySelector('.remove-item-btn');
-            if (removeBtn) {
-                removeBtn.disabled = (rows.length === 1);
-            }
-        });
-    }
-
-    // --- Event Listeners ---
-
-    // Handles clicking the "Add Another Product" button
-    addItemBtn.addEventListener('click', function() {
-        const template = saleItemsContainer.querySelector('.sale-item');
-        const newItem = template.cloneNode(true);
-
-        // Find and remove the Select2 container from the cloned row.
-        // This is crucial for re-initializing Select2 on the new row.
-        const select2Container = newItem.querySelector('.select2-container');
-        if (select2Container) {
-            select2Container.remove();
-        }
-
-        // Clear input values in the new row
-        newItem.querySelector('.product-select').value = '';
-        newItem.querySelector('.quantity-input').value = '1';
-        newItem.querySelector('.price-input').value = '';
-        newItem.querySelector('.line-total').value = '';
-
-        // Update name attributes for unique submission data
-        newItem.querySelectorAll('select, input').forEach(input => {
-            const name = input.getAttribute('name');
-            if (name) {
-                input.setAttribute('name', name.replace(/items\[\d+\]/, `items[${itemIndex}]`));
-            }
-        });
-
-        saleItemsContainer.appendChild(newItem);
-        
-        // Initialize Select2 on the new dropdown
-        initializeSelect2(newItem.querySelector('.product-select'));
-        itemIndex++;
-        updateRemoveButtons();
-        updateGrandTotal();
-    });
-
-    // Use event delegation for all actions within the items container
-    saleItemsContainer.addEventListener('click', function(event) {
-        if (event.target.classList.contains('remove-item-btn')) {
-            event.target.closest('.sale-item').remove();
-            updateRemoveButtons();
-            updateGrandTotal();
-        }
-    });
-
-    // Use jQuery event delegation for Select2 events, as it's more reliable.
-    $(saleItemsContainer).on('select2:select', '.product-select', function (e) {
-        const selectedOption = e.params.data.element;
-        const price = $(selectedOption).data('price');
-        const saleItemRow = this.closest('.sale-item');
-        const priceInput = saleItemRow.querySelector('.price-input');
-
-        priceInput.value = price ? parseFloat(price).toFixed(2) : '';
-        calculateLineTotal(saleItemRow);
-    });
-    saleItemsContainer.addEventListener('input', function(event) {
-        if (event.target.classList.contains('quantity-input') || event.target.classList.contains('price-input')) {
-            const saleItemRow = event.target.closest('.sale-item');
-            calculateLineTotal(saleItemRow);
-        }
-    });
-
-    // --- Initial State Setup ---
-    // Initialize Select2 on all existing product dropdowns on page load.
-    document.querySelectorAll('.product-select').forEach(select => {
-        initializeSelect2(select);
-    });
-    updateRemoveButtons();
-    const initialRow = saleItemsContainer.querySelector('.sale-item');
-    if (initialRow) {
-        calculateLineTotal(initialRow);
-    }
-});
-</script>
+@vite(['resources/js/sales/create.js'])
 @endpush

@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Product;
 use Illuminate\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 
 
@@ -170,21 +171,34 @@ class ProductController extends Controller
     /**
      * Search for products for API usage (e.g., autocomplete).
      */
-    public function searchApi(Request $request)
+    public function searchApi(Request $request): JsonResponse
     {
-        $term = $request->input('q');
+        $validated = $request->validate([
+            'q' => 'nullable|string|min:2',
+        ]);
 
-        if (empty($term)) {
+        $term = $validated['q'] ?? null;
+
+        if (!$term) {
             return response()->json([]);
         }
-
+        
         $products = Product::query()
+            ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
             ->where(function ($query) use ($term) {
-                $query->where('name', 'LIKE', "%{$term}%")
-                      ->orWhere('sku', 'LIKE', "%{$term}%");
+                $query->where('products.name', 'LIKE', "%{$term}%")
+                      ->orWhere('products.sku', 'LIKE', "%{$term}%")
+                      ->orWhere('categories.name', 'LIKE', "%{$term}%");
             })
-            ->where('quantity', '>', 0) // Only search for products in stock
-            ->select('id', 'name', 'sku', 'price as selling_price', 'quantity as stock_quantity')
+            ->where('products.quantity', '>', 0) // Only search for products in stock
+            ->select(
+                'products.id',
+                'products.name',
+                'products.sku',
+                'products.price as selling_price',
+                'products.quantity as stock_quantity',
+                'categories.name as category_name'
+            )
             ->take(10)
             ->get();
 

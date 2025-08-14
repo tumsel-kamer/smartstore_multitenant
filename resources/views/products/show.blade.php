@@ -28,7 +28,7 @@
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <strong>Prix</strong>
-                            <span class="badge bg-success rounded-pill fs-6">{{ number_format($product->price, 2, ',', ' ') }} FCFA</span>
+                            <span class="badge bg-success rounded-pill fs-6">{{ format_currency($product->price) }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <strong>Quantité en stock</strong>

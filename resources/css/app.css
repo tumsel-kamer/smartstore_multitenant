@@ -1,1 +1,1 @@
-{{ file_get_contents(public_path('smartstore_homepage.html')) | extract_css }}
+/* Your main application CSS here */

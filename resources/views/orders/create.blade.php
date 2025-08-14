@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Nouvelle Vente')
+@section('title', 'Nouvelle Commande')
 
 @push('styles')
 @vite(['resources/css/sales/create.css'])
@@ -9,7 +9,7 @@
 @section('content')
 <div class="container-fluid">
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Créer une nouvelle vente</h1>
+        <h1 class="h3 mb-0 text-gray-800">Créer une nouvelle commande</h1>
         <a href="{{ route('orders.index') }}" class="btn btn-secondary btn-sm">
             <i class="fas fa-arrow-left me-2"></i>Retour à la liste
         </a>
@@ -17,11 +17,24 @@
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Détails de la vente</h6>
+            <h6 class="m-0 font-weight-bold text-primary">Détails de la commande</h6>
         </div>
         <div class="card-body">
-            <form action="{{ route('sales.store') }}" method="POST" id="sale-form" data-search-url="{{ route('api.products.search') }}">
+            <form action="{{ route('orders.store') }}" method="POST" id="sale-form" data-search-url="{{ route('api.products.search') }}">
                 @csrf
+
+                <div class="row mb-3">
+                    <!-- Customer Selection -->
+                    <div class="col-md-6">
+                        <label for="customer_id" class="form-label fw-bold">Client</label>
+                        <select name="customer_id" id="customer_id" class="form-select" required>
+                            <option value="">-- Sélectionner un client --</option>
+                            {{-- @foreach($customers as $customer)
+                                <option value="{{ $customer->id }}">{{ $customer->name }}</option>
+                            @endforeach --}}
+                        </select>
+                    </div>
+                </div>
 
                 <!-- Product Search -->
                 <div class="row mb-3">
@@ -34,8 +47,8 @@
                     </div>
                 </div>
 
-                <!-- Sale Items Table -->
-                <h5 class="mb-3">Produits à vendre</h5>
+                <!-- Order Items Table -->
+                <h5 class="mb-3">Produits de la commande</h5>
                 <div class="table-responsive">
                     <table class="table table-bordered" id="sale-items-table">
                         <thead class="table-light">
@@ -56,7 +69,7 @@
                         <tfoot>
                             <tr>
                                 <th colspan="4" class="text-end fs-5">Total Général:</th>
-                                <th id="grand-total" class="fs-5">0.00 €</th>
+                                <th id="grand-total" class="fs-5">0.00 FCFA</th>
                                 <th></th>
                             </tr>
                         </tfoot>
@@ -68,16 +81,15 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="notes" class="form-label">Notes (Optionnel)</label>
-                            <textarea name="notes" id="notes" class="form-control" rows="3" placeholder="Ajouter des notes sur la vente..."></textarea>
+                            <textarea name="notes" id="notes" class="form-control" rows="3" placeholder="Ajouter des notes sur la commande..."></textarea>
                         </div>
                     </div>
                 </div>
 
-                <!-- Hidden inputs for sale items will be populated by JS -->
                 <div id="sale-items-inputs"></div>
 
                 <div class="mt-4">
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Enregistrer la vente</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Enregistrer la commande</button>
                     <a href="{{ route('orders.index') }}" class="btn btn-secondary">Annuler</a>
                 </div>
             </form>
@@ -87,5 +99,6 @@
 @endsection
 
 @push('scripts')
+{{-- You can reuse the same JS as sales/create.js or create a new one for orders --}}
 @vite(['resources/js/sales/create.js'])
 @endpush

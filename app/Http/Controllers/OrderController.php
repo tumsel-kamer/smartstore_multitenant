@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\Customer;
 use App\Services\InventoryService;
 use App\Services\OrderService;
 use App\Http\Requests\StoreOrderRequest;
+use App\Enums\OrderStatus;
+use Illuminate\Validation\Rules\Enum;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,15 +20,14 @@ class OrderController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(SaleStatisticsService $statisticsService): View
+    public function index(): View
     {
-        // Calculate sales statistics using the dedicated service
-        $salesStats = $statisticsService->calculateAll();
+        // Eager load relationships to prevent N+1 query issues in the view.
+        $orders = Order::with('items.product', 'user', 'customer')
+            ->latest()
+            ->paginate(25);
 
-        // Fetch sales with items for performance (eager loading) and paginate
-        $orders = Order::with('items.product', 'user')->latest()->paginate(25);
-
-        return view('orders.index', compact('orders', 'salesStats'));
+        return view('orders.index', compact('orders'));
     }
 
     /**
@@ -33,8 +35,8 @@ class OrderController extends Controller
      */
     public function create(): View
     {
-        // The product list is now fetched dynamically via an API call on the frontend.
-        return view('orders.create');
+        $customers = Customer::orderBy('name')->get();
+        return view('orders.create', compact('customers'));
     }
 
     /**
@@ -66,8 +68,28 @@ class OrderController extends Controller
      */
     public function show(Order $order): View
     {
-        $order->load('items.product', 'user');
+        // Eager load all necessary relationships for the view.
+        $order->load('items.product', 'user', 'customer');
         return view('orders.show', compact('order'));
+    }
+
+    /**
+     * Update the status of the specified resource in storage.
+     */
+    public function updateStatus(Request $request, Order $order): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', new Enum(OrderStatus::class)],
+        ]);
+
+        // Here you might add more complex logic, e.g., checking if a status
+        // transition is valid, or dispatching events.
+
+        $order->status = $validated['status'];
+        $order->save();
+
+        return redirect()->route('orders.show', $order)
+            ->with('success', 'Statut de la commande mis à jour avec succès !');
     }
 
     /**
@@ -125,8 +147,8 @@ class OrderController extends Controller
             $csvData .= sprintf(
                 "%s,%s,%s,%s,\"%s\"\n",
                 $order->id,
-                $order->created_at->format('Y-m-d H:i'),
-                $order->total_price,
+                optional($order->created_at)->format('Y-m-d H:i'),
+                $order->total_amount,
                 $order->status,
                 $items
             );

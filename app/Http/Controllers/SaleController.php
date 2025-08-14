@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -30,8 +31,8 @@ class SaleController extends Controller
         // Calculate sales statistics using the dedicated service
         $salesStats = $statisticsService->calculateAll();
 
-        // Fetch sales with items for performance (eager loading) and paginate
-        $sales = Sale::with('items.product')->latest()->paginate(25);
+        // Fetch sales with customer and items for performance (eager loading) and paginate
+        $sales = Sale::with('customer', 'items.product')->latest()->paginate(25);
 
         return view('sales.index', compact('sales', 'salesStats'));
     }
@@ -41,63 +42,96 @@ class SaleController extends Controller
      */
     public function create(): View
     {
-        // The product list is now fetched dynamically via an API call on the frontend.
-        // Pre-loading all products is no longer necessary.
-        return view('sales.create');
+        // Fetch customers and products for the dropdowns in the form.
+        $customers = Customer::orderBy('name')->get();
+        $products = Product::where('quantity', '>', 0)->orderBy('name')->get();
+
+        return view('sales.create', compact('customers', 'products'));
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreSaleRequest $request, InventoryService $inventoryService): RedirectResponse
+    public function store(Request $request, InventoryService $inventoryService): RedirectResponse
     {
-        $validated = $request->validated();
+        $validated = $request->validate([
+            'customer_id' => 'required|exists:customers,id',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.price' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:1000',
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
+        ]);
 
         try {
             DB::beginTransaction();
 
-            // Get all product IDs from the request
+            // Get all product IDs from the request and fetch them with a lock
             $productIds = array_column($validated['items'], 'product_id');
-            // Fetch all products at once and key by ID for easy access.
-            // lockForUpdate() is crucial to prevent race conditions on stock levels during the transaction.
-            Product::whereIn('id', $productIds)->lockForUpdate()->get();
+            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
 
-            // Stock availability is already checked in StoreSaleRequest.
-            // We can now safely calculate the total amount.
-            $totalAmount = 0;
-            foreach ($validated['items'] as $item) {
-                $totalAmount += $item['quantity'] * $item['price'];
-            }
-
-            // Create the sale
-            $sale = Sale::create([
-                'user_id' => Auth::id(),
-                'total_amount' => $totalAmount,
-                'notes' => $validated['notes'] ?? null,
-            ]);
-
-            // Create sale items and update inventory
+            $subTotal = 0;
+            $saleItemsData = [];
             $inventoryAdjustments = [];
-            
+
+            // Validate stock and prepare data
             foreach ($validated['items'] as $itemData) {
-                // Create sale item
-                $sale->items()->create([
-                    'product_id' => $itemData['product_id'],
-                    'quantity' => $itemData['quantity'],
-                    'price_at_sale' => $itemData['price'],
-                    'total' => $itemData['quantity'] * $itemData['price'],
-                ]);
+                $product = $products->get($itemData['product_id']);
+                $quantity = (int)$itemData['quantity'];
+
+                if (!$product) {
+                    throw new \Exception("Produit avec ID {$itemData['product_id']} non trouvé.");
+                }
+
+                if ($product->quantity < $quantity) {
+                    throw new \Exception("Stock insuffisant pour le produit : {$product->name}. Demandé : {$quantity}, Disponible : {$product->quantity}.");
+                }
+
+                // Use the submitted price if available and not empty, otherwise fall back to the database price.
+                // This allows for on-the-fly price adjustments during a sale.
+                $price = $itemData['price'] ?? $product->price;
+                $itemTotal = $quantity * $price;
+                $subTotal += $itemTotal;
+
+                // Prepare data for creating SaleItem
+                $saleItemsData[] = [
+                    'product_id' => $product->id,
+                    'quantity' => $quantity,
+                    'price_at_sale' => $price,
+                    'total' => $itemTotal,
+                ];
 
                 // Prepare inventory adjustment for bulk processing
                 $inventoryAdjustments[] = [
-                    'product_id' => $itemData['product_id'],
-                    'quantity_change' => -$itemData['quantity'], // Negative for sale
+                    'product_id' => $product->id,
+                    'quantity_change' => -$quantity, // Negative for sale
                     'type' => 'sale',
-                    'reason' => "Vente #{$sale->id} - {$itemData['quantity']} unité(s) vendue(s)"
+                    'reason' => "Vente" // Reason will be updated with Sale ID later
                 ];
             }
 
+            // Calculate final total with discount
+            $discountPercentage = $validated['discount_percentage'] ?? 0;
+            $discountAmount = ($subTotal * $discountPercentage) / 100;
+            $totalAmount = $subTotal - $discountAmount;
+
+            // Create the sale
+            $sale = Sale::create([
+                'customer_id' => $validated['customer_id'],
+                'user_id' => Auth::id(),
+                'total_amount' => $totalAmount,
+                'subtotal' => $subTotal,
+                'discount_percentage' => $discountPercentage,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            // Create sale items in bulk
+            $sale->items()->createMany($saleItemsData);
+
             // Process all inventory adjustments in bulk for better performance
+            // Add sale ID to reason
+            array_walk($inventoryAdjustments, fn(&$adj) => $adj['reason'] = "Vente #{$sale->id}");
             $inventoryService->recordBulkMovements($inventoryAdjustments);
 
             DB::commit();
@@ -108,11 +142,9 @@ class SaleController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
             return back()
                 ->withInput()
-                // Provide a user-friendly error message. The detailed error is logged.
-                ->withErrors(['error' => 'Une erreur est survenue lors de la création de la vente. ' . $e->getMessage()]);
+                ->withErrors(['error' => 'Une erreur est survenue lors de la création de la vente: ' . $e->getMessage()]);
         }
     }
 

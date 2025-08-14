@@ -19,7 +19,8 @@ class Order extends Model
      */
     protected $fillable = [
         'user_id',
-        'total_price',
+        'customer_id',
+        'total_amount',
         'notes',
         'status',
     ];
@@ -30,7 +31,7 @@ class Order extends Model
      * @var array<string, string>
      */
     protected $casts = [
-        'total_price' => 'decimal:2',
+        'total_amount' => 'decimal:2',
         'status' => OrderStatus::class,
     ];
 
@@ -50,6 +51,14 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the customer associated with the order.
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     /**
