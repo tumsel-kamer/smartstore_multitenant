@@ -3,11 +3,9 @@
 use App\Http\Controllers\{
     CustomerController,
     CustomerInteractionController,
-    CustomerDocumentController,
     CustomerGroupController,
     DashboardController,
     ProductController,
-    InventoryAdjustmentController,
     OrderController,
     OrderReturnController,
     SaleController,
@@ -73,14 +71,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('{sale}/details-for-return', [SaleReturnController::class, 'getSaleDetails'])->name('returns.getSaleDetails');
     });
 
-    // Categories
     Route::resource('categories', CategoryController::class);
 
     // Orders - Routes spécifiques en premier
     Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
-    
-    // Orders - Routes resource
-    Route::resource('orders', OrderController::class)->except(['edit', 'update']);
     Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
     
     // FIXED: Global Order Returns Routes - using consistent naming
