@@ -7,6 +7,9 @@
     
     <!-- CSS compilés par Vite -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <!-- Page-specific styles -->
+    @stack('styles')
 </head>
 <body>
     @include('layouts.partials.header')
@@ -16,5 +19,8 @@
     </main>
     
     @include('layouts.partials.footer')
+
+    <!-- Page-specific scripts -->
+    @stack('scripts')
 </body>
 </html>

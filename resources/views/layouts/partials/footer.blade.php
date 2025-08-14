@@ -1,6 +1,6 @@
 <!-- Footer -->
-<footer class="bg-dark text-white text-center p-3 mt-auto">
-    <div class="container">
-        <p class="mb-0">&copy; {{ date('Y') }} {{ $storeName ?? 'SmartStore' }}. Tous droits réservés.</p>
+<footer class="footer bg-white border-top py-3">
+    <div class="container text-center">
+        <span class="text-muted">&copy; {{ $currentYear ?? date('Y') }} {{ $storeName ?? 'SmartStore' }}. Tous droits réservés. Développé par BANG NTEME Jean-Baptiste : Tel (237)699314077</span>
     </div>
 </footer>
