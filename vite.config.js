@@ -7,8 +7,6 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
-                'resources/js/app.js',
-                'resources/css/sales/create.css',
                 'resources/js/sales/create.js',
                 // Add other page-specific assets here
             ],

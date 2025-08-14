@@ -1,7 +1,5 @@
 @extends('layouts.app')
 
-@section('title', 'Liste des Ventes')
-
 @section('content')
 <div class="container-fluid">
     <!-- Page Heading -->
@@ -182,16 +180,3 @@
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script type="module">
-import { initializeDataTable } from '/js/sales/index.js';
-import { setupDeleteConfirmation, setupReturnProcessing } from '/js/sales/actions.js';
-
-$(document).ready(function() {
-    initializeDataTable('#salesTable');
-    setupDeleteConfirmation('[data-confirm]');
-    setupReturnProcessing('.process-return');
-});
-</script>
-@endpush

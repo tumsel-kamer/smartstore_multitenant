@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Models\Order;
 use App\Services\InventoryService;
 use App\Services\OrderService;
-use App\Services\SaleStatisticsService; // Note: Consider renaming to OrderStatisticsService
 use App\Http\Requests\StoreOrderRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

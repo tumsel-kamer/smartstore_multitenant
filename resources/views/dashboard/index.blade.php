@@ -66,7 +66,6 @@
         </div>
     </div>
 
-    <!-- Main Content Area -->
     <div class="row">
         <!-- Left Column -->
         <div class="col-lg-8 mb-4">

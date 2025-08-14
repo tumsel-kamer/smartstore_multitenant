@@ -5,7 +5,6 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\InventoryAdjustmentController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\SaleController;
 use App\Http\Controllers\OrderReturnController;
 // Authentication Routes
 use App\Http\Controllers\Auth\AuthenticatedSessionController;

@@ -75,13 +75,8 @@ class OrderReturnController extends Controller
                         'quantity_returned' => $itemData['quantity_returned'],
                         'reason' => $itemData['reason'],
                         'status' => 'pending', // Default status
-                        'processed_by' => Auth::id(),
-                        'processed_at' => now(),
                         'notes' => $validated['notes'],
                     ]);
-
-                    // Add returned quantity back to stock
-                    $inventoryService->recordMovement($orderItem->product, $itemData['quantity_returned'], 'order_return', "Retour pour commande #{$order->id}");
                 }
             });
 
