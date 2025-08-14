@@ -41,7 +41,6 @@ class Customer extends Model
         'current_balance' => 'decimal:2',
         'custom_fields' => 'array',
         'last_contact_at' => 'datetime',
-        'is_active' => 'boolean',
         'payment_terms' => 'integer'
     ];
 
@@ -385,10 +384,5 @@ class Customer extends Model
     public function credits()
     {
         return $this->hasMany(Credit::class);
-    }
-
-    public function orders()
-    {
-        return $this->hasMany(Order::class);
     }
 }

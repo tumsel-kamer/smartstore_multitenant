@@ -1,6 +1,8 @@
 // Import Bootstrap or other base libraries if you manage them locally
 import './bootstrap';
 
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
+
 // Bootstrap JavaScript
 import * as bootstrap from 'bootstrap';
 
