@@ -19,5 +19,9 @@ class DatabaseSeeder extends Seeder
             ActivitySeeder::class,
             ProductSeeder::class,
         ]);
+
+        $this->call(RolesAndPermissionsSeeder::class);
     }
 }
+    
+

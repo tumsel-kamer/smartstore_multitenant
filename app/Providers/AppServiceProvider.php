@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+// app/Providers/AppServiceProvider.php
 use App\Http\View\Composers\AppComposer;
+use App\Http\View\Composers\CustomerFormComposer;
 use App\Models\Product;
 use App\Observers\ProductObserver;
 use Illuminate\Support\Facades\View;
@@ -30,6 +32,11 @@ class AppServiceProvider extends ServiceProvider
         View::composer(
             ['layouts.partials.header', 'layouts.partials.footer', 'layouts.app'],
             AppComposer::class
+        );
+
+        View::composer(
+            ['customerq.create', 'customers.edit'],
+            CustomerFormComposer::class
         );
     }
 }

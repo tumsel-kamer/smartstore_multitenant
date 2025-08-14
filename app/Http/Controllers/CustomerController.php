@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\CustomerGroup;
+use App\Services\DashboardService;
 use App\Http\Requests\CustomerRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str; 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
@@ -66,10 +69,8 @@ class CustomerController extends Controller
 
     public function create()
     {
-        $groups = CustomerGroup::active()->get();
-        $users = \App\Models\User::active()->get();
-        
-        return view('customers.create', compact('groups', 'users'));
+        // Data for 'groups' and 'users' is now provided by CustomerFormComposer
+        return view('customers.create');
     }
 
     public function store(CustomerRequest $request)
@@ -143,12 +144,9 @@ class CustomerController extends Controller
 
     public function edit(Customer $customer)
     {
-        $groups = CustomerGroup::active()->get();
-        $users = \App\Models\User::active()->get();
-        
         $customer->load('contacts');
-        
-        return view('customers.edit', compact('customer', 'groups', 'users'));
+        // Data for 'groups' and 'users' is now provided by CustomerFormComposer
+        return view('customers.edit', compact('customer'));
     }
 
     public function update(CustomerRequest $request, Customer $customer)
@@ -333,7 +331,7 @@ class CustomerController extends Controller
             'other',
             'Statut modifié',
             "Statut changé en: {$request->status}",
-            auth()->id()
+            Auth::id()
         );
 
         return response()->json([
