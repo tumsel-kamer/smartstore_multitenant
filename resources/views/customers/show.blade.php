@@ -24,7 +24,7 @@
             </nav>
         </div>
         <div class="d-flex gap-2">
-            <button class="btn btn-outline-info" onclick="updateStatus()">
+            <button class="btn btn-outline-info" id="updateStatusBtn">
                 <i class="fas fa-toggle-on me-1"></i>Changer statut
             </button>
             <a href="{{ route('customers.edit', $customer) }}" class="btn btn-primary">
@@ -42,7 +42,7 @@
                         <i class="fas fa-upload me-2"></i>Ajouter document
                     </a></li>
                     <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item text-danger" href="#" onclick="deleteCustomer()">
+                    <li><a class="dropdown-item text-danger" href="#" id="deleteCustomerBtn">
                         <i class="fas fa-trash me-2"></i>Supprimer
                     </a></li>
                 </ul>
@@ -52,15 +52,22 @@
 
     <!-- Statistiques rapides -->
     <div class="row mb-4">
+        {{-- Before --}}
         <div class="col-md-3">
             <div class="stats-card info">
                 <div class="stats-icon info">
                     <i class="fas fa-comments"></i>
                 </div>
                 <div class="stats-number">{{ $clientStats['total_interactions'] }}</div>
-                <div class="stats-label">Interactions</div>
+                <div class="stats-label">{{ __('Interactions') }}</div>
             </div>
         </div>
+
+       {{-- After --}}
+        <div class="col-md-3">
+            <x-stat-card type="info" icon="fa-comments" :value="$clientStats['total_interactions']" label="Interactions" />
+        </div>
+
         <div class="col-md-3">
             <div class="stats-card success">
                 <div class="stats-icon success">
@@ -445,7 +452,7 @@
                                                     <a href="{{ $document->download_url }}" class="btn btn-outline-primary">
                                                         <i class="fas fa-download"></i>
                                                     </a>
-                                                    <button class="btn btn-outline-danger" onclick="deleteDocument({{ $document->id }})">
+                                                    <button class="btn btn-outline-danger delete-document-btn" data-document-id="{{ $document->id }}">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </div>
@@ -615,24 +622,63 @@
 
 @push('scripts')
 <script>
-function updateStatus() {
-    // Implémenter la logique de changement de statut
-    console.log('Update status');
-}
+document.addEventListener('DOMContentLoaded', function () {
+    // Assumes you have <meta name="csrf-token" content="{{ csrf_token() }}"> in your layout
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-function deleteCustomer() {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce client ?')) {
-        // Implémenter la logique de suppression
-        console.log('Delete customer');
+    // Update Status
+    const updateStatusBtn = document.getElementById('updateStatusBtn');
+    if (updateStatusBtn) {
+        updateStatusBtn.addEventListener('click', () => {
+            // Implement status update logic, perhaps with a modal and an AJAX call.
+            alert('Logique de changement de statut à implémenter.');
+        });
     }
-}
 
-function deleteDocument(documentId) {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce document ?')) {
-        // Implémenter la logique de suppression de document
-        console.log('Delete document', documentId);
+    // Delete Customer
+    const deleteCustomerBtn = document.getElementById('deleteCustomerBtn');
+    if (deleteCustomerBtn) {
+        deleteCustomerBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (confirm('Êtes-vous sûr de vouloir supprimer ce client ? Cette action est irréversible.')) {
+                fetch(`{{ route('customers.destroy', $customer) }}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // Assuming your controller returns { success: true }
+                    if (data.success) {
+                        window.location.href = `{{ route('customers.index') }}`;
+                    } else {
+                        alert(data.message || 'Une erreur est survenue lors de la suppression.');
+                    }
+                })
+                .catch(() => alert('Une erreur de communication est survenue.'));
+            }
+        });
     }
-}
+
+    // Delete Document
+    document.querySelectorAll('.delete-document-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const documentId = this.dataset.documentId;
+            if (confirm('Êtes-vous sûr de vouloir supprimer ce document ?')) {
+                // Implement AJAX deletion for the document.
+                // Example:
+                // fetch(`/documents/${documentId}`, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrfToken } })
+                // .then(response => {
+                //     if (response.ok) this.closest('tr').remove();
+                // });
+                console.log('Delete document', documentId);
+                alert('Logique de suppression de document à implémenter.');
+            }
+        });
+    });
+});
 </script>
 @endpush
 @endsection

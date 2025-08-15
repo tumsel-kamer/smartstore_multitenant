@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Enums\CustomerStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
@@ -13,8 +15,9 @@ class Customer extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-         'customer_code',
+        'customer_code',
         'type',
+        'name',
         'first_name',
         'last_name',
         'company_name',
@@ -43,7 +46,8 @@ class Customer extends Model
         'current_balance' => 'decimal:2',
         'custom_fields' => 'array',
         'last_contact_at' => 'datetime',
-        'payment_terms' => 'integer'
+        'payment_terms' => 'integer',
+        'status' => CustomerStatus::class,
     ];
 
      /**
@@ -51,7 +55,7 @@ class Customer extends Model
      */
     public function group(): BelongsTo
     {
-        return $this->belongsTo(CustomerGroup::class);
+        return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
     }
 
     /**
@@ -89,9 +93,39 @@ class Customer extends Model
    /**
      * Obtient le contact principal du client
      */
-    public function primaryContact()
+    public function primaryContact(): HasOne
     {
-        return $this->contacts()->where('is_primary', true)->first();
+        return $this->hasOne(CustomerContact::class)->where('is_primary', true);
+    }
+
+    /**
+     * Relation for the latest interaction.
+     * Enables eager loading: ->with('lastInteraction')
+     */
+    public function lastInteraction(): HasOne
+    {
+        return $this->hasOne(CustomerInteraction::class)->latestOfMany('interaction_date');
+    }
+
+    /**
+     * Relation for interactions that have a pending follow-up.
+     * Enables eager loading counts: ->withCount('pendingFollowUpsRelation')
+     */
+    public function pendingFollowUpsRelation(): HasMany
+    {
+        return $this->hasMany(CustomerInteraction::class)
+                   ->where('follow_up_date', '<=', now())
+                   ->where('status', 'pending');
+    }
+
+    /**
+     * Relation for recent interactions (used for exists check).
+     * Enables eager loading checks: ->withExists('recentActivityRelation as has_recent_activity')
+     */
+    public function recentActivityRelation($days = 30): HasMany
+    {
+        return $this->hasMany(CustomerInteraction::class)
+                   ->where('interaction_date', '>=', now()->subDays($days));
     }
 
     /**
@@ -135,6 +169,10 @@ class Customer extends Model
      */
     public function getTotalRevenueAttribute()
     {
+        // Use the eager-loaded value if it exists, otherwise query it.
+        if (array_key_exists('total_revenue', $this->attributes)) {
+            return $this->attributes['total_revenue'] ?? 0;
+        }
         return $this->sales()->sum('total_amount') ?? 0;
     }
 
@@ -143,6 +181,10 @@ class Customer extends Model
      */
     public function getTotalOrdersAttribute()
     {
+        // Use the eager-loaded value if it exists, otherwise query it.
+        if (array_key_exists('orders_count', $this->attributes)) {
+            return $this->attributes['orders_count'];
+        }
         return $this->orders()->count();
     }
 
@@ -151,6 +193,10 @@ class Customer extends Model
      */
     public function getTotalInteractionsAttribute()
     {
+        // Use the eager-loaded value if it exists, otherwise query it.
+        if (array_key_exists('interactions_count', $this->attributes)) {
+            return $this->attributes['interactions_count'];
+        }
         return $this->interactions()->count();
     }
 
@@ -159,27 +205,11 @@ class Customer extends Model
      */
     public function getTotalDocumentsAttribute()
     {
+        // Use the eager-loaded value if it exists, otherwise query it.
+        if (array_key_exists('documents_count', $this->attributes)) {
+            return $this->attributes['documents_count'];
+        }
         return $this->documents()->count();
-    }
-
-    /**
-     * Vérifie si le client a des interactions récentes
-     */
-    public function hasRecentActivity($days = 30): bool
-    {
-        return $this->interactions()
-                   ->where('interaction_date', '>=', now()->subDays($days))
-                   ->exists();
-    }
-
-    /**
-     * Obtient la dernière interaction
-     */
-    public function getLastInteractionAttribute()
-    {
-        return $this->interactions()
-                   ->latest('interaction_date')
-                   ->first();
     }
 
     /**
@@ -271,7 +301,7 @@ class Customer extends Model
             'blocked' => 'bg-danger'
         ];
 
-        return $badges[$this->status] ?? 'bg-secondary';
+        return $badges[(string) $this->status] ?? 'bg-secondary';
     }
 
     public function getAvailableCreditAttribute()
@@ -282,7 +312,31 @@ class Customer extends Model
     // Scopes
     public function scopeActive($query)
     {
-        return $query->where('status', 'active');
+        return $query->where('status', CustomerStatus::ACTIVE);
+    }
+
+    /**
+     * Scope a query to only include customers with a given status.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  string  $status
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeWithStatus($query, $status)
+    {
+        return $query->where('status', $status);
+    }
+
+    /**
+     * Scope a query to only include customers of a given type.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  string  $type
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeOfType($query, $type)
+    {
+        return $query->where('type', $type);
     }
 
     public function scopeIndividuals($query)

@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\CustomerGroup;
-use App\Services\DashboardService;
+use App\Models\User;
+use App\Enums\CustomerStatus;
+use App\Services\CustomerService;
 use App\Http\Requests\CustomerRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str; 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Enum;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\CustomersExport;
@@ -21,31 +24,19 @@ class CustomerController extends Controller
     {
         $this->middleware('auth');
         $this->middleware('permission:view-customers')->only(['index', 'show']);
-        $this->middleware('permission:create-customers')->only(['create', 'store']);
+        $this->middleware('permission:create-customers')->only(['create', 'store', 'import', 'handleImport']);
         $this->middleware('permission:edit-customers')->only(['edit', 'update']);
         $this->middleware('permission:delete-customers')->only(['destroy']);
     }
 
     public function index(Request $request)
     {
-        $query = Customer::with(['group', 'assignedTo']);
-
         // Filtres de recherche
-        if ($request->filled('search')) {
-            $query->search($request->search);
-        }
-
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('group')) {
-            $query->where('customer_group_id', $request->group);
-        }
+        $query = Customer::query()->with(['group', 'assignedTo'])
+            ->when($request->filled('search'), fn($q) => $q->search($request->search))
+            ->when($request->filled('type'), fn($q) => $q->ofType($request->type))
+            ->when($request->filled('status'), fn($q) => $q->withStatus($request->status))
+            ->when($request->filled('group'), fn($q) => $q->inGroup($request->group));
 
         // Tri
         $sortBy = $request->get('sort_by', 'created_at');
@@ -57,9 +48,9 @@ class CustomerController extends Controller
         // Statistiques
         $stats = [
             'total' => Customer::count(),
-            'active' => Customer::where('status', 'active')->count(),
-            'companies' => Customer::where('type', 'company')->count(),
-            'with_credit' => Customer::where('credit_limit', '>', 0)->count(),
+            'active' => Customer::active()->count(),
+            'companies' => Customer::companies()->count(),
+            'with_credit' => Customer::withCredit()->count(),
         ];
 
         $groups = CustomerGroup::active()->get();
@@ -69,40 +60,20 @@ class CustomerController extends Controller
 
     public function create()
     {
-        // Data for 'groups' and 'users' is now provided by CustomerFormComposer
-        return view('customers.create');
+        $groups = CustomerGroup::active()->orderBy('name')->get();
+        $users = User::orderBy('name')->get();
+
+        return view('customers.create', compact('groups', 'users'));
     }
 
-    public function store(CustomerRequest $request)
+    public function store(CustomerRequest $request, CustomerService $customerService)
     {
         try {
-            DB::beginTransaction();
-
-            $customer = Customer::create($request->validated());
-
-            // Ajouter les contacts si fournis
-            if ($request->has('contacts')) {
-                foreach ($request->contacts as $contactData) {
-                    if (!empty($contactData['first_name']) || !empty($contactData['last_name'])) {
-                        $customer->contacts()->create($contactData);
-                    }
-                }
-            }
-
-            // Interaction initiale
-            $customer->addInteraction(
-                'other',
-                'Client créé',
-                'Nouveau client ajouté au système',
-                Auth::id()
-            );
-
-            DB::commit();
+            $customer = $customerService->createCustomer($request->validated());
 
             return redirect()->route('customers.show', $customer)
                            ->with('success', 'Client créé avec succès.');
         } catch (\Exception $e) {
-            DB::rollBack();
             return redirect()->back()
                            ->withInput()
                            ->with('error', 'Erreur lors de la création du client: ' . $e->getMessage());
@@ -111,82 +82,49 @@ class CustomerController extends Controller
 
     public function show(Customer $customer)
     {
-        $customer->load([
-            'group',
+        // Example for your controller
+        $customer = Customer::with([
+            'group', 
             'assignedTo',
-            'contacts' => function ($query) {
-                $query->active()->orderBy('is_primary', 'desc');
-            },
+            'contacts',
             'interactions' => function ($query) {
-                $query->with('user')->latest('interaction_date')->limit(10);
+                // Eager load the user for each interaction and order them
+                $query->with('user')->latest()->limit(10); 
             },
             'documents' => function ($query) {
+                // Eager load the uploader for each document
                 $query->with('uploadedBy')->latest();
             }
-        ]);
-
-        // Statistiques du client
-        $clientStats = [
-            'total_interactions' => $customer->interactions()->count(),
-            'last_contact' => $customer->interactions()
-                                     ->completed()
-                                     ->latest('interaction_date')
-                                     ->first()?->interaction_date,
-            'planned_interactions' => $customer->interactions()
-                                               ->planned()
-                                               ->where('interaction_date', '>=', now())
-                                               ->count(),
+        ])->findOrFail($customer->id);
+        
+        // You can also pass the stats from the controller
+         $clientStats= [
+            'total_interactions' => $customer->interactions()->count(), // Get total count before limiting
+            'last_contact' => $customer->interactions()->latest('interaction_date')->first()?->interaction_date,
+            'planned_interactions' => $customer->interactions()->where('status', 'planned')->count(),
             'documents_count' => $customer->documents()->count(),
         ];
-
+        
         return view('customers.show', compact('customer', 'clientStats'));
     }
 
     public function edit(Customer $customer)
     {
         $customer->load('contacts');
-        // Data for 'groups' and 'users' is now provided by CustomerFormComposer
-        return view('customers.edit', compact('customer'));
+        $groups = CustomerGroup::active()->orderBy('name')->get();
+        $users = User::orderBy('name')->get();
+
+        return view('customers.edit', compact('customer', 'groups', 'users'));
     }
 
-    public function update(CustomerRequest $request, Customer $customer)
+    public function update(CustomerRequest $request, Customer $customer, CustomerService $customerService)
     {
         try {
-            DB::beginTransaction();
-
-            $oldData = $customer->toArray();
-            $customer->update($request->validated());
-
-            // Gestion des contacts
-            if ($request->has('contacts')) {
-                // Supprimer les contacts existants
-                $customer->contacts()->delete();
-                
-                // Ajouter les nouveaux contacts
-                foreach ($request->contacts as $contactData) {
-                    if (!empty($contactData['first_name']) || !empty($contactData['last_name'])) {
-                        $customer->contacts()->create($contactData);
-                    }
-                }
-            }
-
-            // Log des modifications importantes
-            $changes = array_diff_assoc($customer->toArray(), $oldData);
-            if (!empty($changes)) {
-                $customer->addInteraction(
-                    'other',
-                    'Informations modifiées',
-                    'Modifications: ' . implode(', ', array_keys($changes)),
-                    Auth::id()
-                );
-            }
-
-            DB::commit();
+            $customerService->updateCustomer($customer, $request->validated());
 
             return redirect()->route('customers.show', $customer)
                            ->with('success', 'Client modifié avec succès.');
         } catch (\Exception $e) {
-            DB::rollBack();
             return redirect()->back()
                            ->withInput()
                            ->with('error', 'Erreur lors de la modification: ' . $e->getMessage());
@@ -221,17 +159,17 @@ class CustomerController extends Controller
             switch ($request->action) {
                 case 'activate':
                     $count = Customer::whereIn('id', $customerIds)
-                                   ->update(['status' => 'active']);
+                                   ->update(['status' => CustomerStatus::ACTIVE]);
                     break;
 
                 case 'deactivate':
                     $count = Customer::whereIn('id', $customerIds)
-                                   ->update(['status' => 'inactive']);
+                                   ->update(['status' => CustomerStatus::INACTIVE]);
                     break;
 
                 case 'block':
                     $count = Customer::whereIn('id', $customerIds)
-                                   ->update(['status' => 'blocked']);
+                                   ->update(['status' => CustomerStatus::BLOCKED]);
                     break;
 
                 case 'add_to_group':
@@ -281,6 +219,33 @@ class CustomerController extends Controller
         }
     }
 
+    /**
+     * Show the form for importing customers.
+     *
+     * @return \Illuminate\View\View
+     */
+    public function import()
+    {
+        // You will need to create this view file: resources/views/customers/import.blade.php
+        return view('customers.import');
+    }
+
+    /**
+     * Handle the import of a customer file.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function handleImport(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|mimes:csv,xlsx'
+        ]);
+
+        // Add your import logic here, for example using a library like Maatwebsite/Excel
+        return redirect()->route('customers.index')->with('success', 'Importation des clients démarrée.');
+    }
+
     public function quickStats()
     {
         $stats = [
@@ -321,16 +286,16 @@ class CustomerController extends Controller
 
     public function updateStatus(Customer $customer, Request $request)
     {
-        $request->validate([
-            'status' => 'required|in:active,inactive,blocked'
+        $validated = $request->validate([
+            'status' => ['required', new Enum(CustomerStatus::class)]
         ]);
 
-        $customer->update(['status' => $request->status]);
+        $customer->update(['status' => $validated['status']]);
 
         $customer->addInteraction(
             'other',
             'Statut modifié',
-            "Statut changé en: {$request->status}",
+            "Statut changé en: {$validated['status']}",
             Auth::id()
         );
 

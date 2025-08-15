@@ -125,6 +125,13 @@ Route::middleware(['auth'])->group(function () {
     Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('orders.details');
 
     Route::middleware(['auth', 'verified'])->group(function () {
+    // In your routes/web.php file
+   
+    
+    // ... other routes
+    
+    Route::get('/customers/import', [CustomerController::class, 'import'])->name('customers.import');
+    Route::post('/customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
     
     // Routes des clients
     Route::prefix('customers')->name('customers.')->group(function () {
@@ -141,6 +148,9 @@ Route::middleware(['auth'])->group(function () {
         // Actions spécialisées
         Route::post('/bulk-action', [CustomerController::class, 'bulkAction'])->name('bulk-action');
         Route::post('/export', [CustomerController::class, 'export'])->name('export');
+        // The following route was a duplicate, conflicted with the GET route, and pointed to the wrong controller method.
+        // The correct import routes are already defined at the top level of the authenticated group.
+        // Route::post('/import', [CustomerController::class, 'import'])->name('import');
         Route::get('/api/search', [CustomerController::class, 'search'])->name('search');
         Route::get('/api/quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
         Route::patch('/{customer}/status', [CustomerController::class, 'updateStatus'])->name('update-status');

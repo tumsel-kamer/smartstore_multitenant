@@ -5,6 +5,7 @@ namespace App\Providers;
 // app/Providers/AppServiceProvider.php
 use App\Http\View\Composers\AppComposer;
 use App\Http\View\Composers\CustomerFormComposer;
+use App\Http\View\Composers\HeaderComposer;
 use App\Models\Product;
 use App\Observers\ProductObserver;
 use Illuminate\Support\Facades\View;
@@ -34,6 +35,11 @@ class AppServiceProvider extends ServiceProvider
             AppComposer::class
         );
 
+        // Register the HeaderComposer to share store name and logo with the header view.
+        View::composer(
+            'layouts.header', 
+            HeaderComposer::class);
+       
         View::composer(
             ['customerq.create', 'customers.edit'],
             CustomerFormComposer::class

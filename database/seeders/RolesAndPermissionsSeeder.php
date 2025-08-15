@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 
 class RolesAndPermissionsSeeder extends Seeder
@@ -42,11 +43,29 @@ class RolesAndPermissionsSeeder extends Seeder
         // A super-admin has all permissions, present and future
         $superAdminRole = Role::create(['name' => 'super-admin']);
 
-        // Create a demo user and assign a role
-        $user = User::factory()->create([
-            'name' => 'Admin User',
-            'email' => 'admin@lenorvegien.com',
-        ]);
-        $user->assignRole($adminRole);
+        // Create admin and test users, assigning roles
+        $adminUser = User::firstOrCreate(
+            ['email' => 'admin@example.com'],
+            [
+                'name' => 'Administrateur',
+                'username' => 'admin',
+                'password' => Hash::make('password123'),
+            ]
+        );
+        $adminUser->assignRole($superAdminRole);
+
+        $testUser = User::firstOrCreate(
+            ['email' => 'test@example.com'],
+            [
+                'name' => 'Utilisateur Test',
+                'username' => 'testuser',
+                'password' => Hash::make('password123'),
+            ]
+        );
+        $testUser->assignRole($viewerRole);
+
+        $this->command->info('Utilisateurs et rôles créés :');
+        $this->command->info('- admin@example.com (Rôle: super-admin) / Mot de passe: password123');
+        $this->command->info('- test@example.com (Rôle: viewer) / Mot de passe: password123');
     }
 }

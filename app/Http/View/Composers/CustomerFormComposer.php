@@ -11,18 +11,17 @@ class CustomerFormComposer
     /**
      * Bind data to the view.
      *
+     * This method fetches the necessary data (customer groups and users)
+     * and makes it available to any view this composer is attached to.
+     *
      * @param  \Illuminate\View\View  $view
      * @return void
      */
     public function compose(View $view)
     {
-        // You might want to cache these queries if they are called very frequently.
-        $groups = CustomerGroup::active()->orderBy('name')->get(['id', 'name']);
-        
-        // Assuming an 'active' scope exists on the User model
-        $users = User::active()->orderBy('name')->get(['id', 'name']);
+        $groups = CustomerGroup::active()->orderBy('name')->get();
+        $users = User::orderBy('name')->get();
 
-        $view->with('groups', $groups)
-             ->with('users', $users);
+        $view->with(compact('groups', 'users'));
     }
 }

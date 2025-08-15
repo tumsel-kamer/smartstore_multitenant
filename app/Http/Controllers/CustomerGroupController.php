@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerGroup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CustomerGroupController extends Controller
@@ -14,9 +15,7 @@ class CustomerGroupController extends Controller
      */
     public function index(): View
     {
-        // In a real application, you would fetch this from the database.
-        // $customerGroups = CustomerGroup::paginate(10);
-        $customerGroups = []; // Placeholder
+        $customerGroups = CustomerGroup::withCount('customers')->orderBy('name')->paginate(15);
 
         return view('customer-groups.index', compact('customerGroups'));
     }
@@ -37,9 +36,10 @@ class CustomerGroupController extends Controller
         $request->validate([
             'name' => 'required|string|max:255|unique:customer_groups',
             'description' => 'nullable|string',
+            'is_active' => 'boolean',
         ]);
 
-        // CustomerGroup::create($request->all());
+        CustomerGroup::create($request->all());
 
         return redirect()->route('customer-groups.index')->with('success', 'Groupe de clients créé avec succès.');
     }
@@ -47,30 +47,35 @@ class CustomerGroupController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id): View
+    public function show(CustomerGroup $customerGroup): View
     {
-        // $customerGroup = CustomerGroup::findOrFail($id);
-        $customerGroup = (object)['id' => $id, 'name' => 'Placeholder Group']; // Placeholder
+        $customerGroup->load(['customers' => function ($query) {
+            $query->orderBy('name')->limit(20);
+        }]);
+
         return view('customer-groups.show', compact('customerGroup'));
     }
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id): View
+    public function edit(CustomerGroup $customerGroup): View
     {
-        // $customerGroup = CustomerGroup::findOrFail($id);
-        $customerGroup = (object)['id' => $id, 'name' => 'Placeholder Group']; // Placeholder
         return view('customer-groups.edit', compact('customerGroup'));
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id): RedirectResponse
+    public function update(Request $request, CustomerGroup $customerGroup): RedirectResponse
     {
-        // $customerGroup = CustomerGroup::findOrFail($id);
-        // $customerGroup->update($request->all());
+        $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('customer_groups')->ignore($customerGroup->id)],
+            'description' => 'nullable|string',
+            'is_active' => 'boolean',
+        ]);
+
+        $customerGroup->update($request->all());
 
         return redirect()->route('customer-groups.index')->with('success', 'Groupe de clients mis à jour avec succès.');
     }
@@ -78,10 +83,14 @@ class CustomerGroupController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id): RedirectResponse
+    public function destroy(CustomerGroup $customerGroup): RedirectResponse
     {
-        // $customerGroup = CustomerGroup::findOrFail($id);
-        // $customerGroup->delete();
+        if ($customerGroup->customers()->count() > 0) {
+            return redirect()->route('customer-groups.index')
+                ->with('error', 'Impossible de supprimer ce groupe car il contient des clients.');
+        }
+
+        $customerGroup->delete();
 
         return redirect()->route('customer-groups.index')->with('success', 'Groupe de clients supprimé avec succès.');
     }

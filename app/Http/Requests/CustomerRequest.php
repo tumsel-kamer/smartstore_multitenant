@@ -4,7 +4,9 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Enums\CustomerStatus;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Enum;
 
 class CustomerRequest extends FormRequest
 {
@@ -39,11 +41,11 @@ class CustomerRequest extends FormRequest
             'city' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
             'country' => 'nullable|string|max:100',
+            'website' => 'nullable|url|max:255',
             
             // Informations business
             'tax_number' => 'nullable|string|max:50',
-            'website' => 'nullable|url|max:255',
-            'status' => 'required|in:active,inactive,blocked',
+            'status' => ['required', new Enum(CustomerStatus::class)],
             'customer_group_id' => 'nullable|exists:customer_groups,id',
             
             // Finance
@@ -89,7 +91,7 @@ class CustomerRequest extends FormRequest
             'website.url' => 'L\'adresse du site web doit être une URL valide.',
             
             'status.required' => 'Le statut est obligatoire.',
-            'status.in' => 'Le statut doit être "Actif", "Inactif" ou "Bloqué".',
+            'status.in' => 'La valeur du statut est invalide.',
             
             'customer_group_id.exists' => 'Le groupe sélectionné n\'existe pas.',
             
