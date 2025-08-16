@@ -66,6 +66,43 @@ class Customer extends Model
         return $this->hasMany(CustomerContact::class);
     }
 
+    protected static function boot()
+    {
+        parent::boot();
+        
+        static::creating(function ($customer) {
+            // Auto-générer le customer_code
+            if (empty($customer->customer_code)) {
+                $customer->customer_code = static::generateCustomerCode();
+            }
+            
+            // CORRECTION CRITIQUE: Auto-remplir le champ 'name'
+            if (empty($customer->name)) {
+                if ($customer->type === 'company') {
+                    $customer->name = $customer->company_name;
+                } else {
+                    $customer->name = trim(($customer->first_name ?? '') . ' ' . ($customer->last_name ?? ''));
+                }
+            }
+            
+            // CORRECTION: S'assurer qu'email a une valeur par défaut
+            if (empty($customer->email)) {
+                $customer->email = $customer->customer_code . '@temp.local';
+            }
+        });
+        
+        static::updating(function ($customer) {
+            // Mettre à jour le champ 'name' lors des modifications
+            if ($customer->isDirty(['first_name', 'last_name', 'company_name'])) {
+                if ($customer->type === 'company') {
+                    $customer->name = $customer->company_name;
+                } else {
+                    $customer->name = trim(($customer->first_name ?? '') . ' ' . ($customer->last_name ?? ''));
+                }
+            }
+        });
+    }
+
     /**
      * Relation avec les interactions du client
      */
@@ -262,17 +299,7 @@ class Customer extends Model
         return implode(', ', $parts);
     }
 
-    protected static function boot()
-    {
-        parent::boot();
-        
-        static::creating(function ($customer) {
-            if (empty($customer->customer_code)) {
-                $customer->customer_code = static::generateCustomerCode();
-            }
-        });
-    }
-
+    
     // Relations
    public function assignedTo()
     {

@@ -35,10 +35,10 @@
                     <li><a class="dropdown-item" href="{{ route('categories.index') }}"><i class="fas fa-tags me-2"></i>Catégories</a></li>
                 </x-nav-dropdown>
 
-                <x-nav-dropdown title="Clients" icon="fa-users" :routes="['customers.*', 'customer-groups.*']">
+                <x-nav-dropdown title="Clients" icon="fa-users" :routes="['customers.*']">
                     <li><a class="dropdown-item" href="{{ route('customers.create') }}"><i class="fas fa-user-plus me-2"></i>Ajouter un client</a></li>
                     <li><a class="dropdown-item" href="{{ route('customers.index') }}"><i class="fas fa-list me-2"></i>Liste des clients</a></li>
-                    <li><a class="dropdown-item" href="{{ route('customer-groups.index') }}"><i class="fas fa-users-cog me-2"></i>Groupes de clients</a></li>
+                    <li><a class="dropdown-item" href="{{ route('customers.customers.groups.index') }}"><i class="fas fa-users-cog me-2"></i>Groupes de clients</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="{{ route('customers.import') }}"><i class="fas fa-upload me-2"></i>Importer des clients</a></li>
                     <li><a class="dropdown-item" href="{{ route('customers.export') }}"><i class="fas fa-download me-2"></i>Exporter des clients</a></li>

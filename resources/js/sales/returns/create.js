@@ -1,108 +1,190 @@
-$(document).ready(function() {
-    const saleIdInput = $('#sale_id');
-    const loadDetailsBtn = $('#load-sale-details');
-    const detailsContainer = $('#sale-details-container');
-    const saleInfoDiv = $('#sale-info');
-    const productSelect = $('#product_id');
-    const quantityInput = $('#quantity_returned');
-    const quantityHelp = $('#quantity-help');
-    const refundInput = $('#refund_amount');
-    const reasonTextarea = $('#reason');
-    const submitBtn = $('#submit-return-btn');
-    const form = $('#return-form');
-    const getSaleDetailsUrlTemplate = form.data('get-sale-details-url');
-
-    let saleItems = []; // To store items from the loaded sale
-
-    // Function to fetch and display sale details
-    function loadSaleDetails(saleId) {
+document.addEventListener('DOMContentLoaded', function() {
+    const saleIdInput = document.getElementById('sale_id');
+    const loadSaleDetailsBtn = document.getElementById('load-sale-details');
+    const saleDetailsContainer = document.getElementById('sale-details-container');
+    const saleInfo = document.getElementById('sale-info');
+    const productSelect = document.getElementById('product_id');
+    const quantityInput = document.getElementById('quantity_returned');
+    const refundAmountInput = document.getElementById('refund_amount');
+    const reasonTextarea = document.getElementById('reason');
+    const submitBtn = document.getElementById('submit-return-btn');
+    const quantityHelp = document.getElementById('quantity-help');
+    
+    let saleData = null;
+    
+    // Load sale details when button is clicked
+    loadSaleDetailsBtn.addEventListener('click', function() {
+        const saleId = saleIdInput.value.trim();
+        
         if (!saleId) {
-            alert('Veuillez entrer un ID de vente.');
+            alert('Veuillez entrer un ID de vente valide.');
             return;
         }
-
-        const url = getSaleDetailsUrlTemplate.replace('SALE_ID_PLACEHOLDER', saleId);
-
-        $.ajax({
-            url: url,
-            type: 'GET',
-            dataType: 'json',
-            success: function(response) {
-                saleItems = response.items;
-                const saleDate = new Date(response.sale.created_at).toLocaleDateString('fr-FR');
-                saleInfoDiv.html(`<strong>Vente #${response.sale.id}</strong> du ${saleDate} - Total: ${response.sale.total_amount} FCFA`);
-
-                productSelect.empty().append('<option value="">Sélectionnez un produit</option>');
-                if (saleItems.length > 0) {
-                    saleItems.forEach(item => {
-                        productSelect.append(
-                            `<option value="${item.product_id}" data-quantity-sold="${item.quantity_sold}" data-unit-price="${item.unit_price}">
-                                ${item.product_name} (Vendu: ${item.quantity_sold})
-                            </option>`
-                        );
-                    });
-                    productSelect.prop('disabled', false);
+        
+        // Show loading state
+        loadSaleDetailsBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Chargement...';
+        loadSaleDetailsBtn.disabled = true;
+        
+        // Get the URL template and replace placeholder
+        const urlTemplate = document.getElementById('return-form').getAttribute('data-get-sale-details-url');
+        const url = urlTemplate.replace('SALE_ID_PLACEHOLDER', saleId);
+        
+        fetch(url)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    loadSaleData(data);
                 } else {
-                    productSelect.append('<option value="">Aucun article trouvé pour cette vente</option>');
-                    productSelect.prop('disabled', true);
+                    showError(data.message || 'Erreur lors du chargement des détails de la vente.');
+                    resetForm();
                 }
-
-                detailsContainer.removeClass('d-none');
-                resetReturnFields();
-            },
-            error: function(xhr) {
-                detailsContainer.addClass('d-none');
-                resetReturnFields();
-                const errorMsg = xhr.status === 404 ? 'Vente non trouvée.' : 'Erreur lors du chargement des détails.';
-                alert(errorMsg);
-            }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showError('Erreur de connexion. Veuillez réessayer.');
+                resetForm();
+            })
+            .finally(() => {
+                // Reset button state
+                loadSaleDetailsBtn.innerHTML = 'Charger';
+                loadSaleDetailsBtn.disabled = false;
+            });
+    });
+    
+    function loadSaleData(data) {
+        saleData = data;
+        
+        // Show sale info
+        saleInfo.innerHTML = `
+            <h6><i class="fas fa-receipt me-2"></i>Vente #${data.sale.id}</h6>
+            <div class="row">
+                <div class="col-md-4">
+                    <small><strong>Date:</strong> ${data.sale.created_at}</small>
+                </div>
+                <div class="col-md-4">
+                    <small><strong>Total:</strong> ${parseFloat(data.sale.total_amount).toLocaleString('fr-FR')} FCFA</small>
+                </div>
+                <div class="col-md-4">
+                    <small><strong>Client:</strong> ${data.sale.customer_name || 'N/A'}</small>
+                </div>
+            </div>
+        `;
+        
+        // Populate product select
+        productSelect.innerHTML = '<option value="">Sélectionnez un produit</option>';
+        data.items.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item.product_id;
+            option.textContent = `${item.product_name} - Qté: ${item.quantity_sold} - Prix: ${parseFloat(item.unit_price).toLocaleString('fr-FR')} FCFA`;
+            option.dataset.quantity = item.quantity_sold;
+            option.dataset.unitPrice = item.unit_price;
+            option.dataset.totalPrice = item.total_price;
+            productSelect.appendChild(option);
         });
+        
+        // Show the form section
+        saleDetailsContainer.classList.remove('d-none');
+        
+        // Enable form fields
+        enableFormFields();
     }
-
-    function resetReturnFields() {
-        quantityInput.prop('disabled', true).val('');
-        refundInput.prop('disabled', true).val('');
-        reasonTextarea.prop('disabled', true).val('');
-        submitBtn.prop('disabled', true);
-        quantityHelp.text('');
+    
+    function enableFormFields() {
+        productSelect.disabled = false;
+        quantityInput.disabled = false;
+        refundAmountInput.disabled = false;
+        reasonTextarea.disabled = false;
+        submitBtn.disabled = false;
     }
-
-    loadDetailsBtn.on('click', function() {
-        loadSaleDetails(saleIdInput.val());
-    });
-
-    productSelect.on('change', function() {
-        const selectedOption = $(this).find('option:selected');
-        if ($(this).val()) {
-            const quantitySold = selectedOption.data('quantity-sold');
-            quantityInput.prop('disabled', false).attr('max', quantitySold).val(1);
-            quantityHelp.text(`Max: ${quantitySold}`);
-            refundInput.prop('disabled', false);
-            reasonTextarea.prop('disabled', false);
-            submitBtn.prop('disabled', false);
-            calculateRefund();
+    
+    function resetForm() {
+        saleDetailsContainer.classList.add('d-none');
+        productSelect.innerHTML = '<option value="">Sélectionnez un produit</option>';
+        quantityInput.value = '';
+        refundAmountInput.value = '';
+        reasonTextarea.value = '';
+        quantityHelp.textContent = '';
+        
+        // Disable form fields
+        productSelect.disabled = true;
+        quantityInput.disabled = true;
+        refundAmountInput.disabled = true;
+        reasonTextarea.disabled = true;
+        submitBtn.disabled = true;
+    }
+    
+    function showError(message) {
+        // Create or update error alert
+        let errorAlert = document.querySelector('.alert-danger.api-error');
+        if (!errorAlert) {
+            errorAlert = document.createElement('div');
+            errorAlert.className = 'alert alert-danger alert-dismissible fade show api-error';
+            errorAlert.innerHTML = `
+                <strong>Erreur:</strong> <span class="error-message"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+            document.querySelector('.container-fluid').insertBefore(errorAlert, document.querySelector('.card'));
+        }
+        
+        errorAlert.querySelector('.error-message').textContent = message;
+        errorAlert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    
+    // Handle product selection
+    productSelect.addEventListener('change', function() {
+        const selectedOption = this.options[this.selectedIndex];
+        
+        if (selectedOption.value) {
+            const maxQuantity = parseInt(selectedOption.dataset.quantity);
+            const unitPrice = parseFloat(selectedOption.dataset.unitPrice);
+            
+            quantityInput.max = maxQuantity;
+            quantityInput.value = 1;
+            quantityHelp.textContent = `Maximum: ${maxQuantity}`;
+            
+            // Calculate initial refund amount
+            refundAmountInput.value = unitPrice.toFixed(2);
         } else {
-            resetReturnFields();
+            quantityInput.max = '';
+            quantityInput.value = '';
+            quantityHelp.textContent = '';
+            refundAmountInput.value = '';
         }
     });
-
-    quantityInput.on('input', calculateRefund);
-
-    function calculateRefund() {
-        const selectedOption = productSelect.find('option:selected');
-        const unitPrice = selectedOption.data('unit-price');
-        const quantity = parseInt(quantityInput.val(), 10) || 0;
-        const maxQuantity = parseInt(quantityInput.attr('max'), 10);
-
-        if (quantity > maxQuantity) {
-            quantityInput.val(maxQuantity);
-            refundInput.val((unitPrice * maxQuantity).toFixed(2));
-        } else {
-            refundInput.val((unitPrice * quantity).toFixed(2));
+    
+    // Handle quantity change
+    quantityInput.addEventListener('input', function() {
+        const selectedOption = productSelect.options[productSelect.selectedIndex];
+        
+        if (selectedOption.value && this.value) {
+            const unitPrice = parseFloat(selectedOption.dataset.unitPrice);
+            const quantity = parseInt(this.value);
+            const maxQuantity = parseInt(selectedOption.dataset.quantity);
+            
+            if (quantity > maxQuantity) {
+                this.value = maxQuantity;
+                alert(`La quantité ne peut pas dépasser ${maxQuantity}.`);
+            }
+            
+            // Calculate refund amount
+            const refundAmount = unitPrice * parseInt(this.value);
+            refundAmountInput.value = refundAmount.toFixed(2);
         }
-    }
-
-    if (saleIdInput.val()) {
-        loadSaleDetails(saleIdInput.val());
-    }
+    });
+    
+    // Handle form submission
+    document.getElementById('return-form').addEventListener('submit', function(e) {
+        const quantity = parseInt(quantityInput.value);
+        const selectedOption = productSelect.options[productSelect.selectedIndex];
+        
+        if (selectedOption.value) {
+            const maxQuantity = parseInt(selectedOption.dataset.quantity);
+            
+            if (quantity > maxQuantity) {
+                e.preventDefault();
+                alert(`La quantité ne peut pas dépasser ${maxQuantity}.`);
+                return false;
+            }
+        }
+    });
 });

@@ -2,14 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreCustomerGroupRequest;
+use App\Http\Requests\UpdateCustomerGroupRequest;
 use App\Models\CustomerGroup;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class CustomerGroupController extends Controller
 {
+    public function __construct()
+    {
+        // Add authorization middleware, mirroring other controllers
+        $this->middleware('permission:view-customers')->only(['index', 'show']);
+        $this->middleware('permission:create-customers')->only(['create', 'store']);
+        $this->middleware('permission:edit-customers')->only(['edit', 'update']);
+        $this->middleware('permission:delete-customers')->only(['destroy']);
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -17,7 +29,8 @@ class CustomerGroupController extends Controller
     {
         $customerGroups = CustomerGroup::withCount('customers')->orderBy('name')->paginate(15);
 
-        return view('customer-groups.index', compact('customerGroups'));
+        // Standardize view path for consistency
+        return view('customers.customer-groups.index', compact('customerGroups'));
     }
 
     /**
@@ -25,23 +38,18 @@ class CustomerGroupController extends Controller
      */
     public function create(): View
     {
-        return view('customer-groups.create');
+        return view('customers.customer-groups.create');
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreCustomerGroupRequest $request): RedirectResponse
     {
-        $request->validate([
-            'name' => 'required|string|max:255|unique:customer_groups',
-            'description' => 'nullable|string',
-            'is_active' => 'boolean',
-        ]);
+        // Use validated data to prevent mass assignment vulnerabilities
+        CustomerGroup::create($request->validated());
 
-        CustomerGroup::create($request->all());
-
-        return redirect()->route('customer-groups.index')->with('success', 'Groupe de clients créé avec succès.');
+        return redirect()->route('customers.groups.index')->with('success', 'Groupe de clients créé avec succès.');
     }
 
     /**
@@ -49,11 +57,11 @@ class CustomerGroupController extends Controller
      */
     public function show(CustomerGroup $customerGroup): View
     {
-        $customerGroup->load(['customers' => function ($query) {
-            $query->orderBy('name')->limit(20);
-        }]);
+        // Load customers with pagination for better performance
+        $customerGroup->load(['customers']);
+        $customers = $customerGroup->customers()->orderBy('name')->paginate(25);
 
-        return view('customer-groups.show', compact('customerGroup'));
+        return view('customers.customer-groups.show', compact('customerGroup', 'customers'));
     }
 
     /**
@@ -61,23 +69,74 @@ class CustomerGroupController extends Controller
      */
     public function edit(CustomerGroup $customerGroup): View
     {
-        return view('customer-groups.edit', compact('customerGroup'));
+        return view('customers.customer-groups.edit', compact('customerGroup'));
     }
 
     /**
      * Update the specified resource in storage.
+     *
+     * @param  UpdateCustomerGroupRequest  $request
+     * @param  CustomerGroup  $customerGroup
+     * @return RedirectResponse
+     * @throws \Exception
      */
-    public function update(Request $request, CustomerGroup $customerGroup): RedirectResponse
+    public function update(UpdateCustomerGroupRequest $request, CustomerGroup $customerGroup): RedirectResponse
     {
-        $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('customer_groups')->ignore($customerGroup->id)],
-            'description' => 'nullable|string',
-            'is_active' => 'boolean',
-        ]);
+        try {
+            // Begin transaction for atomic operations
+            DB::transaction(function () use ($request, $customerGroup) {
+                // Update with validated data including mass assignment protection
+                $customerGroup->update($request->validated());
+                
+                // Clear cached relationships if any (only if flushCache method exists)
+                if (method_exists($customerGroup, 'flushCache')) {
+                    $customerGroup->flushCache();
+                }
+            });
 
-        $customerGroup->update($request->all());
+            return redirect()->route('customers.groups.index')
+                ->with('success', 'Groupe de clients mis à jour avec succès.');
 
-        return redirect()->route('customer-groups.index')->with('success', 'Groupe de clients mis à jour avec succès.');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            Log::channel('customer')->warning('Customer group not found during update', [
+                'group' => $customerGroup->id,
+                'user' => Auth::user()?->id,
+                'input' => request()->except('password')
+            ]);
+            
+            return back()
+                ->withInput()
+                ->with('error', 'Groupe introuvable lors de la mise à jour');
+
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::channel('customer')->error('Customer group database update failed', [
+                'group' => $customerGroup->id,
+                'user' => Auth::user()?->id,
+                'exception' => $e->getMessage(),
+                'sql' => $e->getSql(),
+                'bindings' => $e->getBindings(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            report($e);
+            
+            return back()
+                ->withInput()
+                ->with('error', 'Erreur de base de données lors de la mise à jour');
+
+        } catch (\Throwable $e) {
+            Log::channel('customer')->critical('Unexpected customer group update error', [
+                'group' => $customerGroup->id,
+                'user' => Auth::user()?->id,
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            report($e);
+            
+            return back()
+                ->withInput()
+                ->with('error', 'Une erreur inattendue est survenue');
+        }
     }
 
     /**
@@ -86,12 +145,12 @@ class CustomerGroupController extends Controller
     public function destroy(CustomerGroup $customerGroup): RedirectResponse
     {
         if ($customerGroup->customers()->count() > 0) {
-            return redirect()->route('customer-groups.index')
+            return redirect()->route('customers.groups.index')
                 ->with('error', 'Impossible de supprimer ce groupe car il contient des clients.');
         }
 
         $customerGroup->delete();
 
-        return redirect()->route('customer-groups.index')->with('success', 'Groupe de clients supprimé avec succès.');
+        return redirect()->route('customers.groups.index')->with('success', 'Groupe de clients supprimé avec succès.');
     }
 }

@@ -17,6 +17,7 @@ use App\Http\Controllers\{
     Auth\AuthenticatedSessionController,
     Auth\RegisteredUserController
 };
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,6 +29,11 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// Root redirect for guests - redirect to login
+Route::get('/', function () {
+    return Auth::check() ? redirect()->route('dashboard') : redirect()->route('login');
+});
+
 // --- GUEST ROUTES ---
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -38,8 +44,8 @@ Route::middleware('guest')->group(function () {
 
 // --- AUTHENTICATED ROUTES ---
 Route::middleware(['auth'])->group(function () {
-    // Root redirect
-    Route::get('/', fn() => redirect()->route('dashboard'));
+    // Root redirect for authenticated users
+    Route::get('/home', fn() => redirect()->route('dashboard'));
 
     // Logout
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
@@ -98,7 +104,7 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('orders', OrderController::class)->except(['edit', 'update']);
     Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
     
-    // FIXED: Global Order Returns Routes - using consistent naming
+    // Global Order Returns Routes - using consistent naming
     Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');
     Route::get('order-returns/create', [OrderReturnController::class, 'create'])->name('order-returns.create');
     Route::post('order-returns', [OrderReturnController::class, 'store'])->name('order-returns.store');
@@ -117,25 +123,14 @@ Route::middleware(['auth'])->group(function () {
     // Inventory Adjustment Routes
     Route::resource('inventory-adjustments', InventoryAdjustmentController::class)->only(['create', 'store']);
 
-    // API Routes (for AJAX calls)
-    Route::prefix('api')->name('api.')->group(function () {
-        Route::get('products/search', [ProductController::class, 'searchApi'])->name('products.search');
-    });
-
     Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('orders.details');
 
-    Route::middleware(['auth', 'verified'])->group(function () {
-    // In your routes/web.php file
-   
-    
-    // ... other routes
-    
+    // Customer Import Routes (must be before resource routes)
     Route::get('/customers/import', [CustomerController::class, 'import'])->name('customers.import');
     Route::post('/customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
     
-    // Routes des clients
+    // Customer Routes
     Route::prefix('customers')->name('customers.')->group(function () {
-        
         // CRUD principal
         Route::get('/', [CustomerController::class, 'index'])->name('index');
         Route::get('/create', [CustomerController::class, 'create'])->name('create');
@@ -148,9 +143,6 @@ Route::middleware(['auth'])->group(function () {
         // Actions spécialisées
         Route::post('/bulk-action', [CustomerController::class, 'bulkAction'])->name('bulk-action');
         Route::post('/export', [CustomerController::class, 'export'])->name('export');
-        // The following route was a duplicate, conflicted with the GET route, and pointed to the wrong controller method.
-        // The correct import routes are already defined at the top level of the authenticated group.
-        // Route::post('/import', [CustomerController::class, 'import'])->name('import');
         Route::get('/api/search', [CustomerController::class, 'search'])->name('search');
         Route::get('/api/quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
         Route::patch('/{customer}/status', [CustomerController::class, 'updateStatus'])->name('update-status');
@@ -165,7 +157,7 @@ Route::middleware(['auth'])->group(function () {
             Route::put('/{interaction}', [CustomerInteractionController::class, 'update'])->name('update');
             Route::delete('/{interaction}', [CustomerInteractionController::class, 'destroy'])->name('destroy');
         });
-        
+
         // Documents
         Route::prefix('{customer}/documents')->name('documents.')->group(function () {
             Route::get('/', [CustomerDocumentController::class, 'index'])->name('index');
@@ -173,33 +165,21 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/{document}/download', [CustomerDocumentController::class, 'download'])->name('download');
             Route::delete('/{document}', [CustomerDocumentController::class, 'destroy'])->name('destroy');
         });
+
+        // Customer Groups (nested for consistency)
+        Route::resource('groups', CustomerGroupController::class)
+            ->parameters(['groups' => 'customerGroup'])
+            ->names('customers.groups');
     });
-    
-    // Groupes de clients
-    Route::resource('customer-groups', CustomerGroupController::class)->names([
-        'index' => 'customer-groups.index',
-        'create' => 'customer-groups.create',
-        'store' => 'customer-groups.store',
-        'show' => 'customer-groups.show',
-        'edit' => 'customer-groups.edit',
-        'update' => 'customer-groups.update',
-        'destroy' => 'customer-groups.destroy',
-    ]);
+
+    // API Routes (for AJAX calls)
+    Route::prefix('api')->name('api.')->group(function () {
+        Route::get('products/search', [ProductController::class, 'searchApi'])->name('products.search');
+        Route::get('customers/search', [CustomerController::class, 'search'])->name('customers.search');
+        Route::get('customers/{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('customers.stats');
+        Route::get('dashboard/stats', [DashboardController::class, 'getStats'])->name('dashboard.stats');
+    });
 });
 
-// Routes API pour AJAX
-Route::middleware(['auth'])->prefix('api')->name('api.')->group(function () {
-    Route::get('customers/search', [CustomerController::class, 'search'])->name('customers.search');
-    Route::get('customers/{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('customers.stats');
-    Route::get('dashboard/stats', [DashboardController::class, 'getStats'])->name('dashboard.stats');
-});
-
-// Routes publiques (si nécessaire)
-Route::get('/', function () {
-    return redirect()->route('dashboard');
-});
-
-// Routes d'authentification (Laravel Breeze/Jetstream)
+// Authentication routes (Laravel Breeze)
 require __DIR__.'/auth.php';
-
-});

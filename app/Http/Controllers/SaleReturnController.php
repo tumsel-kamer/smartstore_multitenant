@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use App\Services\InventoryService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class SaleReturnController extends Controller
 {
@@ -120,30 +121,63 @@ class SaleReturnController extends Controller
     }
     
     /**
-     * Get sale details for return form
+     * Get sale details for return form - FIXED VERSION
      */
     public function getSaleDetails($saleId)
     {
-        $sale = Sale::with('items.product')->findOrFail($saleId);
-        
-        return response()->json([
-            'sale' => [
-                'id' => $sale->id,
-                'created_at' => $sale->created_at,
-                'total_amount' => $sale->total_amount
-            ],
-            'items' => $sale->items->map(function ($item) {
-                // Add a check for a soft-deleted product to prevent errors.
-                // If $item->product is null, we'll use a default string.
-                return [
-                    'product_id' => $item->product_id,
-                    'product_name' => $item->product ? $item->product->name : 'Produit supprimé',
-                    'quantity_sold' => $item->quantity,
-                    'unit_price' => $item->price_at_sale,
-                    'total_price' => $item->total
-                ];
-            })
-        ]);
+        try {
+            // Use find() instead of findOrFail() to handle missing records gracefully
+            $sale = Sale::with('items.product')->find($saleId);
+            
+            // If sale doesn't exist, return an error response
+            if (!$sale) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Vente non trouvée avec l\'ID: ' . $saleId
+                ], 404);
+            }
+            
+            // If sale exists but has no items, handle it appropriately
+            if ($sale->items->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cette vente ne contient aucun article.'
+                ], 400);
+            }
+            
+            return response()->json([
+                'success' => true,
+                'sale' => [
+                    'id' => $sale->id,
+                    'created_at' => $sale->created_at->format('d/m/Y H:i'),
+                    'total_amount' => $sale->total_amount,
+                    'customer_name' => $sale->customer ? $sale->customer->name : 'Client supprimé'
+                ],
+                'items' => $sale->items->map(function ($item) {
+                    // Add a check for a soft-deleted product to prevent errors.
+                    // If $item->product is null, we'll use a default string.
+                    return [
+                        'product_id' => $item->product_id,
+                        'product_name' => $item->product ? $item->product->name : 'Produit supprimé',
+                        'quantity_sold' => $item->quantity,
+                        'unit_price' => $item->price_at_sale,
+                        'total_price' => $item->total
+                    ];
+                })
+            ]);
+            
+        } catch (\Exception $e) {
+            // Log the error for debugging
+            Log::error('Error in getSaleDetails: ' . $e->getMessage(), [
+                'sale_id' => $saleId,
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Une erreur est survenue lors du chargement des détails de la vente.'
+            ], 500);
+        }
     }
     
     /**
