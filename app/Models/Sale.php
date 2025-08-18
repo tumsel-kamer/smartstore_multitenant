@@ -9,59 +9,54 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Sale extends Model
 {
-    use HasFactory;
-
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'customer_id',
         'user_id',
         'subtotal',
         'discount_percentage',
         'total_amount',
-        'notes',
+        'notes'
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * This is crucial for data integrity and preventing errors.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
-        // Ensures total_amount is always a float.
-        'total_amount' => 'float',
-
-        // This is the key to being able to call ->format() safely.
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
+        'subtotal' => 'decimal:2',
+        'discount_percentage' => 'decimal:2',
+        'total_amount' => 'decimal:2',
     ];
 
-    /**
-     * Get the items associated with the sale.
-     */
-    public function items(): HasMany
+    public function customer(): BelongsTo
     {
-        return $this->hasMany(SaleItem::class);
+        return $this->belongsTo(Customer::class);
     }
 
-    /**
-     * Get the user who processed the sale.
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * Get the customer associated with the sale.
-     */
-    public function customer(): BelongsTo
+    public function items(): HasMany
     {
-        return $this->belongsTo(Customer::class);
+        return $this->hasMany(SaleItem::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class, 'order_id');
+    }
+
+    // Calculer le montant total
+    public function calculateTotal()
+    {
+        $subtotal = $this->items->sum(function ($item) {
+            return $item->quantity * $item->unit_price;
+        });
+        
+        $discount = $subtotal * ($this->discount_percentage / 100);
+        $total = $subtotal - $discount;
+        
+        $this->update([
+            'subtotal' => $subtotal,
+            'total_amount' => $total
+        ]);
     }
 }

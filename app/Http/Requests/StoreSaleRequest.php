@@ -2,74 +2,109 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Validator;
+use Illuminate\Support\Facades\Log;
+use App\Models\Product;
 
 class StoreSaleRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
+    public function authorize()
     {
-        // Allow any authenticated user to create a sale.
-        // You can add more specific authorization logic here if needed.
-        return true;
+        return true; // ou votre logique d'autorisation
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
+    public function rules()
     {
         return [
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
-            'items.*.price' => ['required', 'numeric', 'min:0'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            // Validation du tableau d'items
+            'items' => 'required|array|min:1',
+            'items.*' => 'required|array', // Chaque item doit être un tableau
+            
+            // Validation des champs de chaque item
+            'items.*.product_id' => 'required|integer|exists:products,id',
+            'items.*.quantity' => 'required|integer|min:1',
+            
+            // Autres champs
+            'customer_id' => 'nullable|exists:customers,id',
+            'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'notes' => 'nullable|string|max:1000',
+        ];
+    }
+
+    public function messages()
+    {
+        return [
+            'items.required' => 'Au moins un produit est requis.',
+            'items.array' => 'Format de données invalide pour les produits.',
+            'items.min' => 'Au moins un produit est requis.',
+            
+            'items.*.required' => 'Données de produit manquantes.',
+            'items.*.array' => 'Format de données invalide pour un produit.',
+            
+            'items.*.product_id.required' => 'L\'ID du produit est requis.',
+            'items.*.product_id.integer' => 'L\'ID du produit doit être un nombre entier.',
+            'items.*.product_id.exists' => 'Le produit sélectionné n\'existe pas.',
+            
+            'items.*.quantity.required' => 'La quantité est requise.',
+            'items.*.quantity.integer' => 'La quantité doit être un nombre entier.',
+            'items.*.quantity.min' => 'La quantité doit être au moins 1.',
+            
+            'customer_id.exists' => 'Le client sélectionné n\'existe pas.',
+            'discount_percentage.numeric' => 'La remise doit être un nombre.',
+            'discount_percentage.min' => 'La remise ne peut pas être négative.',
+            'discount_percentage.max' => 'La remise ne peut pas dépasser 100%.',
         ];
     }
 
     /**
-     * Get the custom validation messages.
+     * Préparer les données pour la validation
      */
-    public function messages(): array
+    protected function prepareForValidation()
     {
-        return [
-            'items.required' => 'Vous devez ajouter au moins un produit à la vente.',
-            'items.*.product_id.required' => 'Un produit est manquant dans la liste.',
-            'items.*.quantity.min' => 'La quantité pour chaque produit doit être d\'au moins 1.',
-        ];
+        // Debug: Voir les données brutes reçues
+        Log::info('Données brutes reçues:', $this->all());
+        
+        // Nettoyer les données si nécessaire
+        $items = $this->input('items', []);
+        
+        // Supprimer les items vides
+        $items = array_filter($items, function($item) {
+            return isset($item['product_id']) && isset($item['quantity']);
+        });
+        
+        // Réindexer le tableau
+        $items = array_values($items);
+        
+        Log::info('Items après nettoyage:', $items);
+        
+        $this->merge([
+            'items' => $items
+        ]);
     }
 
     /**
-     * Configure the validator instance with additional checks after initial validation.
+     * Validation personnalisée après les règles de base
      */
-    public function after(Validator $validator): void
+    public function withValidator($validator)
     {
         $validator->after(function ($validator) {
-            // If initial validation fails, don't proceed with stock checks.
-            if ($validator->errors()->isNotEmpty()) {
-                return;
-            }
-
             $items = $this->input('items', []);
-            $productIds = array_column($items, 'product_id');
-
-            // Fetch all products at once to check stock efficiently.
-            $products = Product::find($productIds)->keyBy('id');
-
+            
             foreach ($items as $index => $item) {
-                $product = $products->get($item['product_id']);
+                if (!isset($item['product_id']) || !isset($item['quantity'])) {
+                    $validator->errors()->add(
+                        "items.{$index}",
+                        'Données incomplètes pour ce produit.'
+                    );
+                    continue;
+                }
 
+                // Vérifier le stock
+                $product = Product::find($item['product_id']);
                 if ($product && $product->quantity < $item['quantity']) {
                     $validator->errors()->add(
                         "items.{$index}.quantity",
-                        "Stock insuffisant pour {$product->name}. Disponible: {$product->quantity}."
+                        "Stock insuffisant pour {$product->name}. Stock disponible: {$product->quantity}"
                     );
                 }
             }

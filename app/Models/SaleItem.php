@@ -11,66 +11,36 @@ class SaleItem extends Model
 {
     use HasFactory;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'sale_id',
         'product_id',
         'quantity',
-        'price_at_sale',
-        'total',
+        'unit_price',
+        'total_price'
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
-        'price_at_sale' => 'decimal:2',
-        'total' => 'decimal:2',
+        'unit_price' => 'decimal:2',
+        'total_price' => 'decimal:2',
     ];
 
-    /**
-     * Get the sale that owns the sale item.
-     */
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
     }
 
-    /**
-     * Get the product for this sale item.
-     */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
     }
 
-    /**
-     * Get the returns for this sale item.
-     */
-    public function returns(): HasMany
+    // Calculer le prix total automatiquement
+    protected static function boot()
     {
-        return $this->hasMany(SaleReturn::class);
-    }
-
-    /**
-     * Accessor for price (maps to price_at_sale for backward compatibility)
-     */
-    public function getPriceAttribute()
-    {
-        return $this->price_at_sale;
-    }
-
-    /**
-     * Accessor for subtotal (maps to total for backward compatibility)
-     */
-    public function getSubtotalAttribute()
-    {
-        return $this->total;
+        parent::boot();
+         
+        static::saving(function ($saleItem) {
+            $saleItem->total_price = $saleItem->quantity * $saleItem->unit_price;
+        });
     }
 }

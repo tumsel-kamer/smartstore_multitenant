@@ -24,9 +24,6 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Web Routes
 |--------------------------------------------------------------------------
-|
-| This file is where you can register web routes for your application.
-|
 */
 
 // Root redirect for guests - redirect to login
@@ -71,7 +68,7 @@ Route::middleware(['auth'])->group(function () {
         return view('settings.index');
     })->name('settings.index');
 
-    // Trashed products
+    // Trashed products - MUST come before resource routes
     Route::get('products/trashed', [ProductController::class, 'trashed'])->name('products.trashed');
     Route::post('products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore')->withTrashed();
     Route::delete('products/{product}/force-delete', [ProductController::class, 'forceDelete'])->name('products.forceDelete')->withTrashed();
@@ -80,16 +77,25 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('products', ProductController::class);
     Route::post('products/{product}/sell', [ProductController::class, 'sell'])->name('products.sell');
 
-    // Sales
+    // Sales - STRUCTURE CORRIGÉE
     Route::prefix('sales')->name('sales.')->group(function () {
-        Route::resource('/', SaleController::class)->parameters(['' => 'sale']);
-        Route::get('export', [SaleController::class, 'export'])->name('export');
-
-        // Sale Return Routes (now correctly associated with Sales)
-        Route::get('returns', [SaleReturnController::class, 'index'])->name('returns.index');
-        Route::get('returns/create', [SaleReturnController::class, 'create'])->name('returns.create');
-        Route::post('returns', [SaleReturnController::class, 'store'])->name('returns.store');
-        Route::get('returns/{return}', [SaleReturnController::class, 'show'])->name('returns.show');
+        // Routes API/AJAX en PREMIER (très important)
+        Route::get('api/search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
+        Route::get('api/test', [SaleController::class, 'testApi'])->name('testApi');
+        
+        // Routes CRUD classiques
+        Route::get('/', [SaleController::class, 'index'])->name('index');
+        Route::get('create', [SaleController::class, 'create'])->name('create');
+        Route::post('/', [SaleController::class, 'store'])->name('store');
+        Route::get('{sale}', [SaleController::class, 'show'])->name('show');
+        Route::get('{sale}/edit', [SaleController::class, 'edit'])->name('edit');
+        Route::put('{sale}', [SaleController::class, 'update'])->name('update');
+        Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
+    });
+    
+    // Sale Returns - Clean nested structure
+    Route::prefix('sales')->name('sales.')->group(function () {
+        Route::resource('returns', SaleReturnController::class);
         Route::patch('returns/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('returns.updateStatus');
         Route::get('{sale}/details-for-return', [SaleReturnController::class, 'getSaleDetails'])->name('returns.getSaleDetails');
     });
@@ -129,7 +135,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/customers/import', [CustomerController::class, 'import'])->name('customers.import');
     Route::post('/customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
     
-    // Customer Routes
+    // Customer Routes - FIXED STRUCTURE
     Route::prefix('customers')->name('customers.')->group(function () {
         // CRUD principal
         Route::get('/', [CustomerController::class, 'index'])->name('index');
@@ -165,14 +171,22 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/{document}/download', [CustomerDocumentController::class, 'download'])->name('download');
             Route::delete('/{document}', [CustomerDocumentController::class, 'destroy'])->name('destroy');
         });
-
-        // Customer Groups (nested for consistency)
-        Route::resource('groups', CustomerGroupController::class)
-            ->parameters(['groups' => 'customerGroup'])
-            ->names('customers.groups');
     });
 
-    // API Routes (for AJAX calls)
+    // Customer Groups - FIXED to be separate from nested customer routes
+    Route::resource('customer-groups', CustomerGroupController::class)
+        ->parameters(['customer-groups' => 'customerGroup'])
+        ->names([
+            'index' => 'customers.groups.index',
+            'create' => 'customers.groups.create',
+            'store' => 'customers.groups.store',
+            'show' => 'customers.groups.show',
+            'edit' => 'customers.groups.edit',
+            'update' => 'customers.groups.update',
+            'destroy' => 'customers.groups.destroy',
+        ]);
+
+    // API Routes (for AJAX calls) - REGROUPÉES
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('products/search', [ProductController::class, 'searchApi'])->name('products.search');
         Route::get('customers/search', [CustomerController::class, 'search'])->name('customers.search');

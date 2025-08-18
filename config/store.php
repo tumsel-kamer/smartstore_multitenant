@@ -21,4 +21,6 @@ return [
     | Example: 'images/logo.png'
     */
     'logo' => env('ACTIVE_STORE_LOGO'),
+    'datetime_format' => 'DD/MM/YYYY HH:mm',
+
 ];

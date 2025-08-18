@@ -1,199 +1,131 @@
+{{-- resources/views/sales/index.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'Liste des Ventes')
+@section('title', 'Historique des ventes')
 
 @section('content')
 <div class="container-fluid">
-    <!-- Page Heading -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Liste des Ventes</h1>
-        <div>
-            <a href="{{ route('sales.create') }}" class="btn btn-primary btn-sm">
-                <i class="fas fa-plus me-2"></i>Nouvelle Vente
-            </a>
-            <a href="{{ route('sales.returns.index') }}" class="btn btn-info btn-sm">
-                <i class="fas fa-undo me-2"></i>Retours
-            </a>
-        </div>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0 text-gray-800">
+            <i class="fas fa-shopping-cart me-2"></i>Historique des ventes
+        </h1>
+        <a href="{{ route('sales.create') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>Nouvelle vente
+        </a>
     </div>
 
-    <!-- Success Message -->
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="@lang('common.close')"></button>
-        </div>
-    @endif
-
-    <!-- Sales Statistics Cards -->
-    <div class="row mb-4">
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                Ventes Aujourd'hui
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $salesStats['today_count'] ?? 0 }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-calendar fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                Revenus Aujourd'hui
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ format_currency($salesStats['today_revenue'] ?? 0) }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-euro-sign fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                Ventes Ce Mois
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $salesStats['month_count'] ?? 0 }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-chart-line fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                Revenus Ce Mois
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ format_currency($salesStats['month_revenue'] ?? 0) }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-money-bill-wave fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Sales Table -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-            <h6 class="m-0 font-weight-bold text-primary">Historique des Ventes</h6>
-            <div class="dropdown no-arrow">
-                <a class="dropdown-toggle" href="javascript:void(0)" role="button" id="dropdownMenuLink"
-                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                    <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
-                </a>
-                <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in"
-                    aria-labelledby="dropdownMenuLink">
-                    <div class="dropdown-header">Options:</div>
-                    <a class="dropdown-item" href="{{ route('sales.export') }}"><i class="fas fa-download fa-sm fa-fw mr-2 text-gray-400"></i>Exporter</a>
-                    <a class="dropdown-item" href="javascript:window.print()"><i class="fas fa-print fa-sm fa-fw mr-2 text-gray-400"></i>Imprimer</a>
-                </div>
-            </div>
-        </div>
+    {{-- Filtres --}}
+    <div class="card mb-4">
         <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered" id="salesTable" width="100%" cellspacing="0">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Client</th>
-                            <th>Date</th>
-                            <th>Nb Articles</th>
-                            <th>Total</th>
-                            <th>Notes</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($sales ?? [] as $sale)
-                        <tr>
-                            <td>#{{ $sale->id }}</td>
-                            <td>{{ $sale->customer->name ?? 'N/A' }}</td>
-                            <td>{{ optional($sale->created_at)->format('d/m/Y H:i') }}</td>
-                            <td>{{ $sale->items->sum('quantity') }}</td>
-                            <td>{{ format_currency($sale->total_amount) }}</td>
-                            <td>{{ $sale->notes ? Str::limit(e($sale->notes), 50) : '-' }}</td>
-                            <td>
-                                <a href="{{ route('sales.show', $sale) }}" class="btn btn-info btn-sm" title="Voir détails">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <button class="btn btn-warning btn-sm process-return" data-sale-id="{{ $sale->id }}" title="Traiter retour">
-                                    <i class="fas fa-undo"></i>
-                                </button>
-                                <form method="POST" action="{{ route('sales.destroy', $sale) }}" class="d-inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm" 
-                                            data-confirm="@lang('sales.delete_confirmation')"
-                                            title="Supprimer vente">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="7" class="text-center py-4">
-                                <div class="text-muted">
-                                    <i class="fas fa-shopping-cart fa-3x mb-3"></i>
-                                    <p class="h5">Aucune vente enregistrée</p>
-                                    <p>Commencez par <a href="{{ route('sales.create') }}" class="text-primary">créer votre première vente</a></p>
-                                </div>
-                            </td>
-                        </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+            <form method="GET" action="{{ route('sales.index') }}" class="row g-3">
+                <div class="col-md-3">
+                    <label for="customer_id" class="form-label">Client</label>
+                    <select name="customer_id" id="customer_id" class="form-select">
+                        <option value="">Tous les clients</option>
+                        @foreach($customers as $customer)
+                            <option value="{{ $customer->id }}" {{ request('customer_id') == $customer->id ? 'selected' : '' }}>
+                                {{ $customer->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="date_from" class="form-label">Date de début</label>
+                    <input type="date" name="date_from" id="date_from" class="form-control" value="{{ request('date_from') }}">
+                </div>
+                <div class="col-md-3">
+                    <label for="date_to" class="form-label">Date de fin</label>
+                    <input type="date" name="date_to" id="date_to" class="form-control" value="{{ request('date_to') }}">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-primary me-2">
+                        <i class="fas fa-search me-1"></i>Filtrer
+                    </button>
+                    <a href="{{ route('sales.index') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-times me-1"></i>Effacer
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Tableau des ventes --}}
+    <div class="card">
+        <div class="card-body">
+            @if($sales->count() > 0)
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Date</th>
+                                <th>Client</th>
+                                <th>Articles</th>
+                                <th>Sous-total</th>
+                                <th>Remise</th>
+                                <th>Total</th>
+                                <th>Vendeur</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($sales as $sale)
+                                <tr>
+                                    <td><strong>#{{ $sale->id }}</strong></td>
+                                    <td>{{ $sale->created_at->format('d/m/Y H:i') }}</td>
+                                    <td>
+                                        @if($sale->customer)
+                                            <span class="badge bg-info">{{ $sale->customer->name }}</span>
+                                        @else
+                                            <span class="text-muted">Client anonyme</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ $sale->items->count() }} article(s)</span>
+                                    </td>
+                                    <td>{{ number_format($sale->subtotal, 2) }} FCFA</td>
+                                    <td>
+                                        @if($sale->discount_percentage > 0)
+                                            <span class="badge bg-success">{{ $sale->discount_percentage }}%</span>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
+                                    <td><strong>{{ number_format($sale->total_amount, 2) }} FCFA</strong></td>
+                                    <td>{{ $sale->user->name ?? 'N/A' }}</td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a href="{{ route('sales.show', $sale) }}" class="btn btn-outline-info">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <a href="{{ route('sales.edit', $sale) }}" class="btn btn-outline-warning">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <a href="{{ route('sales.returns.create', ['sale_id' => $sale->id]) }}" class="btn btn-outline-secondary">
+                                                <i class="fas fa-undo"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="d-flex justify-content-center mt-4">
+                    {{ $sales->withQueryString()->links() }}
+                </div>
+            @else
+                <div class="text-center py-5">
+                    <i class="fas fa-shopping-cart fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">Aucune vente trouvée</h5>
+                    <p class="text-muted">Commencez par créer votre première vente.</p>
+                    <a href="{{ route('sales.create') }}" class="btn btn-primary">
+                        <i class="fas fa-plus me-2"></i>Créer une vente
+                    </a>
+                </div>
+            @endif
         </div>
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script type="module">
-import { initializeDataTable } from '/js/sales/index.js';
-import { setupDeleteConfirmation, setupReturnProcessing } from '/js/sales/actions.js';
-
-$(document).ready(function() {
-    initializeDataTable('#salesTable');
-    setupDeleteConfirmation('[data-confirm]');
-    setupReturnProcessing('.process-return');
-});
-</script>
-@endpush

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Customer;
+
 if (!function_exists('format_currency')) {
     /**
      * Format a number as currency, using the global currency symbol.
@@ -15,4 +17,10 @@ if (!function_exists('format_currency')) {
         
         return number_format($amount, 2, ',', ' ') . ' ' . config('app_settings.currency_symbol', 'FCFA');
     }
+}
+
+if (!function_exists('format_customer_name')) {
+    function format_customer_name(?Customer $customer): string {
+    return $customer?->name ?: __('N/A');
+}
 }
