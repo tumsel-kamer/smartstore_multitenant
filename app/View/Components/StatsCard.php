@@ -24,3 +24,4 @@ class StatsCard extends Component
         return view('components.stats-card');
     }
 }
+

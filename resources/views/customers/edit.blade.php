@@ -13,12 +13,13 @@
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
                     <li class="breadcrumb-item"><a href="{{ route('customers.index') }}">Clients</a></li>
+                    <li class="breadcrumb-item"><a href="{{ route('customers.show', $customer) }}">{{ $customer->display_name }}</a></li>
                     <li class="breadcrumb-item active">Modifier</li>
                 </ol>
             </nav>
         </div>
         <div>
-            <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">
+            <a href="{{ route('customers.show', $customer) }}" class="btn btn-outline-secondary">
                 <i class="fas fa-arrow-left me-1"></i>Retour
             </a>
         </div>
@@ -36,8 +37,13 @@
                         <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Informations générales</h5>
                     </div>
                     <div class="card-body">
-                        <!-- Type de client -->
+                        <!-- Code client (en lecture seule) -->
                         <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Code client</label>
+                                <input type="text" class="form-control" value="{{ $customer->customer_code }}" disabled>
+                                <small class="text-muted">Le code client ne peut pas être modifié</small>
+                            </div>
                             <div class="col-md-6">
                                 <label class="form-label">Type de client <span class="text-danger">*</span></label>
                                 <select name="type" class="form-select @error('type') is-invalid @enderror" id="customerType" required>
@@ -53,6 +59,10 @@
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
+                        </div>
+
+                        <!-- Statut -->
+                        <div class="row mb-3">
                             <div class="col-md-6">
                                 <label class="form-label">Statut</label>
                                 <select name="status" class="form-select @error('status') is-invalid @enderror">
@@ -61,6 +71,9 @@
                                     </option>
                                     <option value="inactive" {{ old('status', $customer->status) === 'inactive' ? 'selected' : '' }}>
                                         Inactif
+                                    </option>
+                                    <option value="blocked" {{ old('status', $customer->status) === 'blocked' ? 'selected' : '' }}>
+                                        Bloqué
                                     </option>
                                 </select>
                                 @error('status')
@@ -211,7 +224,73 @@
                         </button>
                     </div>
                     <div class="card-body" id="contactsContainer">
-                        <!-- Les contacts seront ajoutés ici via JavaScript -->
+                        <!-- Contacts existants -->
+                        @if($customer->contacts && $customer->contacts->count() > 0)
+                            @foreach($customer->contacts as $index => $contact)
+                                <div class="contact-form mb-3 p-3 border rounded" data-index="{{ $index }}">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="mb-0">Contact {{ $index + 1 }}</h6>
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-contact">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                    <input type="hidden" name="contacts[{{ $index }}][id]" value="{{ $contact->id }}">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-2">
+                                            <input type="text" name="contacts[{{ $index }}][first_name]" 
+                                                   class="form-control form-control-sm" placeholder="Prénom"
+                                                   value="{{ old('contacts.' . $index . '.first_name', $contact->first_name) }}">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <input type="text" name="contacts[{{ $index }}][last_name]" 
+                                                   class="form-control form-control-sm" placeholder="Nom"
+                                                   value="{{ old('contacts.' . $index . '.last_name', $contact->last_name) }}">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <input type="text" name="contacts[{{ $index }}][position]" 
+                                                   class="form-control form-control-sm" placeholder="Poste"
+                                                   value="{{ old('contacts.' . $index . '.position', $contact->position) }}">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <input type="email" name="contacts[{{ $index }}][email]" 
+                                                   class="form-control form-control-sm" placeholder="Email"
+                                                   value="{{ old('contacts.' . $index . '.email', $contact->email) }}">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <input type="tel" name="contacts[{{ $index }}][phone]" 
+                                                   class="form-control form-control-sm" placeholder="Téléphone"
+                                                   value="{{ old('contacts.' . $index . '.phone', $contact->phone) }}">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <input type="tel" name="contacts[{{ $index }}][mobile]" 
+                                                   class="form-control form-control-sm" placeholder="Mobile"
+                                                   value="{{ old('contacts.' . $index . '.mobile', $contact->mobile) }}">
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <div class="form-check">
+                                                <input type="checkbox" name="contacts[{{ $index }}][is_primary]" 
+                                                       class="form-check-input" value="1"
+                                                       {{ old('contacts.' . $index . '.is_primary', $contact->is_primary) ? 'checked' : '' }}>
+                                                <label class="form-check-label">Contact principal</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 mb-2">
+                                            <div class="form-check">
+                                                <input type="checkbox" name="contacts[{{ $index }}][is_active]" 
+                                                       class="form-check-input" value="1"
+                                                       {{ old('contacts.' . $index . '.is_active', $contact->is_active) ? 'checked' : '' }}>
+                                                <label class="form-check-label">Actif</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 mb-2">
+                                            <textarea name="contacts[{{ $index }}][notes]" 
+                                                      class="form-control form-control-sm" rows="2" 
+                                                      placeholder="Notes...">{{ old('contacts.' . $index . '.notes', $contact->notes) }}</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        @endif
                     </div>
                 </div>
             </div>
@@ -310,7 +389,162 @@
         <div class="row mt-4">
             <div class="col-12">
                 <div class="d-flex justify-content-end gap-2">
-                    <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">
+                    <a href="{{ route('customers.show', $customer) }}" class="btn btn-outline-secondary">
                         Annuler
                     </a>
                     <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>Enregistrer les modifications
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const customerType = document.getElementById('customerType');
+    const individualFields = document.getElementById('individualFields');
+    const companyFields = document.getElementById('companyFields');
+    const websiteField = document.getElementById('websiteField');
+    const additionalContacts = document.getElementById('additionalContacts');
+    
+    // Gestion du changement de type
+    customerType.addEventListener('change', function() {
+        toggleFieldsByType(this.value);
+    });
+    
+    function toggleFieldsByType(type) {
+        if (type === 'individual') {
+            individualFields.style.display = 'block';
+            companyFields.style.display = 'none';
+            websiteField.style.display = 'none';
+            additionalContacts.style.display = 'none';
+        } else if (type === 'company') {
+            individualFields.style.display = 'none';
+            companyFields.style.display = 'block';
+            websiteField.style.display = 'block';
+            additionalContacts.style.display = 'block';
+        } else {
+            individualFields.style.display = 'none';
+            companyFields.style.display = 'none';
+            websiteField.style.display = 'none';
+            additionalContacts.style.display = 'none';
+        }
+    }
+    
+    // Initialiser l'affichage selon le type actuel
+    if (customerType.value) {
+        toggleFieldsByType(customerType.value);
+    }
+    
+    // Gestion des contacts additionnels
+    let contactIndex = {{ $customer->contacts ? $customer->contacts->count() : 0 }};
+    
+    document.getElementById('addContact').addEventListener('click', function() {
+        addContactForm();
+    });
+    
+    function addContactForm() {
+        const container = document.getElementById('contactsContainer');
+        const contactHtml = `
+            <div class="contact-form mb-3 p-3 border rounded" data-index="${contactIndex}">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="mb-0">Contact ${contactIndex + 1}</h6>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-contact">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <input type="text" name="contacts[${contactIndex}][first_name]" 
+                               class="form-control form-control-sm" placeholder="Prénom">
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <input type="text" name="contacts[${contactIndex}][last_name]" 
+                               class="form-control form-control-sm" placeholder="Nom">
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <input type="text" name="contacts[${contactIndex}][position]" 
+                               class="form-control form-control-sm" placeholder="Poste">
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <input type="email" name="contacts[${contactIndex}][email]" 
+                               class="form-control form-control-sm" placeholder="Email">
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <input type="tel" name="contacts[${contactIndex}][phone]" 
+                               class="form-control form-control-sm" placeholder="Téléphone">
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <input type="tel" name="contacts[${contactIndex}][mobile]" 
+                               class="form-control form-control-sm" placeholder="Mobile">
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <div class="form-check">
+                            <input type="checkbox" name="contacts[${contactIndex}][is_primary]" 
+                                   class="form-check-input" value="1">
+                            <label class="form-check-label">Contact principal</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <div class="form-check">
+                            <input type="checkbox" name="contacts[${contactIndex}][is_active]" 
+                                   class="form-check-input" value="1" checked>
+                            <label class="form-check-label">Actif</label>
+                        </div>
+                    </div>
+                    <div class="col-12 mb-2">
+                        <textarea name="contacts[${contactIndex}][notes]" 
+                                  class="form-control form-control-sm" rows="2" 
+                                  placeholder="Notes..."></textarea>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        container.insertAdjacentHTML('beforeend', contactHtml);
+        contactIndex++;
+        
+        // Ajouter l'événement de suppression
+        container.lastElementChild.querySelector('.remove-contact').addEventListener('click', function() {
+            this.closest('.contact-form').remove();
+        });
+    }
+    
+    // Événements de suppression pour les contacts existants
+    document.querySelectorAll('.remove-contact').forEach(button => {
+        button.addEventListener('click', function() {
+            this.closest('.contact-form').remove();
+        });
+    });
+    
+    // Validation du formulaire
+    const form = document.getElementById('customerForm');
+    form.addEventListener('submit', function(e) {
+        const type = customerType.value;
+        
+        if (type === 'individual') {
+            const firstName = document.querySelector('input[name="first_name"]').value.trim();
+            const lastName = document.querySelector('input[name="last_name"]').value.trim();
+            
+            if (!firstName || !lastName) {
+                e.preventDefault();
+                alert('Le prénom et le nom de famille sont obligatoires pour un particulier.');
+                return false;
+            }
+        } else if (type === 'company') {
+            const companyName = document.querySelector('input[name="company_name"]').value.trim();
+            
+            if (!companyName) {
+                e.preventDefault();
+                alert('Le nom de l\'entreprise est obligatoire.');
+                return false;
+            }
+        }
+    });
+});
+</script>
+@endpush
+@endsection

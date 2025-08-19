@@ -14,3 +14,4 @@ abstract class Controller extends BaseController
     // or a property for shared configuration settings.
 
 }
+

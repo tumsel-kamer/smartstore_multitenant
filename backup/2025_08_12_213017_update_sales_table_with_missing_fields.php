@@ -51,3 +51,4 @@ class UpdateSalesTableWithMissingFields extends Migration
         });
     }
 }
+

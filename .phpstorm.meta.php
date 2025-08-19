@@ -2928,3 +2928,4 @@ namespace PHPSTORM_META {
                 expectedArguments(\Illuminate\Support\Env::get(), 0, argumentsSet('env'));
             
 }
+

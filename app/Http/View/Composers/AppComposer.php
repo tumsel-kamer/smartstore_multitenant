@@ -22,3 +22,4 @@ class AppComposer
              ->with('currentYear', $currentYear);
     }
 }
+

@@ -50,3 +50,4 @@ return [
         // Custom aliases can be added here
     ])->toArray(),
 ];
+

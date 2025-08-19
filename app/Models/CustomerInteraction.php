@@ -79,3 +79,4 @@ class CustomerInteraction extends Model
         return $query->where('interaction_date', '>=', now()->subDays($days));
     }
 }
+

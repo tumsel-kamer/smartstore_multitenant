@@ -64,9 +64,9 @@
         </div>
 
        {{-- After --}}
-        <div class="col-md-3">
+        {{--<div class="col-md-3">
             <x-stat-card type="info" icon="fa-comments" :value="$clientStats['total_interactions']" label="Interactions" />
-        </div>
+        </div>--}}
 
         <div class="col-md-3">
             <div class="stats-card success">
