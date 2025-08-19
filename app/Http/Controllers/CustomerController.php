@@ -80,9 +80,11 @@ class CustomerController extends Controller
         }
     }
 
+    // AJOUT: Vérification des permissions dans les méthodes
     public function show(Customer $customer)
     {
-        // Example for your controller
+        $this->authorize('view', $customer);   
+
         $customer = Customer::with([
             'group', 
             'assignedTo',
@@ -119,6 +121,8 @@ class CustomerController extends Controller
 
     public function update(CustomerRequest $request, Customer $customer, CustomerService $customerService)
     {
+        $this->authorize('update', $customer);
+
         try {
             $customerService->updateCustomer($customer, $request->validated());
 

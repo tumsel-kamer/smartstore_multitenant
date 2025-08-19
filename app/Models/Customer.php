@@ -448,4 +448,94 @@ class Customer extends Model
     {
         return $this->hasMany(Credit::class);
     }
+
+    /**
+     * Get the contacts for the customer.
+     */
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(CustomerContact::class);
+    }
+
+    /**
+     * Synchronize contacts for the customer.
+     *
+     * @param array $contactsData
+     * @return void
+     */
+    public function syncContacts(array $contactsData): void
+    {
+        $existingContactIds = $this->contacts()->pluck('id')->all();
+        $newContactIds = collect($contactsData)->pluck('id')->filter()->all();
+
+        // Delete contacts that are no longer present
+        $idsToDelete = array_diff($existingContactIds, $newContactIds);
+        if (!empty($idsToDelete)) {
+            $this->contacts()->whereIn('id', $idsToDelete)->delete();
+        }
+
+        // Update or create contacts
+        foreach ($contactsData as $contactData) {
+            $contactId = $contactData['id'] ?? null;
+
+            if ($contactId) {
+                // Update existing contact
+                $contact = $this->contacts()->find($contactId);
+                if ($contact) {
+                    $contact->update($contactData);
+                }
+            } else {
+                // Create new contact
+                $this->contacts()->create($contactData);
+            }
+        }
+    }
+
+    /**
+     * Create a new customer with its relations.
+     *
+     * @param array $data
+     * @return static
+     */
+    public static function createWithRelations(array $data): self
+    {
+        return DB::transaction(function () use ($data) {
+            $contacts = $data['contacts'] ?? [];
+            unset($data['contacts']);
+
+            $customer = static::create($data);
+
+            if (!empty($contacts)) {
+                $customer->syncContacts($contacts);
+            }
+
+            event(new CustomerCreated($customer));
+
+            return $customer;
+        });
+    }
+
+    /**
+     * Update the customer with its relations.
+     *
+     * @param array $data
+     * @return self
+     */
+    public function updateWithRelations(array $data): self
+    {
+        return DB::transaction(function () use ($data) {
+            $contacts = $data['contacts'] ?? null;
+            unset($data['contacts']);
+
+            $this->update($data);
+
+            if (is_array($contacts)) {
+                $this->syncContacts($contacts);
+            }
+
+            event(new CustomerUpdated($this));
+
+            return $this;
+        });
+    }
 }

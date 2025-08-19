@@ -38,8 +38,29 @@ class CustomerRequest extends FormRequest
                 'max:255',
                 Rule::unique('customers')->ignore($customerId)
             ],
-            'phone' => 'nullable|string|max:20',
-            'mobile' => 'nullable|string|max:20',
+
+            // Validation des numéros de téléphone
+            'phone' => [
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^(\+\d{1,3}[- ]?)?\d{10}$/'
+            ], 
+            'mobile' => [
+                'nullable', 
+                'string',
+                'max:20',
+                'regex:/^(\+\d{1,3}[- ]?)?\d{10}$/'
+            ],
+
+            // Validation pour les contacts
+            'contacts.*.phone' => [
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^(\+\d{1,3}[- ]?)?\d{10}$/'
+            ],
+
             'website' => 'nullable|url|max:255',
             
             // Adresse
@@ -67,7 +88,6 @@ class CustomerRequest extends FormRequest
             'contacts.*.last_name' => 'required_with:contacts.*.first_name|nullable|string|max:255',
             'contacts.*.position' => 'nullable|string|max:255',
             'contacts.*.email' => 'nullable|email|max:255',
-            'contacts.*.phone' => 'nullable|string|max:20',
             'contacts.*.mobile' => 'nullable|string|max:20',
             'contacts.*.is_primary' => 'nullable|boolean',
             'contacts.*.is_active' => 'nullable|boolean',
