@@ -45,8 +45,19 @@
                 <table class="table table-hover">
                     <thead>
                         @php
-                            $sort_icon = fn($column) => $sortBy === $column ? ($sortOrder === 'asc' ? '<i class="fas fa-sort-up"></i>' : '<i class="fas fa-sort-down"></i>') : '<i class="fas fa-sort text-muted"></i>';
-                            $sort_url = fn($column) => route('customers.groups.index', ['sort_by' => $column, 'sort_order' => $sortBy === $column && $sortOrder === 'asc' ? 'desc' : 'asc', ...request()->except(['sort_by', 'sort_order', 'page'])]);
+                            $sort_icon = function($column) use ($sortBy, $sortOrder) {
+                                return $sortBy === $column ? 
+                                    ($sortOrder === 'asc' ? '<i class="fas fa-sort-up"></i>' : '<i class="fas fa-sort-down"></i>') : 
+                                    '<i class="fas fa-sort text-muted"></i>';
+                            };
+                            
+                            $sort_url = function($column) use ($sortBy, $sortOrder) {
+                                $newSortOrder = ($sortBy === $column && $sortOrder === 'asc') ? 'desc' : 'asc';
+                                return route('customers.groups.index', array_merge(
+                                    request()->except(['sort_by', 'sort_order', 'page']),
+                                    ['sort_by' => $column, 'sort_order' => $newSortOrder]
+                                ));
+                            };
                         @endphp
                         <tr>
                             <th scope="col">

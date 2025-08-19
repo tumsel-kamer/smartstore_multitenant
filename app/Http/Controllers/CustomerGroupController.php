@@ -27,10 +27,15 @@ class CustomerGroupController extends Controller
      */
     public function index(): View
     {
-        $customerGroups = CustomerGroup::withCount('customers')->orderBy('name')->paginate(15);
+        $sortBy = request()->get('sort_by', 'name'); // Default sort by name
+        $sortOrder = request()->get('sort_order', 'asc'); // Default ascending
+        
+        $customerGroups = CustomerGroup::withCount('customers')
+            ->orderBy($sortBy, $sortOrder)
+            ->paginate(15);
 
-        // Standardize view path for consistency
-        return view('customers.customer-groups.index', compact('customerGroups'));
+        // Correct view path for your file structure
+        return view('customers.customer-groups.index', compact('customerGroups', 'sortBy', 'sortOrder'));
     }
 
     /**

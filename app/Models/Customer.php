@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Events\CustomerCreated;
+use App\Events\CustomerUpdated;
+use Illuminate\Support\Facades\DB;
 
 class Customer extends Model
 {
@@ -450,14 +453,6 @@ class Customer extends Model
     }
 
     /**
-     * Get the contacts for the customer.
-     */
-    public function contacts(): HasMany
-    {
-        return $this->hasMany(CustomerContact::class);
-    }
-
-    /**
      * Synchronize contacts for the customer.
      *
      * @param array $contactsData
@@ -465,25 +460,24 @@ class Customer extends Model
      */
     public function syncContacts(array $contactsData): void
     {
-        $existingContactIds = $this->contacts()->pluck('id')->all();
-        $newContactIds = collect($contactsData)->pluck('id')->filter()->all();
+        $existingContacts = $this->contacts()->get()->keyBy('id');
+        $newContactIds = collect($contactsData)->pluck('id')->filter()->all(); // Using ->all() to get a plain array
 
         // Delete contacts that are no longer present
-        $idsToDelete = array_diff($existingContactIds, $newContactIds);
-        if (!empty($idsToDelete)) {
-            $this->contacts()->whereIn('id', $idsToDelete)->delete();
+        $idsToDelete = $existingContacts->keys()->diff($newContactIds);
+        if ($idsToDelete->isNotEmpty()) {
+            // Note: `delete()` will not trigger model events on the contacts.
+            // If `deleting` events are needed, you must loop and delete.
+            $this->contacts()->whereIn('id', $idsToDelete->all())->delete();
         }
 
         // Update or create contacts
         foreach ($contactsData as $contactData) {
             $contactId = $contactData['id'] ?? null;
 
-            if ($contactId) {
+            if ($contactId && ($contact = $existingContacts->get($contactId))) {
                 // Update existing contact
-                $contact = $this->contacts()->find($contactId);
-                if ($contact) {
-                    $contact->update($contactData);
-                }
+                $contact->update($contactData);
             } else {
                 // Create new contact
                 $this->contacts()->create($contactData);
@@ -516,14 +510,15 @@ class Customer extends Model
     }
 
     /**
-     * Update the customer with its relations.
+     * Met à jour le client avec ses relations.
      *
      * @param array $data
      * @return self
      */
     public function updateWithRelations(array $data): self
     {
-        return DB::transaction(function () use ($data) {
+        /** @var self $customer */
+        $customer = DB::transaction(function () use ($data): self {
             $contacts = $data['contacts'] ?? null;
             unset($data['contacts']);
 
@@ -535,7 +530,9 @@ class Customer extends Model
 
             event(new CustomerUpdated($this));
 
-            return $this;
+            return $this; // ✅ Ici, $this est bien une instance de Customer
         });
+
+        return $customer;
     }
 }

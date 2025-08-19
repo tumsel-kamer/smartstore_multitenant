@@ -52,48 +52,33 @@
 
     <!-- Statistiques rapides -->
     <div class="row mb-4">
-        {{-- Before --}}
-        <div class="col-md-3">
-            <div class="stats-card info">
-                <div class="stats-icon info">
-                    <i class="fas fa-comments"></i>
-                </div>
-                <div class="stats-number">{{ $clientStats['total_interactions'] }}</div>
-                <div class="stats-label">{{ __('Interactions') }}</div>
-            </div>
-        </div>
+        {{-- Remplacer le code actuel par des composants --}}
+    <x-stat-card 
+        type="info" 
+        icon="fa-comments" 
+        :value="$clientStats['total_interactions']" 
+        label="Interactions" 
+    />
+    <x-stat-card 
+        type="success" 
+        icon="fa-calendar-check" 
+        :value="$clientStats['last_contact'] ? $clientStats['last_contact']->format('d/m/Y') : 'Jamais'" 
+        label="Dernier contact" 
+    />
 
-       {{-- After --}}
-        {{--<div class="col-md-3">
-            <x-stat-card type="info" icon="fa-comments" :value="$clientStats['total_interactions']" label="Interactions" />
-        </div>--}}
+    <x-stat-card 
+        type="warning" 
+        icon="fa-clock" 
+        :value="$clientStats['planned_interactions']" 
+        label="RDV planifiés" 
+    />
 
-        <div class="col-md-3">
-            <div class="stats-card success">
-                <div class="stats-icon success">
-                    <i class="fas fa-calendar-check"></i>
-                </div>
-                <div class="stats-number">
-                    {{ $clientStats['last_contact'] ? $clientStats['last_contact']->format('d/m/Y') : 'Jamais' }}
-                </div>
-                <div class="stats-label">Dernier contact</div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stats-card warning">
-                <div class="stats-icon warning">
-                    <i class="fas fa-clock"></i>
-                </div>
-                <div class="stats-number">{{ $clientStats['planned_interactions'] }}</div>
-                <div class="stats-label">RDV planifiés</div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stats-card primary">
-                <div class="stats-icon primary">
-                    <i class="fas fa-file-alt"></i>
-                </div>
-                <div class="stats-number">{{ $clientStats['documents_count'] }}</div>
+    <x-stat-card 
+        type="primary" 
+        icon="fa-file-alt" 
+        :value="$clientStats['documents_count']" 
+        label="Documents" 
+    />
                 <div class="stats-label">Documents</div>
             </div>
         </div>

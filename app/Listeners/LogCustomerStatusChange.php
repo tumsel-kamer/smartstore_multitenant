@@ -1,14 +1,24 @@
 <?php
-// app/Listeners/LogCustomerStatusChange.php
+
+namespace App\Listeners;
+
+use Illuminate\Support\Facades\Auth;
+use Spatie\Activitylog\Facades\Activity;
+
 class LogCustomerStatusChange
 {
-    public function handle(CustomerStatusChanged $event)
+    /**
+     * Handle the event.
+     */
+    public function handle($event): void
     {
-        ActivityLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'status_change',
-            'description' => "Statut client changé de {$event->oldStatus} à {$event->newStatus}",
-            'customer_id' => $event->customer->id
-        ]);
+        $customer = $event->customer;
+        $status = $event->status;
+
+        activity()
+            ->performedOn($customer)
+            ->causedBy(Auth::user())
+            ->withProperties(['status' => $status])
+            ->log("Changement de statut du client : {$status}");
     }
 }
