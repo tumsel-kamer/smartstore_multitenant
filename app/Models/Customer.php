@@ -84,11 +84,6 @@ class Customer extends Model
                     $customer->name = trim(($customer->first_name ?? '') . ' ' . ($customer->last_name ?? ''));
                 }
             }
-            
-            // CORRECTION: S'assurer qu'email a une valeur par défaut
-            if (empty($customer->email)) {
-                $customer->email = $customer->customer_code . '@temp.local';
-            }
         });
         
         static::updating(function ($customer) {
