@@ -194,28 +194,25 @@ class CustomerController extends Controller
 
     public function export(Request $request)
     {
-        $format = $request->get('format', 'excel');
-        $filters = $request->only(['search', 'type', 'status', 'group']);
-
         try {
-            $filename = 'clients_' . date('Y-m-d_H-i-s');
+            $format = $request->get('format', 'excel');
+            $filters = $request->only(['search', 'type', 'status', 'group']);
 
-            if ($format === 'excel') {
-                return Excel::download(
-                    new CustomersExport($filters), 
-                    $filename . '.xlsx'
-                );
-            } elseif ($format === 'csv') {
-                return Excel::download(
-                    new CustomersExport($filters), 
-                    $filename . '.csv',
-                    \Maatwebsite\Excel\Excel::CSV
-                );
+            if (!in_array($format, ['excel', 'csv'])) {
+                throw new \Exception('Format non supporté');
             }
 
-        } catch (\Exception $e) {
-            return redirect()->back()
-                           ->with('error', 'Erreur lors de l\'export: ' . $e->getMessage());
+            $filename = 'clients_' . date('Y-m-d_H-i-s');
+
+            return Excel::download(
+                new CustomersExport($filters), 
+                $filename . '.' . ($format === 'csv' ? 'csv' : 'xlsx'),
+                $format === 'csv' ? \Maatwebsite\Excel\Excel::CSV : \Maatwebsite\Excel\Excel::XLSX
+            );
+
+            } catch (\Exception $e) {
+                return redirect()->back()
+                            ->with('error', 'Erreur lors de l\'export: ' . $e->getMessage());
         }
     }
 

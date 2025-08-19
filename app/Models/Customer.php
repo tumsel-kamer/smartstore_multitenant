@@ -431,6 +431,19 @@ class Customer extends Model
         return $this->hasMany(Sale::class);
     }
 
+    // AJOUT: Scope pour les clients avec solde
+    public function scopeWithBalance($query, $minBalance = 0)
+    {
+        return $query->where('current_balance', '>', $minBalance);
+    }
+
+    // CORRECTION: Méthode pour vérifier l'activité récente
+    public function hasRecentActivity($days = 30)
+    {
+        return $this->interactions()
+            ->where('interaction_date', '>=', now()->subDays($days))
+            ->exists();
+    }
     public function credits()
     {
         return $this->hasMany(Credit::class);
