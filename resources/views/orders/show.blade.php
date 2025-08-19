@@ -25,17 +25,10 @@
             <div class="card shadow mb-4">
                 <div class="card-header py-3 d-flex justify-content-between align-items-center">
                     <h6 class="m-0 font-weight-bold text-primary">Informations sur la Commande</h6>
-                    @php
-                        $status = $order->status ?? \App\Enums\OrderStatus::PENDING;
-                        $statusClass = match($status) {
-                            \App\Enums\OrderStatus::PENDING => 'badge-secondary',
-                            \App\Enums\OrderStatus::PROCESSING => 'badge-info',
-                            \App\Enums\OrderStatus::SHIPPED => 'badge-primary',
-                            \App\Enums\OrderStatus::DELIVERED => 'badge-success',
-                            \App\Enums\OrderStatus::CANCELLED => 'badge-danger',
-                        };
-                    @endphp
-                    <span class="badge {{ $statusClass }} p-2">{{ $status->value }}</span>
+                    <span class="badge {{ $order->status->badgeClass() }} p-2">
+                        <i class="{{ $order->status->icon() }} me-1"></i>
+                        {{ $order->status->label() }}
+                    </span>
                 </div>
                 <div class="card-body">
                     <div class="row">
@@ -133,7 +126,7 @@
                             </form>
                         @endif
 
-                        @if(!in_array($order->status, [\App\Enums\OrderStatus::DELIVERED, \App\Enums\OrderStatus::CANCELLED]))
+                        @if(!in_array($order->status, [\App\Enums\OrderStatus::DELIVERED, \App\Enums\OrderStatus::CANCELLED, \App\Enums\OrderStatus::RETURNED]))
                             <hr>
                             <form action="{{ route('orders.updateStatus', $order) }}" method="POST" onsubmit="return confirm('Voulez-vous vraiment annuler cette commande ?');">
                                 @csrf
@@ -156,6 +149,13 @@
                             <div class="alert alert-danger text-center">
                                 <i class="fas fa-times-circle fa-2x mb-2"></i><br>
                                 Cette commande a été annulée.
+                            </div>
+                        @endif
+
+                        @if($order->status === \App\Enums\OrderStatus::RETURNED)
+                            <div class="alert alert-dark text-center">
+                                <i class="fas fa-undo-alt fa-2x mb-2"></i><br>
+                                Cette commande a été retournée.
                             </div>
                         @endif
                     </div>

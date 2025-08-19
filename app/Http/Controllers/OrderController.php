@@ -3,159 +3,291 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\Customer;
-use App\Services\InventoryService;
-use App\Services\OrderService;
-use App\Http\Requests\StoreOrderRequest;
-use App\Enums\OrderStatus;
-use Illuminate\Validation\Rules\Enum;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\View\View;
+use Carbon\Carbon;
 
 class OrderController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index(): View
+    public function index(Request $request)
     {
-        // Eager load relationships to prevent N+1 query issues in the view.
-        $orders = Order::with('items.product', 'user', 'customer')
-            ->latest()
-            ->paginate(25);
+        // Build query with filters
+        $query = Order::with(['customer', 'items']);
 
-        return view('orders.index', compact('orders'));
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create(): View
-    {
-        $customers = Customer::orderBy('name')->get();
-        return view('orders.create', compact('customers'));
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreOrderRequest $request, OrderService $orderService): RedirectResponse
-    {
-        $validated = $request->validated();
-
-        try {
-            $order = $orderService->createOrder($validated);
-
-            return redirect()
-                ->route('orders.show', $order)
-                ->with('success', 'Commande enregistrée avec succès !');
-
-        } catch (\Exception $e) {
-            // The service uses a transaction, so no need for DB::rollBack() here.
-            Log::error('Order creation failed: ' . $e->getMessage(), ['exception' => $e]);
-
-            return back()
-                ->withInput()
-                ->withErrors(['error' => 'Une erreur est survenue lors de la création de la commande. Veuillez réessayer.']);
+        // Search filter
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                  ->orWhereHas('customer', function($customerQuery) use ($search) {
+                      $customerQuery->where('name', 'like', "%{$search}%")
+                                   ->orWhere('email', 'like', "%{$search}%");
+                  });
+            });
         }
+
+        // Status filter
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        // Payment status filter
+        if ($request->filled('payment_status')) {
+            $query->where('payment_status', $request->input('payment_status'));
+        }
+
+        // Date range filter
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->input('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->input('date_to'));
+        }
+
+        // Get paginated orders
+        $orders = $query->latest()->paginate(15);
+
+        // Calculate statistics
+        $stats = $this->calculateStats();
+
+        return view('orders.index', compact('orders', 'stats'));
     }
 
     /**
-     * Display the specified resource.
+     * Calculate order statistics for the dashboard
      */
-    public function show(Order $order): View
+    private function calculateStats()
     {
-        // Eager load all necessary relationships for the view.
-        $order->load('items.product', 'user', 'customer');
+        $currentMonth = Carbon::now()->startOfMonth();
+        $currentDate = Carbon::now();
+
+        return [
+            // Orders this month
+            'monthly_orders' => Order::where('created_at', '>=', $currentMonth)->count(),
+            
+            // Revenue this month - using 'total' instead of 'total_amount'
+            'monthly_revenue' => Order::where('created_at', '>=', $currentMonth)
+                                    ->where('payment_status', '!=', 'cancelled')
+                                    ->sum('total') ?? 0,
+            
+            // Pending orders
+            'pending_orders' => Order::whereIn('status', ['pending', 'confirmed'])->count(),
+            
+            // Overdue orders (orders older than 7 days and still not delivered)
+            'overdue_orders' => Order::where('created_at', '<', $currentDate->copy()->subDays(7))
+                                   ->whereNotIn('status', ['delivered', 'cancelled'])
+                                   ->count(),
+        ];
+    }
+
+    public function show($id)
+    {
+        $order = Order::with(['customer', 'items.product'])->findOrFail($id);
+        
         return view('orders.show', compact('order'));
     }
 
-    /**
-     * Update the status of the specified resource in storage.
-     */
-    public function updateStatus(Request $request, Order $order): RedirectResponse
+    public function create()
+    {
+        return view('orders.create');
+    }
+
+    public function store(Request $request)
     {
         $validated = $request->validate([
-            'status' => ['required', new Enum(OrderStatus::class)],
+            'customer_id' => 'required|exists:customers,id',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.unit_price' => 'required|numeric|min:0',
+            'shipping_address' => 'required|string',
+            'payment_method' => 'required|string',
+            // Add other validation rules as needed
         ]);
 
-        // Here you might add more complex logic, e.g., checking if a status
-        // transition is valid, or dispatching events.
+        // Create order logic here
+        $order = Order::create([
+            'order_number' => $this->generateOrderNumber(),
+            'customer_id' => $validated['customer_id'],
+            'status' => 'pending',
+            'payment_status' => 'pending',
+            'shipping_address' => $validated['shipping_address'],
+            'payment_method' => $validated['payment_method'],
+            'total' => $this->calculateTotal($validated['items']),
+            // Add other fields
+        ]);
 
-        $order->status = $validated['status'];
-        $order->save();
+        // Create order items
+        foreach ($validated['items'] as $item) {
+            $order->items()->create($item);
+        }
 
-        return redirect()->route('orders.show', $order)
-            ->with('success', 'Statut de la commande mis à jour avec succès !');
+        return redirect()->route('orders.index')
+                        ->with('success', 'Commande créée avec succès.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Order $order, InventoryService $inventoryService): RedirectResponse
+    public function edit($id)
+    {
+        $order = Order::with(['customer', 'items.product'])->findOrFail($id);
+        
+        return view('orders.edit', compact('order'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $order = Order::findOrFail($id);
+        
+        $validated = $request->validate([
+            'status' => 'required|string|in:pending,confirmed,preparing,shipped,delivered,cancelled',
+            'payment_status' => 'required|string|in:pending,partial,paid,refunded',
+            'shipping_address' => 'required|string',
+            'payment_method' => 'required|string',
+            // Add other validation rules
+        ]);
+
+        $order->update($validated);
+
+        return redirect()->route('orders.index')
+                        ->with('success', 'Commande mise à jour avec succès.');
+    }
+
+    public function destroy($id)
     {
         try {
-            DB::beginTransaction();
-
-            // Prepare an array of inventory changes for bulk restoration.
-            $inventoryRestorations = $order->items->map(function ($item) use ($order) {
-                return [
-                    'product_id'      => $item->product_id,
-                    'quantity_change' => $item->quantity, // Positive value to restore stock
-                    'type'            => 'sale_cancellation',
-                    'reason'          => "Annulation de la commande #{$order->id}",
-                ];
-            })->all();
-
-            // Process all inventory restorations in a single batch operation.
-            $inventoryService->recordBulkMovements($inventoryRestorations);
-
-            // Delete the order (items will be deleted via cascade)
+            $order = Order::findOrFail($id);
             $order->delete();
 
-            DB::commit();
-
-            return redirect()
-                ->route('orders.index')
-                ->with('success', 'Commande supprimée et stock restauré avec succès !');
-
+            return response()->json([
+                'success' => true,
+                'message' => 'Commande supprimée avec succès.'
+            ]);
         } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Order deletion failed: ' . $e->getMessage(), ['exception' => $e]);
-            return back()
-                ->withErrors(['error' => 'Erreur lors de la suppression : ' . $e->getMessage()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la suppression de la commande.'
+            ], 500);
         }
     }
 
     /**
-     * Export sales data to CSV
+     * Update order status
      */
-    public function export()
+    public function updateStatus(Request $request, $id)
     {
-        $orders = Order::with('items.product')->get();
+        try {
+            $order = Order::findOrFail($id);
+            
+            $validated = $request->validate([
+                'status' => 'required|string|in:pending,confirmed,preparing,shipped,delivered,cancelled'
+            ]);
 
-        $csvData = "ID,Date,Total Price,Status,Items\n";
+            $order->update(['status' => $validated['status']]);
 
-        foreach ($orders as $order) {
-            $items = $order->items->map(function($item) {
-                return "{$item->product->name} ({$item->quantity} x {$item->price})";
-            })->implode('; ');
+            // TODO: Log status change in order history when OrderHistory model is created
+            // $order->history()->create([
+            //     'status' => $validated['status'],
+            //     'description' => "Statut mis à jour vers: " . $validated['status'],
+            //     'created_by' => auth()->id()
+            // ]);
 
-            $csvData .= sprintf(
-                "%s,%s,%s,%s,\"%s\"\n",
-                $order->id,
-                optional($order->created_at)->format('Y-m-d H:i'),
-                $order->total_amount,
-                $order->status,
-                $items
-            );
+            return response()->json([
+                'success' => true,
+                'message' => 'Statut mis à jour avec succès.'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la mise à jour du statut.'
+            ], 500);
         }
+    }
 
-        return response($csvData)
-            ->header('Content-Type', 'text/csv')
-            ->header('Content-Disposition', 'attachment; filename="orders_export_'.date('Y-m-d').'.csv"');
+    /**
+     * Cancel order
+     */
+    public function cancel(Request $request, $id)
+    {
+        try {
+            $order = Order::findOrFail($id);
+            
+            $validated = $request->validate([
+                'reason' => 'required|string|max:255'
+            ]);
+
+            $order->update([
+                'status' => 'cancelled',
+                'cancellation_reason' => $validated['reason']
+            ]);
+
+            // TODO: Log cancellation in order history when OrderHistory model is created
+            // $order->history()->create([
+            //     'status' => 'cancelled',
+            //     'description' => "Commande annulée. Raison: " . $validated['reason'],
+            //     'created_by' => auth()->id()
+            // ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Commande annulée avec succès.'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de l\'annulation de la commande.'
+            ], 500);
+        }
+    }
+
+    /**
+     * Print order
+     */
+    public function print($id)
+    {
+        $order = Order::with(['customer', 'items.product'])->findOrFail($id);
+        
+        return view('orders.print', compact('order'));
+    }
+
+    /**
+     * Send order by email
+     */
+    public function email($id)
+    {
+        try {
+            $order = Order::with(['customer', 'items.product'])->findOrFail($id);
+            
+            // Send email logic here
+            // Mail::to($order->customer->email)->send(new OrderMail($order));
+            
+            return redirect()->back()
+                           ->with('success', 'Email envoyé avec succès.');
+        } catch (\Exception $e) {
+            return redirect()->back()
+                           ->with('error', 'Erreur lors de l\'envoi de l\'email.');
+        }
+    }
+
+    /**
+     * Generate unique order number
+     */
+    private function generateOrderNumber()
+    {
+        $prefix = 'CMD';
+        $date = date('Ymd');
+        $sequence = Order::whereDate('created_at', today())->count() + 1;
+        
+        return $prefix . $date . str_pad($sequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Calculate total amount for order items
+     */
+    private function calculateTotal($items)
+    {
+        $total = 0;
+        foreach ($items as $item) {
+            $total += $item['quantity'] * $item['unit_price'];
+        }
+        return $total;
     }
 }

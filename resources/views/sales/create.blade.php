@@ -66,6 +66,10 @@
     border-left-color: #0d6efd;
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
+
+#tax_section {
+    transition: all 0.3s ease-in-out;
+}
 </style>
 @endsection
 
@@ -152,6 +156,21 @@
                             <input type="number" name="discount_percentage" id="discount_percentage" class="form-control" min="0" max="100" step="0.01" value="{{ old('discount_percentage', 0) }}">
                         </div>
 
+                        <!-- Section TVA -->
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="apply_tax" name="apply_tax" value="1" {{ old('apply_tax') ? 'checked' : '' }}>
+                                <label class="form-check-label" for="apply_tax">
+                                    Appliquer la TVA
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3" id="tax_section" style="display: none;">
+                            <label for="tax_percentage" class="form-label">Taux de TVA (%)</label>
+                            <input type="number" name="tax_percentage" id="tax_percentage" class="form-control" min="0" max="30" step="0.01" value="{{ old('tax_percentage', 19.25) }}" disabled>
+                        </div>
+
                         <div class="mb-3">
                             <label for="notes" class="form-label">Notes</label>
                             <textarea name="notes" id="notes" class="form-control" rows="3" placeholder="Notes optionnelles...">{{ old('notes') }}</textarea>
@@ -166,8 +185,16 @@
                                 <span>Remise:</span>
                                 <span id="discount_amount">0 FCFA</span>
                             </div>
+                            <div class="d-flex justify-content-between mb-2" id="subtotal_after_discount_row">
+                                <span>Sous-total après remise:</span>
+                                <span id="subtotal_after_discount">0 FCFA</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2" id="tax_row" style="display: none;">
+                                <span>TVA (<span id="tax_rate">19.25</span>%):</span>
+                                <span id="tax_amount">0 FCFA</span>
+                            </div>
                             <div class="d-flex justify-content-between mb-3">
-                                <strong>Total:</strong>
+                                <strong id="total_label">Total:</strong>
                                 <strong id="total">0 FCFA</strong>
                             </div>
                             
@@ -181,35 +208,6 @@
         </div>
     </form>
 </div>
-
-<template id="item_template">
-    <div class="card mb-3 sale-item">
-        <div class="card-body">
-            <div class="row align-items-center">
-                <div class="col-md-4">
-                    <h6 class="mb-1 product-name"></h6>
-                    <small class="text-muted">Prix unitaire: <span class="unit-price"></span> FCFA</small>
-                    <small class="text-muted d-block">Stock: <span class="stock-quantity"></span></small>
-                    <input type="hidden" name="items[][product_id]" class="product-id">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Quantité</label>
-                    <input type="number" name="items[][quantity]" class="form-control quantity-input" min="1" value="1">
-                    <div class="invalid-feedback"></div>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Total</label>
-                    <div class="form-control-plaintext fw-bold item-total"></div>
-                </div>
-                <div class="col-md-2 text-end">
-                    <button type="button" class="btn btn-danger btn-sm remove-item">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-</template>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -236,6 +234,9 @@ document.addEventListener('DOMContentLoaded', function() {
         productResults: document.getElementById('product_results'),
         selectedItemsContainer: document.getElementById('selected_items'),
         discountInput: document.getElementById('discount_percentage'),
+        taxCheckbox: document.getElementById('apply_tax'),
+        taxInput: document.getElementById('tax_percentage'),
+        taxSection: document.getElementById('tax_section'),
         submitBtn: document.getElementById('submit_btn'),
         loadingSpinner: document.getElementById('loading_spinner'),
         searchError: document.getElementById('search-error'),
@@ -318,7 +319,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Fonction de recherche de produits via API - VERSION AMÉLIORÉE
+    // Fonction de recherche de produits via API
     async function searchProducts(query) {
         console.log('🔍 Recherche de produits:', query);
         
@@ -340,7 +341,6 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             console.log('📡 Réponse API Status:', response.status);
-            console.log('📡 Réponse API Headers:', Object.fromEntries(response.headers.entries()));
 
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
@@ -458,7 +458,7 @@ document.addEventListener('DOMContentLoaded', function() {
         NotificationManager.show(`${product.name} ajouté à la vente`, 'success');
     }
 
-    // Fonction pour afficher les produits sélectionnés - FIXED VERSION
+    // Fonction pour afficher les produits sélectionnés
     function renderSelectedItems() {
         console.log('🎨 Rendu des items sélectionnés');
         
@@ -494,7 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             <label for="price-${product.id}" class="form-label small text-muted">P.U.</label>
                             <input type="number" id="price-${product.id}" name="items[${product.id}][unit_price]" 
                                    class="form-control unit-price-input" 
-                                   min="0" step="0.01" value="${product.unit_price}" readonly>
+                                   min="0" step="0.01" value="${product.unit_price}">
                         </div>
                         <div class="col-md-2">
                             <label for="qty-${product.id}" class="form-label small text-muted">Quantité</label>
@@ -522,8 +522,27 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Gestionnaires d'événements pour cet item
             const quantityInput = itemDiv.querySelector('.quantity-input');
+            const unitPriceInput = itemDiv.querySelector('.unit-price-input');
             const removeBtn = itemDiv.querySelector('.remove-item');
             const itemTotalSpan = itemDiv.querySelector('.item-total');
+            
+            // Gestion des changements de prix unitaire
+            unitPriceInput.addEventListener('input', function() {
+                const newPrice = parseFloat(this.value) || 0;
+                
+                if (newPrice < 0) {
+                    this.value = 0;
+                    selectedProducts[product.id].unit_price = 0;
+                } else {
+                    selectedProducts[product.id].unit_price = newPrice;
+                }
+                
+                const currentQuantity = selectedProducts[product.id].selected_quantity;
+                const itemTotal = selectedProducts[product.id].unit_price * currentQuantity;
+                itemTotalSpan.textContent = `${Math.round(itemTotal)} FCFA`;
+                
+                updateTotals();
+            });
             
             // Gestion des changements de quantité
             quantityInput.addEventListener('input', function() {
@@ -541,7 +560,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     selectedProducts[product.id].selected_quantity = newQuantity;
                 }
                 
-                const itemTotal = product.unit_price * selectedProducts[product.id].selected_quantity;
+                const itemTotal = selectedProducts[product.id].unit_price * selectedProducts[product.id].selected_quantity;
                 itemTotalSpan.textContent = `${Math.round(itemTotal)} FCFA`;
                 
                 updateTotals();
@@ -565,19 +584,58 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateTotals() {
         let subtotal = 0;
         
+        // Calculer le sous-total
         Object.values(selectedProducts).forEach(product => {
             subtotal += product.unit_price * product.selected_quantity;
         });
         
+        // Récupérer les pourcentages
         const discountPercentage = parseFloat(elements.discountInput.value) || 0;
-        const discountAmount = subtotal * (discountPercentage / 100);
-        const total = subtotal - discountAmount;
+        const applyTax = elements.taxCheckbox.checked;
+        const taxPercentage = applyTax ? (parseFloat(elements.taxInput.value) || 0) : 0;
         
+        // Calculer la remise
+        const discountAmount = subtotal * (discountPercentage / 100);
+        const subtotalAfterDiscount = subtotal - discountAmount;
+        
+        // Calculer la TVA seulement si activée
+        const taxAmount = applyTax ? (subtotalAfterDiscount * (taxPercentage / 100)) : 0;
+        
+        // Calculer le total
+        const total = subtotalAfterDiscount + taxAmount;
+        
+        // Mettre à jour l'affichage
         document.getElementById('subtotal').textContent = `${Math.round(subtotal)} FCFA`;
         document.getElementById('discount_amount').textContent = `${Math.round(discountAmount)} FCFA`;
+        document.getElementById('subtotal_after_discount').textContent = `${Math.round(subtotalAfterDiscount)} FCFA`;
+        
+        // Afficher/masquer les lignes TVA selon l'état de la case
+        const taxRow = document.getElementById('tax_row');
+        const totalLabel = document.getElementById('total_label');
+        
+        if (applyTax && taxAmount > 0) {
+            taxRow.style.display = 'flex';
+            document.getElementById('tax_rate').textContent = taxPercentage.toFixed(2);
+            document.getElementById('tax_amount').textContent = `${Math.round(taxAmount)} FCFA`;
+            totalLabel.textContent = 'Total TTC:';
+        } else {
+            taxRow.style.display = 'none';
+            totalLabel.textContent = 'Total:';
+        }
+        
         document.getElementById('total').textContent = `${Math.round(total)} FCFA`;
         
+        // Activer/désactiver le bouton de soumission
         elements.submitBtn.disabled = Object.keys(selectedProducts).length === 0;
+        
+        console.log('💰 Totaux mis à jour:', {
+            subtotal: Math.round(subtotal),
+            discount: Math.round(discountAmount),
+            subtotalAfterDiscount: Math.round(subtotalAfterDiscount),
+            applyTax: applyTax,
+            tax: Math.round(taxAmount),
+            total: Math.round(total)
+        });
     }
 
     // Fonctions utilitaires
@@ -697,6 +755,31 @@ document.addEventListener('DOMContentLoaded', function() {
         updateTotals();
     });
 
+    // Gestion de l'activation/désactivation de la TVA
+    elements.taxCheckbox.addEventListener('change', function() {
+        if (this.checked) {
+            elements.taxSection.style.display = 'block';
+            elements.taxInput.disabled = false;
+            // Animation d'apparition
+            elements.taxSection.style.opacity = '0';
+            setTimeout(() => {
+                elements.taxSection.style.opacity = '1';
+            }, 10);
+        } else {
+            elements.taxSection.style.display = 'none';
+            elements.taxInput.disabled = true;
+        }
+        updateTotals();
+    });
+
+    // Gestion des changements de taux de TVA
+    elements.taxInput.addEventListener('input', function() {
+        const tax = parseFloat(this.value) || 0;
+        if (tax < 0) this.value = 0;
+        if (tax > 30) this.value = 30;
+        updateTotals();
+    });
+
     // Validation avant soumission
     document.getElementById('saleForm').addEventListener('submit', function(e) {
         if (Object.keys(selectedProducts).length === 0) {
@@ -713,6 +796,12 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('✅ Interface de vente initialisée');
     elements.productResults.style.display = 'none';
     updateTotals();
+
+    // Initialiser l'état de la TVA au chargement
+    if (elements.taxCheckbox.checked) {
+        elements.taxSection.style.display = 'block';
+        elements.taxInput.disabled = false;
+    }
     
     // Test automatique de l'API au chargement
     setTimeout(() => {

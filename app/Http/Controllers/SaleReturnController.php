@@ -23,11 +23,14 @@ class SaleReturnController extends Controller
     public function create(Request $request)
     {
         $sale = null;
+        $returns = collect(); // Initialize empty collection
+        
         if ($request->filled('sale_id')) {
-            $sale = Sale::with(['items.product'])->findOrFail($request->sale_id);
+            $sale = Sale::with(['items.product', 'returns'])->findOrFail($request->sale_id);
+            $returns = $sale->returns()->with('product')->get();
         }
 
-        return view('sales.returns.create', compact('sale'));
+        return view('sales.returns.create', compact('sale', 'returns'));
     }
 
     public function store(Request $request)
@@ -84,9 +87,41 @@ class SaleReturnController extends Controller
         }
     }
 
-    public function show(SaleReturn $return)
+    public function show($id)
     {
-        $return->load(['sale', 'product', 'saleItem', 'processedBy']);
+        $return = SaleReturn::with(['sale', 'product', 'saleItem', 'processedBy'])->findOrFail($id);
         return view('sales.returns.show', compact('return'));
+    }
+
+    public function updateStatus(Request $request, $id)
+    {
+        $request->validate([
+            'status' => 'required|in:pending,completed,rejected'
+        ]);
+
+        $return = SaleReturn::findOrFail($id);
+        $return->update(['status' => $request->status]);
+
+        return redirect()->back()->with('success', 'Statut mis à jour avec succès!');
+    }
+
+    public function getSaleDetails($saleId)
+    {
+        $sale = Sale::with(['items.product', 'returns'])->findOrFail($saleId);
+        
+        return response()->json([
+            'sale' => $sale,
+            'items' => $sale->items->map(function ($item) use ($sale) {
+                $alreadyReturned = $sale->returns->where('sale_item_id', $item->id)->sum('quantity_returned');
+                return [
+                    'id' => $item->id,
+                    'product_name' => $item->product->name,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'already_returned' => $alreadyReturned,
+                    'available_for_return' => $item->quantity - $alreadyReturned
+                ];
+            })
+        ]);
     }
 }

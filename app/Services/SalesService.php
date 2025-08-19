@@ -6,9 +6,17 @@ use App\Models\Sale;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use App\Services\InventoryService;
 
 class SalesService
 {
+    protected InventoryService $inventoryService;
+
+    public function __construct(InventoryService $inventoryService)
+    {
+        $this->inventoryService = $inventoryService;
+    }
+
     public function createSale(array $data): Sale
     {
         return DB::transaction(function () use ($data) {
@@ -30,19 +38,26 @@ class SalesService
 
     public function addItemToSale(Sale $sale, array $itemData): void
     {
+        // The product is locked for update inside recordMovement, so we don't need to lock it here.
         $product = Product::findOrFail($itemData['product_id']);
-        
-        if ($product->stock_quantity < $itemData['quantity']) {
-            throw new \Exception("Stock insuffisant pour {$product->name}");
-        }
 
         $sale->items()->create([
             'product_id' => $itemData['product_id'],
             'quantity' => $itemData['quantity'],
-            'unit_price' => $product->selling_price,
+            // BUG FIX: The product model uses 'price', not 'selling_price'.
+            'unit_price' => $product->price,
         ]);
 
-        $product->decrement('stock_quantity', $itemData['quantity']);
+        // REFACTOR: Use the centralized InventoryService to handle stock changes.
+        // This also fixes a bug where it was trying to decrement 'stock_quantity' instead of 'quantity'.
+        // The stock check is now handled inside recordMovement within a transaction lock.
+        $this->inventoryService->recordMovement(
+            $product,
+            -$itemData['quantity'], // Negative value for a sale
+            'sale',
+            "Vente #{$sale->id}",
+            $sale->user_id
+        );
     }
 
     public function getSalesReport(array $filters = []): array

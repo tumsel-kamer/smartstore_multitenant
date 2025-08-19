@@ -77,29 +77,34 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('products', ProductController::class);
     Route::post('products/{product}/sell', [ProductController::class, 'sell'])->name('products.sell');
 
+    // Replace the existing Sales Returns section in your web.php with this:
+
     // Sales - STRUCTURE CORRIGÉE
     Route::prefix('sales')->name('sales.')->group(function () {
         // Routes API/AJAX en PREMIER (très important)
         Route::get('api/search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
         Route::get('api/test', [SaleController::class, 'testApi'])->name('testApi');
-        
-        // Routes CRUD classiques
-        Route::get('/', [SaleController::class, 'index'])->name('index');
-        Route::get('create', [SaleController::class, 'create'])->name('create');
-        Route::post('/', [SaleController::class, 'store'])->name('store');
-        Route::get('{sale}', [SaleController::class, 'show'])->name('show');
-        Route::get('{sale}/edit', [SaleController::class, 'edit'])->name('edit');
-        Route::put('{sale}', [SaleController::class, 'update'])->name('update');
-        Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
+    
+    // Sales Returns Routes - INSIDE sales prefix
+    Route::prefix('returns')->name('returns.')->group(function () {
+        Route::get('/', [SaleReturnController::class, 'index'])->name('index');
+        Route::get('/create', [SaleReturnController::class, 'create'])->name('create');
+        Route::post('/', [SaleReturnController::class, 'store'])->name('store');
+        Route::get('/{return}', [SaleReturnController::class, 'show'])->name('show');
+        Route::patch('/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('updateStatus');
     });
     
-    // Sale Returns - Clean nested structure
-    Route::prefix('sales')->name('sales.')->group(function () {
-        Route::resource('returns', SaleReturnController::class);
-        Route::patch('returns/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('returns.updateStatus');
-        Route::get('{sale}/details-for-return', [SaleReturnController::class, 'getSaleDetails'])->name('returns.getSaleDetails');
-    });
-
+    Route::get('{sale}/details-for-return', [SaleReturnController::class, 'getSaleDetails'])->name('returns.getSaleDetails');
+    
+    // Routes CRUD classiques for Sales
+    Route::get('/', [SaleController::class, 'index'])->name('index');
+    Route::get('create', [SaleController::class, 'create'])->name('create');
+    Route::post('/', [SaleController::class, 'store'])->name('store');
+    Route::get('{sale}', [SaleController::class, 'show'])->name('show');
+    Route::get('{sale}/edit', [SaleController::class, 'edit'])->name('edit');
+    Route::put('{sale}', [SaleController::class, 'update'])->name('update');
+    Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
+});
     // Categories
     Route::resource('categories', CategoryController::class);
 
@@ -107,8 +112,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
     
     // Orders - Routes resource
-    Route::resource('orders', OrderController::class)->except(['edit', 'update']);
+    Route::resource('orders', OrderController::class);
     Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
+    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+    Route::get('orders/{order}/print', [OrderController::class, 'print'])->name('orders.print');
+    Route::get('orders/{order}/email', [OrderController::class, 'email'])->name('orders.email');
     
     // Global Order Returns Routes - using consistent naming
     Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');

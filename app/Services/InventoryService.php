@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Product;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\InventoryMovement;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -108,5 +110,38 @@ class InventoryService
                 InventoryMovement::insert($movementsToCreate);
             }
         });
+    }
+
+    /**
+     * Restaurer le stock à partir d'une commande annulée
+     */
+    public function restoreStockFromOrder(Order $order): void
+    {
+        // This method should use the centralized recordMovement method to ensure
+        // that stock restoration is logged correctly as an inventory movement.
+        // The previous implementation also had a bug using `stock` instead of `quantity`.
+        DB::transaction(function () use ($order) {
+            foreach ($order->items as $item) {
+                if ($item->product) {
+                    $this->recordMovement(
+                        $item->product,
+                        $item->quantity, // Positive value to restore stock
+                        'sale_cancellation',
+                        "Stock restauré suite à l'annulation de la commande #{$order->id}",
+                        Auth::id()
+                    );
+                }
+            }
+        });
+    }
+
+    /**
+     * Restaurer le stock à partir de plusieurs commandes annulées
+     */
+    public function restoreStockFromOrders($orders): void
+    {
+        foreach ($orders as $order) {
+            $this->restoreStockFromOrder($order);
+        }
     }
 }

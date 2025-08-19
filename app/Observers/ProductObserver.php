@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Enums\ActivityType;
 use App\Models\Product;
 use App\Models\Activity;
+use App\Models\InventoryMovement;
 use Illuminate\Support\Facades\Auth;
 
 class ProductObserver
@@ -50,6 +51,19 @@ class ProductObserver
                         'new_stock' => $newStock,
                         'difference' => $difference
                     ]
+                ]);
+
+                // Create an InventoryMovement record automatically.
+                // NOTE: This directly answers the request, but please read the explanation
+                // below about the potential drawbacks of this approach.
+                InventoryMovement::create([
+                    'product_id'      => $product->id,
+                    'type'            => 'adjustment', // Generic type, as context is unknown here.
+                    'quantity_change' => $difference,
+                    'quantity_before' => $oldStock,
+                    'quantity_after'  => $newStock,
+                    'reason'          => 'Stock changed via direct model update.',
+                    'user_id'         => Auth::id(),
                 ]);
             }
         }

@@ -6,70 +6,71 @@ use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use App\Services\InventoryService;
 
 class OrderService
 {
-    protected $inventoryService;
+    protected InventoryService $inventoryService;
 
     public function __construct(InventoryService $inventoryService)
     {
         $this->inventoryService = $inventoryService;
     }
 
+    /**
+     * Create a new order, its items, and update product stock within a transaction.
+     *
+     * This method ensures atomicity: either all operations succeed, or all are rolled back.
+     * It also uses pessimistic locking to prevent race conditions on stock updates.
+     *
+     * @param array $validatedData Data from StoreOrderRequest
+     * @return Order The created order instance
+     * @throws \Exception if stock is insufficient or any other database error occurs.
+     */
     public function createOrder(array $validatedData): Order
     {
         return DB::transaction(function () use ($validatedData) {
-            // Get all product IDs from the request
-            $productIds = array_column($validatedData['items'], 'product_id');
-            // Fetch all products at once and key by ID for easy access.
-            // lockForUpdate() is crucial to prevent race conditions on stock levels during the transaction.
-            Product::whereIn('id', $productIds)->lockForUpdate()->get();
+            $user = Auth::user();
 
-            // Stock availability is already checked in StoreOrderRequest.
-            // We can now safely calculate the total amount.
-            $totalPrice = 0;
-            foreach ($validatedData['items'] as $item) {
-                $totalPrice += $item['quantity'] * $item['price'];
+            // This check is good practice and helps static analysis tools understand the type.
+            if (!$user) {
+                // This should not happen if routes are protected by 'auth' middleware.
+                throw new \RuntimeException('User is not authenticated.');
             }
-
-            // Create the order
-            $order = Order::create([
-                'user_id'      => Auth::id(),
-                'total_price'  => $totalPrice,
-                'status'       => $validatedData['status'] ?? 'completed', // Default status, can be overridden
+            // 1. Create the Order record, associated with the authenticated user.
+            $order = $user->orders()->create([
+                'customer_id'  => $validatedData['customer_id'],
+                'total_amount' => $validatedData['total_amount'],
                 'notes'        => $validatedData['notes'] ?? null,
+                'status'       => $validatedData['status'] ?? 'pending',
             ]);
 
-            // Prepare data for creating order items and inventory adjustments
-            $inventoryAdjustments = [];
-            $orderItemsToCreate = [];
-            
+            // 2. Process each order item.
             foreach ($validatedData['items'] as $itemData) {
-                // Prepare order item data for bulk insert
-                $orderItemsToCreate[] = [
-                    'order_id'   => $order->id,
+                // The product will be locked for update inside the inventory service.
+                $product = Product::findOrFail($itemData['product_id']);
+
+                // Create the associated OrderItem record.
+                $order->items()->create([
                     'product_id' => $itemData['product_id'],
                     'quantity'   => $itemData['quantity'],
                     'price'      => $itemData['price'],
-                    'total'      => $itemData['quantity'] * $itemData['price'],
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
+                    'discount'   => $itemData['discount'] ?? 0,
+                ]);
 
-                // Prepare inventory adjustment for bulk processing
-                $inventoryAdjustments[] = [
-                    'product_id'      => $itemData['product_id'],
-                    'quantity_change' => -$itemData['quantity'], // Negative for sale
-                    'type'            => 'order_placed',
-                    'reason'          => "Commande #{$order->id} - {$itemData['quantity']} unité(s) vendue(s)"
-                ];
+                // REFACTOR: Use the centralized InventoryService to handle stock changes.
+                // This handles stock checking, updating, and logging in one atomic, safe operation.
+                $this->inventoryService->recordMovement(
+                    $product,
+                    -$itemData['quantity'], // Negative value for a sale/order
+                    'order',
+                    "Commande #{$order->id}",
+                    Auth::id()
+                );
             }
 
-            // Bulk insert order items for better performance
-            DB::table('order_items')->insert($orderItemsToCreate);
-
-            // Process all inventory adjustments in bulk
-            $this->inventoryService->recordBulkMovements($inventoryAdjustments);
+            Log::info("Order #{$order->id} created successfully by user " . Auth::id());
 
             return $order;
         });

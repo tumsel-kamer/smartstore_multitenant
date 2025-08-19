@@ -39,12 +39,18 @@ class SaleController extends Controller
         return view('sales.index', compact('sales', 'customers'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $customers = Customer::all();
         $products = Product::where('quantity', '>', 0)->get();
+        $returns = collect(); // Initialize empty returns collection
         
-        return view('sales.create', compact('customers', 'products'));
+        if ($request->filled('sale_id')) {
+            $sale = Sale::with('returns')->find($request->sale_id);
+            $returns = $sale->returns ?? collect();
+        }
+
+        return view('sales.create', compact('customers', 'products', 'returns'));
     }
 
     public function store(StoreSaleRequest $request)
