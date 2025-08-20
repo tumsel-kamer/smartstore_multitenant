@@ -353,16 +353,9 @@
         </div>
     </div>
 </div>
-
 @endsection
 
 @push('scripts')
-<script>
-    window.dashboardConfig = {
-        chartUrl: '{{ route("dashboard.chart") }}'
-    };
-</script>
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const ctx = document.getElementById('salesChart');
@@ -439,4 +432,3 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
-
