@@ -1,21 +1,19 @@
-// Import Bootstrap or other base libraries if you manage them locally
-import './bootstrap';
-
-import 'bootstrap/dist/js/bootstrap.bundle.min.js';
-
-// Bootstrap JavaScript
+// Import Bootstrap JavaScript
 import * as bootstrap from 'bootstrap';
 
-// Import Chart.js and make it available globally
+// Import FontAwesome
+import '@fortawesome/fontawesome-free/js/fontawesome';
+import '@fortawesome/fontawesome-free/js/solid';
+import '@fortawesome/fontawesome-free/js/regular';
+import '@fortawesome/fontawesome-free/js/brands';
+
+// Import Chart.js
 import Chart from 'chart.js/auto';
 window.Chart = Chart;
 
-// jQuery si nécessaire
+// jQuery
 import $ from 'jquery';
 window.$ = window.jQuery = $;
-
-// Bootstrap CSS
-import 'bootstrap/dist/css/bootstrap.min.css';
 
 // Rendre Bootstrap disponible globalement
 window.bootstrap = bootstrap;
