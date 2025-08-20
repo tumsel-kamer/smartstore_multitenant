@@ -46,4 +46,24 @@ enum OrderStatusEnum: string
             self::REFUNDED => 'bg-secondary',
         };
     }
+
+    /**
+     * Check if an order with this status can be edited.
+     *
+     * @return bool
+     */
+    public function canBeEdited(): bool
+    {
+        return in_array($this, [self::PENDING, self::PROCESSING]);
+    }
+
+    /**
+     * Check if an order with this status can be cancelled.
+     *
+     * @return bool
+     */
+    public function canBeCancelled(): bool
+    {
+        return in_array($this, [self::PENDING, self::PROCESSING]);
+    }
 }

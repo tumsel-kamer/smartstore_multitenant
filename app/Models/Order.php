@@ -4,7 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use App\Enums\OrderStatus;
+use App\Enums\OrderStatusEnum;
+use App\Enums\PaymentStatusEnum;
 use Carbon\Carbon;
 
 class Order extends Model
@@ -36,7 +37,8 @@ class Order extends Model
         'tax_amount' => 'decimal:2',
         'tax_rate' => 'decimal:2',
         'shipping_cost' => 'decimal:2',
-        'status' => OrderStatus::class, // Cast status to enum
+        'status' => OrderStatusEnum::class, // Cast status to enum
+        'payment_status' => PaymentStatusEnum::class, // Cast payment status to enum
     ];
 
     /**
@@ -62,47 +64,11 @@ class Order extends Model
         return number_format((float) $this->total, 0, ',', ' ') . ' XAF';
     }
 
-    // Check if order is overdue (older than 7 days and not delivered/cancelled)
+    // Check if order is overdue (older than 7 days and not shipped/cancelled)
     public function getIsOverdueAttribute()
     {
         return $this->created_at->lt(now()->subDays(7)) && 
-               !in_array($this->status, [OrderStatus::DELIVERED, OrderStatus::CANCELLED]);
-    }
-
-    // Get payment status badge color
-    public function getPaymentStatusBadgeColorAttribute()
-    {
-        return match($this->payment_status) {
-            'paid' => 'success',
-            'partial' => 'warning',
-            'pending' => 'secondary',
-            'refunded' => 'info',
-            default => 'secondary'
-        };
-    }
-
-    // Get payment status label
-    public function getPaymentStatusLabelAttribute()
-    {
-        return match($this->payment_status) {
-            'paid' => 'Payée',
-            'partial' => 'Partiel',
-            'pending' => 'En attente',
-            'refunded' => 'Remboursée',
-            default => 'Inconnu'
-        };
-    }
-
-    // Get payment status icon
-    public function getPaymentStatusIconAttribute()
-    {
-        return match($this->payment_status) {
-            'paid' => 'fas fa-check-circle',
-            'partial' => 'fas fa-clock',
-            'pending' => 'fas fa-hourglass-half',
-            'refunded' => 'fas fa-undo',
-            default => 'fas fa-question-circle'
-        };
+               !in_array($this->status, [OrderStatusEnum::SHIPPED, OrderStatusEnum::CANCELLED]);
     }
 
     /**
@@ -112,7 +78,7 @@ class Order extends Model
     // Scope for pending orders
     public function scopePending($query)
     {
-        return $query->where('status', OrderStatus::PENDING);
+        return $query->where('status', OrderStatusEnum::PENDING);
     }
 
     // Scope for this month's orders
@@ -126,7 +92,7 @@ class Order extends Model
     public function scopeOverdue($query)
     {
         return $query->where('created_at', '<', now()->subDays(7))
-                    ->whereNotIn('status', [OrderStatus::DELIVERED, OrderStatus::CANCELLED]);
+                    ->whereNotIn('status', [OrderStatusEnum::SHIPPED, OrderStatusEnum::CANCELLED]);
     }
 
     /**
@@ -136,14 +102,24 @@ class Order extends Model
     // Calculate totals when items are updated
     public function calculateTotals()
     {
-        $subtotal = $this->items->sum(function ($item) {
-            return $item->quantity * $item->unit_price;
-        });
+        // Use bcmath for precision to avoid float inaccuracies and satisfy static analysis.
+        // '2' is the scale (number of decimal places).
+        $subtotal = $this->items->reduce(function (string $carry, OrderItem $item) {
+            $itemTotal = bcmul($item->quantity ?? '0', $item->unit_price ?? '0', 2);
+            return bcadd($carry, $itemTotal, 2);
+        }, '0.00');
+
+        $taxRate = $this->tax_rate ?? '0';
+        $shippingCost = $this->shipping_cost ?? '0';
+
+        // Calculate tax amount using bcmath
+        $taxMultiplier = bcdiv($taxRate, '100', 4); // Use higher precision for the multiplier
+        $taxAmount = bcmul($subtotal, $taxMultiplier, 2);
 
         $this->subtotal = $subtotal;
-        $this->tax_amount = $subtotal * ($this->tax_rate / 100);
-        $this->total = $subtotal + $this->tax_amount + $this->shipping_cost;
-        
+        $this->tax_amount = $taxAmount;
+        $this->total = bcadd(bcadd($subtotal, $taxAmount, 2), $shippingCost, 2);
+
         return $this;
     }
 
