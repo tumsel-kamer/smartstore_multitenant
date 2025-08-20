@@ -1,13 +1,14 @@
-// resources/css/app.scss
+// Ton custom.scss (tes styles perso)
+@use "custom" as *;
 
-// Import Bootstrap
-@import 'bootstrap/scss/bootstrap';
+// Bootstrap (version SCSS)
+@use "bootstrap/scss/bootstrap" as *;
 
-// Import Font Awesome
-@import '@fortawesome/fontawesome-free/scss/fontawesome';
-@import '@fortawesome/fontawesome-free/scss/solid';
-@import '@fortawesome/fontawesome-free/scss/regular';
-@import '@fortawesome/fontawesome-free/scss/brands';
+// Font Awesome
+@use "@fortawesome/fontawesome-free/scss/fontawesome" as *;
+@use "@fortawesome/fontawesome-free/scss/solid" as *;
+@use "@fortawesome/fontawesome-free/scss/regular" as *;
+@use '@fortawesome/fontawesome-free/scss/brands' as *;
 
 // Variables personnalisées
 :root {
