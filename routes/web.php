@@ -48,7 +48,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     // Dashboard
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)->middleware(['auth'])->name('dashboard');
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');
         Route::get('/stats', [DashboardController::class, 'getQuickStats'])->name('stats');

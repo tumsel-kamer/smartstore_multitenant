@@ -1,27 +1,5 @@
-// Ton custom.scss (tes styles perso)
-@use "custom" as *;
-
-// Bootstrap (version SCSS)
-@use "bootstrap/scss/bootstrap" as *;
-
-// Font Awesome
-@use "@fortawesome/fontawesome-free/scss/fontawesome" as *;
-@use "@fortawesome/fontawesome-free/scss/solid" as *;
-@use "@fortawesome/fontawesome-free/scss/regular" as *;
-@use '@fortawesome/fontawesome-free/scss/brands' as *;
-
-// Variables personnalisées
-:root {
-    --bs-primary: #007bff;
-    --bs-success: #28a745;
-    --bs-danger: #dc3545;
-    --bs-warning: #ffc107;
-    --bs-info: #17a2b8;
-    --dashboard-bg: #f8f9fa;
-    --card-shadow: 0 2px 10px rgba(0,0,0,0.08);
-    --card-shadow-hover: 0 8px 25px rgba(0,0,0,0.12);
-}
-
+// resources/css/custom.scss
+// Styles personnalisés pour SmartStore Dashboard
 // Styles généraux
 body {
     background-color: var(--dashboard-bg);
@@ -34,17 +12,17 @@ body {
     color: white;
     padding: 2rem 0;
     margin-bottom: 2rem;
-    
-    .welcome-section h1 {
-        font-size: 2.5rem;
-        font-weight: 300;
-        margin-bottom: 0.5rem;
-    }
-    
-    .subtitle {
-        opacity: 0.8;
-        font-size: 1.1rem;
-    }
+}
+
+.welcome-section h1 {
+    font-size: 2.5rem;
+    font-weight: 300;
+    margin-bottom: 0.5rem;
+}
+
+.welcome-section .subtitle {
+    opacity: 0.8;
+    font-size: 1.1rem;
 }
 
 // Stats Cards
@@ -58,31 +36,31 @@ body {
     height: 100%;
     position: relative;
     overflow: hidden;
-    
-    &:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--card-shadow-hover);
-    }
-    
-    &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        right: 0;
-        width: 80px;
-        height: 80px;
-        opacity: 0.1;
-        border-radius: 50%;
-        transform: translate(20px, -20px);
-    }
-    
-    &.sales::before { background: #28a745; }
-    &.products::before { background: #007bff; }
-    &.customers::before { background: #6f42c1; }
-    &.revenue::before { background: #fd7e14; }
-    &.expenses::before { background: #dc3545; }
-    &.credits::before { background: #ffc107; }
 }
+
+.stats-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--card-shadow-hover);
+}
+
+.stats-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 80px;
+    height: 80px;
+    opacity: 0.1;
+    border-radius: 50%;
+    transform: translate(20px, -20px);
+}
+
+.stats-card.sales::before { background: #28a745; }
+.stats-card.products::before { background: #007bff; }
+.stats-card.customers::before { background: #6f42c1; }
+.stats-card.revenue::before { background: #fd7e14; }
+.stats-card.expenses::before { background: #dc3545; }
+.stats-card.credits::before { background: #ffc107; }
 
 .stats-icon {
     width: 60px;
@@ -96,14 +74,14 @@ body {
     margin-bottom: 1rem;
     position: relative;
     z-index: 2;
-    
-    &.sales { background: linear-gradient(135deg, #28a745, #20c997); }
-    &.products { background: linear-gradient(135deg, #007bff, #0056b3); }
-    &.customers { background: linear-gradient(135deg, #6f42c1, #5a32a3); }
-    &.revenue { background: linear-gradient(135deg, #fd7e14, #e85d04); }
-    &.expenses { background: linear-gradient(135deg, #dc3545, #b02a37); }
-    &.credits { background: linear-gradient(135deg, #ffc107, #e0a800); }
 }
+
+.stats-icon.sales { background: linear-gradient(135deg, #28a745, #20c997); }
+.stats-icon.products { background: linear-gradient(135deg, #007bff, #0056b3); }
+.stats-icon.customers { background: linear-gradient(135deg, #6f42c1, #5a32a3); }
+.stats-icon.revenue { background: linear-gradient(135deg, #fd7e14, #e85d04); }
+.stats-icon.expenses { background: linear-gradient(135deg, #dc3545, #b02a37); }
+.stats-icon.credits { background: linear-gradient(135deg, #ffc107, #e0a800); }
 
 .stats-number {
     font-size: 2rem;
@@ -127,10 +105,10 @@ body {
     font-weight: 600;
     position: relative;
     z-index: 2;
-    
-    &.positive { color: #28a745; }
-    &.negative { color: #dc3545; }
 }
+
+.stats-change.positive { color: #28a745; }
+.stats-change.negative { color: #dc3545; }
 
 // Quick Actions
 .quick-actions {
@@ -154,47 +132,47 @@ body {
     margin-bottom: 0.5rem;
     position: relative;
     overflow: hidden;
-    
-    &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-        transition: left 0.5s;
-    }
-    
-    &:hover::before {
-        left: 100%;
-    }
-    
-    &:hover {
-        background: #e9ecef;
-        color: #495057;
-        transform: translateX(5px);
-        border-color: #dee2e6;
-    }
-    
-    &.disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-        
-        &:hover {
-            transform: none;
-        }
-    }
-    
-    i {
-        font-size: 1.2rem;
-        margin-right: 1rem;
-        width: 20px;
-        text-align: center;
-    }
 }
 
-// Recent Activity
+.action-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    transition: left 0.5s;
+}
+
+.action-btn:hover::before {
+    left: 100%;
+}
+
+.action-btn:hover {
+    background: #e9ecef;
+    color: #495057;
+    transform: translateX(5px);
+    border-color: #dee2e6;
+}
+
+.action-btn.disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.action-btn.disabled:hover {
+    transform: none;
+}
+
+.action-btn i {
+    font-size: 1.2rem;
+    margin-right: 1rem;
+    width: 20px;
+    text-align: center;
+}
+
+// Activity Cards
 .activity-card {
     background: white;
     border-radius: 12px;
@@ -207,10 +185,10 @@ body {
     align-items: center;
     padding: 1rem 0;
     border-bottom: 1px solid #f8f9fa;
-    
-    &:last-child {
-        border-bottom: none;
-    }
+}
+
+.activity-item:last-child {
+    border-bottom: none;
 }
 
 .activity-icon {
@@ -246,7 +224,7 @@ body {
     font-size: 0.9rem;
 }
 
-// Alerts and Status
+// Alerts
 .alert-card {
     background: white;
     border-radius: 12px;
@@ -280,17 +258,17 @@ body {
     border: 1px solid rgba(220, 53, 69, 0.2);
 }
 
-// Low Stock Alert
+// Low Stock
 .low-stock-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 0.75rem 0;
     border-bottom: 1px solid #f8f9fa;
-    
-    &:last-child {
-        border-bottom: none;
-    }
+}
+
+.low-stock-item:last-child {
+    border-bottom: none;
 }
 
 .stock-info {
@@ -357,14 +335,19 @@ body {
 .delay-5 { animation-delay: 0.5s; }
 .delay-6 { animation-delay: 0.6s; }
 
+// Utilities
+.text-purple {
+    color: #6f42c1;
+}
+
 // Responsive
 @media (max-width: 768px) {
     .dashboard-header { 
         padding: 1.5rem 0; 
-        
-        .welcome-section h1 { 
-            font-size: 2rem; 
-        }
+    }
+    
+    .welcome-section h1 { 
+        font-size: 2rem; 
     }
     
     .stats-card { 
@@ -372,13 +355,16 @@ body {
     }
 }
 
-// Progress Bars
-.progress-sm {
-    height: 8px;
-    border-radius: 4px;
+    // Variables personnalisées
+:root {
+    --bs-primary: #007bff;
+    --bs-success: #28a745;
+    --bs-danger: #dc3545;
+    --bs-warning: #ffc107;
+    --bs-info: #17a2b8;
+    --dashboard-bg: #f8f9fa;
+    --card-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    --card-shadow-hover: 0 8px 25px rgba(0,0,0,0.12);
 }
 
-// Additional utilities
-.text-purple {
-    color: #6f42c1;
-}
+
