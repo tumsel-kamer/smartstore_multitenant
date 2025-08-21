@@ -1,9 +1,10 @@
 <!-- Header Navigation -->
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container-fluid">
-        <a class="navbar-brand fw-bold" href="{{ route('dashboard') }}">
+        <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ route('dashboard') }}">
             @if ($storeLogo)
-                <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 40px;">
+                <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 40px;" class="me-2">
+                <span>{{ $storeName ?? 'SmartStore' }}</span>
             @else
                 <i class="fas fa-store me-2"></i>{{ $storeName ?? 'SmartStore' }}
             @endif

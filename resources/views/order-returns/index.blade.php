@@ -320,7 +320,7 @@
                                     <a href="{{ route('orders.edit', $order->id) }}" class="btn btn-sm btn-outline-secondary" title="Modifier">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <button class="btn btn-sm btn-outline-danger" title="Supprimer" onclick="confirmDelete({{ $order->id }})">
+                                    <button class="btn btn-sm btn-outline-danger" title="Supprimer" onclick="confirmDelete('{{ $order->id }}')">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </div>
@@ -657,15 +657,16 @@
     // Initialisation des tooltips
     document.addEventListener('DOMContentLoaded', function() {
         const tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
-        tooltipTriggerList.map(function (tooltipTriggerEl) {
+        tooltipTriggerList.map(function(tooltipTriggerEl) {
             return new bootstrap.Tooltip(tooltipTriggerEl);
         });
-        
-        @if(isset($orderDetail))
+
         // Afficher le modal si on vient d'une page de détail
-        const orderModal = new bootstrap.Modal(document.getElementById('orderDetailModal'));
-        orderModal.show();
-        @endif
+        const orderDetailModalEl = document.getElementById('orderDetailModal');
+        if (orderDetailModalEl) {
+            const orderModal = new bootstrap.Modal(orderDetailModalEl);
+            orderModal.show();
+        }
     });
 </script>
 @endsection
