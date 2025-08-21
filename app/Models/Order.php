@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Enums\OrderStatusEnum;
-use App\Enums\PaymentStatusEnum;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
 
 class Order extends Model
@@ -17,121 +16,136 @@ class Order extends Model
         'customer_id',
         'status',
         'payment_status',
-        'shipping_address',
         'payment_method',
-        'total', // Using 'total' instead of 'total_amount'
         'subtotal',
-        'tax_amount',
         'tax_rate',
+        'tax_amount',
         'shipping_cost',
+        'total_amount',
+        'shipping_address',
         'tracking_number',
         'cancellation_reason',
-        'notes',
+        'cancelled_at',
+        'notes'
     ];
 
     protected $casts = [
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
-        'total' => 'decimal:2',
+        'status' => OrderStatusEnum::class,
         'subtotal' => 'decimal:2',
-        'tax_amount' => 'decimal:2',
         'tax_rate' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
         'shipping_cost' => 'decimal:2',
-        'status' => OrderStatusEnum::class, // Cast status to enum
-        'payment_status' => PaymentStatusEnum::class, // Cast payment status to enum
+        'total_amount' => 'decimal:2',
+        'cancelled_at' => 'datetime',
     ];
 
     /**
-     * Relationships
+     * Relationship with Customer
      */
     public function customer()
     {
         return $this->belongsTo(Customer::class);
     }
 
+    /**
+     * Relationship with Order Items
+     */
     public function items()
     {
         return $this->hasMany(OrderItem::class);
     }
 
     /**
-     * Accessors
+     * Check if order is overdue
      */
-    
-    // Get formatted total
-    public function getFormattedTotalAttribute()
-    {
-        return number_format((float) $this->total, 0, ',', ' ') . ' XAF';
-    }
-
-    // Check if order is overdue (older than 7 days and not shipped/cancelled)
     public function getIsOverdueAttribute()
     {
-        return $this->created_at->lt(now()->subDays(7)) && 
-               !in_array($this->status, [OrderStatusEnum::SHIPPED, OrderStatusEnum::CANCELLED]);
+        if (in_array($this->status, [OrderStatusEnum::DELIVERED, OrderStatusEnum::CANCELLED])) {
+            return false;
+        }
+
+        return $this->created_at->addDays(7)->isPast();
     }
 
     /**
-     * Scopes
+     * Get formatted total amount
      */
-    
-    // Scope for pending orders
-    public function scopePending($query)
+    public function getFormattedTotalAttribute()
     {
-        return $query->where('status', OrderStatusEnum::PENDING);
-    }
-
-    // Scope for this month's orders
-    public function scopeThisMonth($query)
-    {
-        return $query->whereMonth('created_at', now()->month)
-                    ->whereYear('created_at', now()->year);
-    }
-
-    // Scope for overdue orders
-    public function scopeOverdue($query)
-    {
-        return $query->where('created_at', '<', now()->subDays(7))
-                    ->whereNotIn('status', [OrderStatusEnum::SHIPPED, OrderStatusEnum::CANCELLED]);
+        return number_format((float)$this->total_amount, 0, ',', ' ') . ' XAF';
     }
 
     /**
-     * Helper methods
+     * Get payment status badge color
      */
-    
-    // Calculate totals when items are updated
-    public function calculateTotals()
+    public function getPaymentStatusBadgeColorAttribute()
     {
-        // Use bcmath for precision to avoid float inaccuracies and satisfy static analysis.
-        // '2' is the scale (number of decimal places).
-        $subtotal = $this->items->reduce(function (string $carry, OrderItem $item) {
-            $itemTotal = bcmul($item->quantity ?? '0', $item->unit_price ?? '0', 2);
-            return bcadd($carry, $itemTotal, 2);
-        }, '0.00');
-
-        $taxRate = $this->tax_rate ?? '0';
-        $shippingCost = $this->shipping_cost ?? '0';
-
-        // Calculate tax amount using bcmath
-        $taxMultiplier = bcdiv($taxRate, '100', 4); // Use higher precision for the multiplier
-        $taxAmount = bcmul($subtotal, $taxMultiplier, 2);
-
-        $this->subtotal = $subtotal;
-        $this->tax_amount = $taxAmount;
-        $this->total = bcadd(bcadd($subtotal, $taxAmount, 2), $shippingCost, 2);
-
-        return $this;
+        return match($this->payment_status) {
+            'pending' => 'warning',
+            'partial' => 'info',
+            'paid' => 'success',
+            'refunded' => 'secondary',
+            default => 'secondary'
+        };
     }
 
-    // Check if order can be cancelled
-    public function canBeCancelled()
+    /**
+     * Get payment status icon
+     */
+    public function getPaymentStatusIconAttribute()
     {
-        return $this->status->canBeCancelled();
+        return match($this->payment_status) {
+            'pending' => 'fas fa-clock',
+            'partial' => 'fas fa-pie-chart',
+            'paid' => 'fas fa-check-circle',
+            'refunded' => 'fas fa-undo',
+            default => 'fas fa-question-circle'
+        };
     }
 
-    // Check if order can be edited
-    public function canBeEdited()
+    /**
+     * Get payment status label
+     */
+    public function getPaymentStatusLabelAttribute()
     {
-        return $this->status->canBeEdited();
+        return match($this->payment_status) {
+            'pending' => 'En attente',
+            'partial' => 'Partiel',
+            'paid' => 'Payée',
+            'refunded' => 'Remboursée',
+            default => 'Inconnu'
+        };
+    }
+
+    /**
+     * Generate unique order number
+     */
+    public static function generateOrderNumber()
+    {
+        $date = now()->format('Ymd');
+        $lastOrder = self::where('order_number', 'like', "ORD-{$date}-%")->latest()->first();
+        
+        if ($lastOrder) {
+            $lastNumber = intval(substr($lastOrder->order_number, -4));
+            $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+        } else {
+            $newNumber = '0001';
+        }
+
+        return "ORD-{$date}-{$newNumber}";
+    }
+
+    /**
+     * Boot method to auto-generate order number
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($order) {
+            if (!$order->order_number) {
+                $order->order_number = self::generateOrderNumber();
+            }
+        });
     }
 }

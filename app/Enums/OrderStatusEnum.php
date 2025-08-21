@@ -2,68 +2,101 @@
 
 namespace App\Enums;
 
-/**
- * Enum for managing order statuses throughout the application.
- */
 enum OrderStatusEnum: string
 {
     case PENDING = 'pending';
-    case PROCESSING = 'processing';
-    case COMPLETED = 'completed';
+    case CONFIRMED = 'confirmed';
+    case PREPARING = 'preparing';
     case SHIPPED = 'shipped';
+    case DELIVERED = 'delivered';
     case CANCELLED = 'cancelled';
-    case REFUNDED = 'refunded';
 
     /**
-     * Get the human-readable label for the status.
-     *
-     * @return string
+     * Get the human-readable label for the status
      */
     public function label(): string
     {
-        return match ($this) {
-            self::PENDING => __('En attente'),
-            self::PROCESSING => __('En traitement'),
-            self::COMPLETED => __('Terminée'),
-            self::SHIPPED => __('Expédiée'),
-            self::CANCELLED => __('Annulée'),
-            self::REFUNDED => __('Remboursée'),
+        return match($this) {
+            self::PENDING => 'En attente',
+            self::CONFIRMED => 'Confirmée',
+            self::PREPARING => 'En préparation',
+            self::SHIPPED => 'Expédiée',
+            self::DELIVERED => 'Livrée',
+            self::CANCELLED => 'Annulée',
         };
     }
 
     /**
-     * Get the Bootstrap 5 badge class for the status.
-     *
-     * @return string
+     * Get the Bootstrap badge class for the status
      */
     public function badgeClass(): string
     {
-        return match ($this) {
+        return match($this) {
             self::PENDING => 'bg-warning',
-            self::PROCESSING => 'bg-info',
-            self::COMPLETED, self::SHIPPED => 'bg-success',
+            self::CONFIRMED => 'bg-info',
+            self::PREPARING => 'bg-primary',
+            self::SHIPPED => 'bg-success',
+            self::DELIVERED => 'bg-success',
             self::CANCELLED => 'bg-danger',
-            self::REFUNDED => 'bg-secondary',
         };
     }
 
     /**
-     * Check if an order with this status can be edited.
-     *
-     * @return bool
+     * Get all status options for forms
      */
-    public function canBeEdited(): bool
+    public static function options(): array
     {
-        return in_array($this, [self::PENDING, self::PROCESSING]);
+        $options = [];
+        foreach (self::cases() as $status) {
+            $options[$status->value] = $status->label();
+        }
+        return $options;
     }
 
     /**
-     * Check if an order with this status can be cancelled.
-     *
-     * @return bool
+     * Get statuses that are considered "active" (not completed or cancelled)
      */
-    public function canBeCancelled(): bool
+    public static function activeStatuses(): array
     {
-        return in_array($this, [self::PENDING, self::PROCESSING]);
+        return [
+            self::PENDING,
+            self::CONFIRMED,
+            self::PREPARING,
+            self::SHIPPED,
+        ];
+    }
+
+    /**
+     * Get statuses that are considered "completed"
+     */
+    public static function completedStatuses(): array
+    {
+        return [
+            self::DELIVERED,
+            self::CANCELLED,
+        ];
+    }
+
+    /**
+     * Check if this status allows editing
+     */
+    public function allowsEditing(): bool
+    {
+        return in_array($this, [
+            self::PENDING,
+            self::CONFIRMED,
+        ]);
+    }
+
+    /**
+     * Check if this status allows cancellation
+     */
+    public function allowsCancellation(): bool
+    {
+        return in_array($this, [
+            self::PENDING,
+            self::CONFIRMED,
+            self::PREPARING,
+        ]);
     }
 }

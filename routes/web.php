@@ -112,11 +112,24 @@ Route::middleware(['auth'])->group(function () {
     Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
     
     // Orders - Routes resource
-    Route::resource('orders', OrderController::class);
-    Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
-    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
-    Route::get('orders/{order}/print', [OrderController::class, 'print'])->name('orders.print');
-    Route::get('orders/{order}/email', [OrderController::class, 'email'])->name('orders.email');
+    // Order management routes
+    Route::prefix('orders')->name('orders.')->group(function () {
+        Route::get('/', [OrderController::class, 'index'])->name('index');
+        Route::get('/create', [OrderController::class, 'create'])->name('create');
+        Route::post('/', [OrderController::class, 'store'])->name('store');
+        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('orders/{order}/edit', [OrderController::class, 'edit'])->name('orders.edit');
+        Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+        Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
+        
+        // AJAX routes for order management
+        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
+        Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+        
+        // Additional utility routes (implement these methods in your controller as needed)
+        Route::get('orders/{order}/print', [OrderController::class, 'print'])->name('orders.print');
+        Route::post('orders/{order}/email', [OrderController::class, 'email'])->name('orders.email');
+    });
     
     // Global Order Returns Routes - using consistent naming
     Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');
