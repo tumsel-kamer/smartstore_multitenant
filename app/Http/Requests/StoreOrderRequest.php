@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Product;
-use App\Enums\OrderStatus;
+use App\Enums\OrderStatusEnum;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -36,7 +36,7 @@ class StoreOrderRequest extends FormRequest
             'status' => [
                 'nullable', 
                 'string', 
-                Rule::in(array_column(OrderStatus::cases(), 'value')) // Correction ici
+                Rule::in(array_column(OrderStatusEnum::cases(), 'value')) // Correction ici
             ],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => [

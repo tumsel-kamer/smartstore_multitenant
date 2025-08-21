@@ -5,7 +5,7 @@ export default defineConfig({
     plugins: [
         laravel({
             input: [
-                'resources/sass/app.scss',
+                'resources/css/app.css',
                 'resources/js/app.js'
             ],
             refresh: true,
@@ -14,6 +14,23 @@ export default defineConfig({
     resolve: {
         alias: {
             '~bootstrap': 'node_modules/bootstrap',
+            '~@fortawesome': 'node_modules/@fortawesome',
         }
     },
+    build: {
+        rollupOptions: {
+            output: {
+                assetFileNames: (assetInfo) => {
+                    // Gestion des fichiers de polices FontAwesome
+                    if (assetInfo.name && (assetInfo.name.endsWith('.woff') || 
+                        assetInfo.name.endsWith('.woff2') || 
+                        assetInfo.name.endsWith('.eot') || 
+                        assetInfo.name.endsWith('.ttf'))) {
+                        return 'fonts/[name][extname]';
+                    }
+                    return 'assets/[name]-[hash][extname]';
+                }
+            }
+        }
+    }
 });

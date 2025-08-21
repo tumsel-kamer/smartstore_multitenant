@@ -93,29 +93,29 @@
                 <div class="card-body">
                     <p>Changer le statut de la commande :</p>
                     <div class="d-grid gap-2">
-                        @if($order->status === \App\Enums\OrderStatus::PENDING)
+                        @if($order->status === \App\Enums\OrderStatusEnum::PENDING)
                             <form action="{{ route('orders.updateStatus', $order) }}" method="POST">
                                 @csrf
                                 @method('PATCH')
-                                <input type="hidden" name="status" value="processing">
+                                <input type="hidden" name="status" value="pending">
                                 <button type="submit" class="btn btn-info w-100">
-                                    <i class="fas fa-cogs me-2"></i>Marquer comme "En traitement"
+                                    <i class="fas fa-cogs me-2"></i>Marquer comme "En attente"
                                 </button>
                             </form>
                         @endif
 
-                        @if($order->status === \App\Enums\OrderStatus::PROCESSING)
+                        @if($order->status === \App\Enums\OrderStatusEnum::PROCESSING)
                             <form action="{{ route('orders.updateStatus', $order) }}" method="POST">
                                 @csrf
                                 @method('PATCH')
                                 <input type="hidden" name="status" value="shipped">
                                 <button type="submit" class="btn btn-primary w-100">
-                                    <i class="fas fa-truck me-2"></i>Marquer comme "Expédiée"
+                                    <i class="fas fa-truck me-2"></i>Marquer comme "En traitement"
                                 </button>
                             </form>
                         @endif
 
-                        @if($order->status === \App\Enums\OrderStatus::SHIPPED)
+                        @if($order->status === \App\Enums\OrderStatusEnum::SHIPPED)
                             <form action="{{ route('orders.updateStatus', $order) }}" method="POST">
                                 @csrf
                                 @method('PATCH')
@@ -126,7 +126,7 @@
                             </form>
                         @endif
 
-                        @if(!in_array($order->status, [\App\Enums\OrderStatus::DELIVERED, \App\Enums\OrderStatus::CANCELLED, \App\Enums\OrderStatus::RETURNED]))
+                        @if(!in_array($order->status, [\App\Enums\OrderStatusEnum::DELIVERED, \App\Enums\OrderStatusEnum::CANCELLED, \App\Enums\OrderStatusEnum::RETURNED]))
                             <hr>
                             <form action="{{ route('orders.updateStatus', $order) }}" method="POST" onsubmit="return confirm('Voulez-vous vraiment annuler cette commande ?');">
                                 @csrf
@@ -138,21 +138,21 @@
                             </form>
                         @endif
 
-                        @if($order->status === \App\Enums\OrderStatus::DELIVERED)
+                        @if($order->status === \App\Enums\OrderStatusEnum::DELIVERED)
                             <div class="alert alert-success text-center">
                                 <i class="fas fa-check-circle fa-2x mb-2"></i><br>
                                 Cette commande est complétée.
                             </div>
                         @endif
 
-                         @if($order->status === \App\Enums\OrderStatus::CANCELLED)
+                         @if($order->status === \App\Enums\OrderStatusEnum::CANCELLED)
                             <div class="alert alert-danger text-center">
                                 <i class="fas fa-times-circle fa-2x mb-2"></i><br>
                                 Cette commande a été annulée.
                             </div>
                         @endif
 
-                        @if($order->status === \App\Enums\OrderStatus::RETURNED)
+                        @if($order->status === \App\Enums\OrderStatusEnum::RETURNED)
                             <div class="alert alert-dark text-center">
                                 <i class="fas fa-undo-alt fa-2x mb-2"></i><br>
                                 Cette commande a été retournée.

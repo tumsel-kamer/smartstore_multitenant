@@ -6,9 +6,10 @@ enum OrderStatusEnum: string
 {
     case PENDING = 'pending';
     case CONFIRMED = 'confirmed';
-    case PREPARING = 'preparing';
+    case PROCESSING = 'processing';
     case SHIPPED = 'shipped';
     case DELIVERED = 'delivered';
+    case RETURNED = 'returned';
     case CANCELLED = 'cancelled';
 
     /**
@@ -19,9 +20,10 @@ enum OrderStatusEnum: string
         return match($this) {
             self::PENDING => 'En attente',
             self::CONFIRMED => 'Confirmée',
-            self::PREPARING => 'En préparation',
+            self::PROCESSING => 'En traitement',
             self::SHIPPED => 'Expédiée',
             self::DELIVERED => 'Livrée',
+            self::RETURNED => 'Retournée',
             self::CANCELLED => 'Annulée',
         };
     }
@@ -34,9 +36,10 @@ enum OrderStatusEnum: string
         return match($this) {
             self::PENDING => 'bg-warning',
             self::CONFIRMED => 'bg-info',
-            self::PREPARING => 'bg-primary',
+            self::PROCESSING => 'bg-primary',
             self::SHIPPED => 'bg-success',
             self::DELIVERED => 'bg-success',
+            self::RETURNED => 'bg-danger',
             self::CANCELLED => 'bg-danger',
         };
     }
@@ -61,7 +64,7 @@ enum OrderStatusEnum: string
         return [
             self::PENDING,
             self::CONFIRMED,
-            self::PREPARING,
+            self::PROCESSING,
             self::SHIPPED,
         ];
     }
@@ -73,6 +76,7 @@ enum OrderStatusEnum: string
     {
         return [
             self::DELIVERED,
+            self::RETURNED,
             self::CANCELLED,
         ];
     }
@@ -96,7 +100,8 @@ enum OrderStatusEnum: string
         return in_array($this, [
             self::PENDING,
             self::CONFIRMED,
-            self::PREPARING,
+            self::PROCESSING,
+            self::RETURNED,
         ]);
     }
 }

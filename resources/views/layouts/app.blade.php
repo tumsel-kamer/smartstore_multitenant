@@ -7,14 +7,8 @@
     
     <title>{{ config('app.name', 'SmartStore') }} - @yield('title', 'Dashboard')</title>
 
-    <!-- Font Awesome CDN -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    
-    <!-- Vite Assets (Bootstrap inclus) -->
-    @vite(['resources/sass/app.scss', 'resources/js/app.js'])
+    <!-- Vite Assets (CSS avec Bootstrap et FontAwesome inclus) -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     
     @stack('styles')
 </head>

@@ -1,89 +1,37 @@
-﻿import './bootstrap';
-
-// Import Bootstrap JavaScript
+﻿// Import Bootstrap JavaScript
 import 'bootstrap';
 
-// Import des composants Bootstrap individuellement pour optimisation
-import { Tooltip, Alert, Dropdown, Modal, Collapse } from 'bootstrap';
+// Import Bootstrap CSS (si vous préférez l'importer ici plutôt que dans le CSS)
+// import 'bootstrap/dist/css/bootstrap.min.css';
 
-// Configuration globale
-window.bootstrap = {
-    Tooltip,
-    Alert, 
-    Dropdown,
-    Modal,
-    Collapse
-};
+// Import des autres dépendances
+import $ from 'jquery';
+window.$ = window.jQuery = $;
 
-// Initialisation automatique des tooltips
+// Configuration Axios si nécessaire
+import axios from 'axios';
+window.axios = axios;
+window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
+
+// CSRF Token pour Laravel
+let token = document.head.querySelector('meta[name="csrf-token"]');
+if (token) {
+    window.axios.defaults.headers.common['X-CSRF-TOKEN'] = token.content;
+} else {
+    console.error('CSRF token not found: https://laravel.com/docs/csrf#csrf-x-csrf-token');
+}
+
+// Initialisation des tooltips Bootstrap (optionnel)
 document.addEventListener('DOMContentLoaded', function() {
-    // Tooltips
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new Tooltip(tooltipTriggerEl);
+    // Initialiser tous les tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
     });
 
-    // Popovers 
-    const popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
-    popoverTriggerList.map(function (popoverTriggerEl) {
+    // Initialiser tous les popovers
+    var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
+    var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
         return new bootstrap.Popover(popoverTriggerEl);
     });
-
-    // Auto-dismiss alerts after 5 seconds
-    const alerts = document.querySelectorAll('.alert-dismissible');
-    alerts.forEach(function(alert) {
-        setTimeout(function() {
-            const alertInstance = Alert.getOrCreateInstance(alert);
-            alertInstance.close();
-        }, 5000);
-    });
 });
-
-// Fonction utilitaire pour formater les devises
-window.formatCurrency = function(amount, currency = 'EUR', locale = 'fr-FR') {
-    return new Intl.NumberFormat(locale, {
-        style: 'currency',
-        currency: currency,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    }).format(amount);
-};
-
-// Fonction utilitaire pour animer les nombres
-window.animateValue = function(element, start, end, duration = 1000) {
-    const startTime = performance.now();
-    const range = end - start;
-    
-    function updateValue(currentTime) {
-        const elapsed = currentTime - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        
-        // Easing function (ease-out)
-        const easeOut = 1 - Math.pow(1 - progress, 3);
-        const current = start + (range * easeOut);
-        
-        element.textContent = Math.round(current);
-        
-        if (progress < 1) {
-            requestAnimationFrame(updateValue);
-        }
-    }
-    
-    requestAnimationFrame(updateValue);
-};
-
-// Debug function pour vérifier Bootstrap
-window.checkBootstrap = function() {
-    console.log('Bootstrap version:', typeof bootstrap !== 'undefined' ? 'Loaded' : 'Not loaded');
-    console.log('Tooltip available:', typeof Tooltip !== 'undefined');
-    console.log('Alert available:', typeof Alert !== 'undefined');
-    console.log('Modal available:', typeof Modal !== 'undefined');
-    
-    // Test des classes CSS
-    const testElement = document.createElement('div');
-    testElement.className = 'btn btn-primary';
-    document.body.appendChild(testElement);
-    const styles = window.getComputedStyle(testElement);
-    console.log('Bootstrap CSS loaded:', styles.backgroundColor !== 'rgba(0, 0, 0, 0)');
-    document.body.removeChild(testElement);
-};

@@ -6,7 +6,9 @@
         "dev": "vite",
         "build": "vite build",
         "watch": "vite",
-        "clear-cache": "rm -rf node_modules/.vite && rm -rf public/build"
+        "clear-cache": "if exist node_modules\\.vite rmdir /s /q node_modules\\.vite && if exist public\\build rmdir /s /q public\\build",
+        "copy-fontawesome": "copy-fontawesome.bat",
+        "setup": "npm install && npm run copy-fontawesome"
     },
     "devDependencies": {
         "@popperjs/core": "^2.11.8",

@@ -1,35 +1,36 @@
-// Variables de thème (peuvent être modifiées par boutique)
-$primary-color: #1d4ed8 !default;
-$secondary-color: #6c757d !default;
-$success-color: #198754 !default;
-$warning-color: #ffc107 !default;
-$danger-color: #dc3545 !default;
-
-// Variables Bootstrap (à définir avant l'import de Bootstrap)
-$primary: $primary-color;
-$secondary: $secondary-color;
-$success: $success-color;
-$warning: $warning-color;
-$danger: $danger-color;
-
 // Body
-$body-bg: #f8fafc;
+$body-bg: #f8f9fc;
 
 // Typography
 $font-family-sans-serif: 'Nunito', sans-serif;
-$font-size-base: 0.9rem;
-$line-height-base: 1.6;
+$font-size-base: 0.875rem;
+$line-height-base: 1.5;
 
-// Colors additionnelles
-$blue: #3490dc;
-$indigo: #6574cd;
-$purple: #9561e2;
-$pink: #f66d9b;
-$red: #e3342f;
-$orange: #f6993f;
-$yellow: #ffed4a;
-$green: #38c172;
-$teal: #4dc0b5;
-$cyan: #6cb2eb;
-$dark: #343a40;
-$light: #f8f9fa;
+// Colors
+$blue: #4e73df;
+$indigo: #6610f2;
+$purple: #6f42c1;
+$pink: #e83e8c;
+$red: #e74a3b;
+$orange: #fd7e14;
+$yellow: #f6c23e;
+$green: #1cc88a;
+$teal: #20c9a6;
+$cyan: #36b9cc;
+
+// Theme Colors
+$primary: $blue;
+$secondary: #858796;
+$success: $green;
+$info: $cyan;
+$warning: $yellow;
+$danger: $red;
+$light: #f8f9fc;
+$dark: #5a5c69;
+
+// Cards
+$card-border-radius: 0.35rem;
+$card-border-color: rgba(0, 0, 0, 0.125);
+
+// Buttons
+$btn-border-radius: 0.35rem;
