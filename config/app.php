@@ -8,16 +8,29 @@ return [
         /*
          * Package Service Providers...
          */
-
+        
         /*
-         * Laravel Framework Service Providers...
+         * Application Service Providers...
          */
         App\Providers\AppServiceProvider::class,
+        App\Providers\ViewComposerServiceProvider::class,
         // AuthServiceProvider, EventServiceProvider, and RouteServiceProvider are included in defaultProviders().
         // The Spatie PermissionServiceProvider is auto-discovered.
     ])->toArray(),
 
-        /*
+    /*
+    |--------------------------------------------------------------------------
+    | Store Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Configuration for active store information
+    */
+    'store' => [
+        'name' => env('ACTIVE_STORE_NAME', 'SmartStore'),
+        'logo' => env('ACTIVE_STORE_LOGO', null),
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Class Aliases
     |--------------------------------------------------------------------------
@@ -50,4 +63,3 @@ return [
         // Custom aliases can be added here
     ])->toArray(),
 ];
-

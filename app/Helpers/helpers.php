@@ -21,6 +21,37 @@ if (!function_exists('format_currency')) {
 
 if (!function_exists('format_customer_name')) {
     function format_customer_name(?Customer $customer): string {
-    return $customer?->name ?: __('N/A');
+        return $customer?->name ?: __('N/A');
+    }
 }
+
+// Nouvelles fonctions utilitaires pour la devise
+if (!function_exists('currency_symbol')) {
+    /**
+     * Get the configured currency symbol.
+     *
+     * @return string
+     */
+    function currency_symbol(): string
+    {
+        return config('app_settings.currency_symbol', 'FCFA');
+    }
+}
+
+if (!function_exists('format_amount_only')) {
+    /**
+     * Format only the amount without currency symbol.
+     *
+     * @param float|null $amount
+     * @param int $decimals
+     * @return string
+     */
+    function format_amount_only(?float $amount, int $decimals = 2): string
+    {
+        if ($amount === null) {
+            return number_format(0, $decimals, ',', ' ');
+        }
+        
+        return number_format($amount, $decimals, ',', ' ');
+    }
 }

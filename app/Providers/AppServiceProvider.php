@@ -9,6 +9,7 @@ use App\Http\View\Composers\HeaderComposer;
 use App\Models\Product;
 use App\Observers\ProductObserver;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -37,13 +38,30 @@ class AppServiceProvider extends ServiceProvider
 
         // Register the HeaderComposer to share store name and logo with the header view.
         View::composer(
-            'layouts.header', 
+            'layouts.partials.header',
             HeaderComposer::class);
        
         View::composer(
-            ['customerq.create', 'customers.edit'],
+            ['customers.create', 'customers.edit'],
             CustomerFormComposer::class
         );
+
+        // Directive Blade pour formater les devises
+        Blade::directive('currency', function ($amount) {
+            return "<?php echo format_currency($amount); ?>";
+        });
+
+        // Directive pour afficher juste le symbole de devise
+        Blade::directive('currencySymbol', function () {
+            return "<?php echo config('app_settings.currency_symbol', 'FCFA'); ?>";
+        });
+
+        // Partage global de variables dans toutes les vues
+        View::composer('*', function ($view) {
+            $view->with([
+                'currencySymbol' => config('app_settings.currency_symbol', 'FCFA'),
+                'appCurrency' => config('app_settings.currency_symbol', 'FCFA')
+            ]);
+        });
     }
 }
-
