@@ -36,13 +36,15 @@ Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
     Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
-    Route::post('register', [RegisteredUserController::class, 'store']);
 });
 
 // --- AUTHENTICATED ROUTES ---
 Route::middleware(['auth'])->group(function () {
     // Root redirect for authenticated users
     Route::get('/home', fn() => redirect()->route('dashboard'));
+    // Sales Routes
+    Route::get('sales/export/pdf', [SaleController::class, 'exportPdf'])->name('sales.export.pdf');
+    Route::resource('sales', SaleController::class);
 
     // Logout
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
@@ -84,8 +86,8 @@ Route::middleware(['auth'])->group(function () {
         // Routes API/AJAX en PREMIER (très important)
         Route::get('api/search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
         Route::get('api/test', [SaleController::class, 'testApi'])->name('testApi');
-    Route::get('sales/export/pdf', [SaleController::class, 'exportPdf'])->name('sales.export.pdf');
-    
+        Route::get('sales/export/pdf', [SaleController::class, 'exportPdf'])->name('sales.export.pdf');
+
     // Sales Returns Routes - INSIDE sales prefix
     Route::prefix('returns')->name('returns.')->group(function () {
         Route::get('/', [SaleReturnController::class, 'index'])->name('index');

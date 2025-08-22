@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Customer;
 use App\Http\Requests\StoreSaleRequest;
 use Illuminate\Http\Request;
+use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -55,66 +56,24 @@ class SaleController extends Controller
 
     public function store(StoreSaleRequest $request)
     {
-        // Validation du stock avant la transaction
-        $productIds = collect($request->items)->pluck('product_id');
-        $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
-        $errors = [];
-
-        foreach ($request->items as $index => $item) {
-            $product = $products->get($item['product_id']);
-
-            if (!$product) {
-                $errors["items.{$index}.product_id"] = "Le produit avec l'ID {$item['product_id']} est invalide.";
-                continue;
-            }
-
-            if ($product->quantity < $item['quantity']) {
-                $errors["items.{$index}.quantity"] = "Stock insuffisant pour le produit '{$product->name}'. Disponible : {$product->quantity}.";
-            }
-        }
-
+        // Pré-validation du stock pour une meilleure expérience utilisateur
+        $errors = $this->validateStock($request->items);
         if (!empty($errors)) {
             return back()->withErrors($errors)->withInput();
         }
 
+        $sale = new Sale();
+
         try {
-            DB::beginTransaction();
-
-            // Créer la vente
-            $sale = Sale::create([
-                'customer_id' => $request->customer_id,
-                'user_id' => Auth::id(),
-                'discount_percentage' => $request->discount_percentage ?? 0,
-                'notes' => $request->notes
-            ]);
-
-            // Ajouter les articles
-            foreach ($request->items as $item) {
-                $product = $products->get($item['product_id']);
-
-                // Créer l'article de vente
-                $sale->items()->create([
-                    'product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $product->selling_price,
-                ]);
-
-                // Mettre à jour le stock
-                $product->decrement('quantity', $item['quantity']);
-            }
-
-            // Calculer le total
-            $sale->calculateTotal();
-
-            DB::commit();
+            $this->_processSale($request, $sale);
 
             return redirect()->route('sales.show', $sale)
                 ->with('success', 'Vente créée avec succès!');
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Erreur création vente: ' . $e->getMessage());
-            return back()->withErrors(['error' => "Une erreur est survenue lors de la création de la vente : " . $e->getMessage()])->withInput();
+            Log::error('Erreur création vente: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return back()->withErrors(['error' => "Une erreur est survenue lors de la création de la vente : " . $e->getMessage()])
+                ->withInput();
         }
     }
 
@@ -136,50 +95,13 @@ class SaleController extends Controller
     public function update(StoreSaleRequest $request, Sale $sale)
     {
         try {
-            DB::beginTransaction();
-
-            // Restaurer le stock des anciens articles
-            foreach ($sale->items as $item) {
-                $item->product->increment('quantity', $item->quantity);
-            }
-
-            // Supprimer les anciens articles
-            $sale->items()->delete();
-
-            // Mettre à jour la vente
-            $sale->update([
-                'customer_id' => $request->customer_id,
-                'discount_percentage' => $request->discount_percentage ?? 0,
-                'notes' => $request->notes
-            ]);
-
-            // Ajouter les nouveaux articles
-            foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                
-                if ($product->quantity < $item['quantity']) {
-                    throw new \Exception("Stock insuffisant pour {$product->name}");
-                }
-
-                $sale->items()->create([
-                    'product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $product->selling_price,
-                ]);
-
-                $product->decrement('quantity', $item['quantity']);
-            }
-
-            $sale->calculateTotal();
-
-            DB::commit();
+            $this->_processSale($request, $sale);
 
             return redirect()->route('sales.show', $sale)
                 ->with('success', 'Vente mise à jour avec succès!');
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Erreur mise à jour vente: ' . $e->getMessage());
+            Log::error('Erreur mise à jour vente: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
@@ -213,6 +135,90 @@ class SaleController extends Controller
             Log::error('Erreur suppression vente: ' . $e->getMessage());
             return back()->withErrors(['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Valide la disponibilité du stock pour les articles demandés.
+     * @param array $requestItems
+     * @return array
+     */
+    private function validateStock(array $requestItems): array
+    {
+        $productIds = collect($requestItems)->pluck('product_id');
+        $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
+        $errors = [];
+
+        foreach ($requestItems as $index => $item) {
+            $product = $products->get($item['product_id']);
+
+            if (!$product) {
+                $errors["items.{$index}.product_id"] = "Le produit avec l'ID {$item['product_id']} est invalide.";
+                continue;
+            }
+
+            if ($product->quantity < $item['quantity']) {
+                $errors["items.{$index}.quantity"] = "Stock insuffisant pour le produit '{$product->name}'. Disponible : {$product->quantity}.";
+            }
+        }
+        return $errors;
+    }
+
+    /**
+     * Traite la logique de sauvegarde d'une vente (création ou mise à jour) dans une transaction.
+     * @param StoreSaleRequest $request
+     * @param Sale $sale
+     * @throws \Exception
+     */
+    private function _processSale(StoreSaleRequest $request, Sale $sale): void
+    {
+        DB::transaction(function () use ($request, $sale) {
+            $isNewSale = !$sale->exists;
+
+            // Pour les mises à jour, restaurer l'ancien stock et supprimer les anciens articles
+            if (!$isNewSale) {
+                foreach ($sale->items as $item) {
+                    $item->product?->increment('quantity', $item->quantity);
+                }
+                $sale->items()->delete();
+            }
+
+            // Mettre à jour ou créer l'enregistrement principal de la vente
+            $sale->fill([
+                'customer_id' => $request->customer_id,
+                'discount_percentage' => $request->discount_percentage ?? 0,
+                'notes' => $request->notes
+            ]);
+            if ($isNewSale) {
+                $sale->user_id = Auth::id();
+            }
+            $sale->save();
+
+            // Traiter les nouveaux articles
+            $productIds = collect($request->items)->pluck('product_id');
+            $products = Product::whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
+
+            foreach ($request->items as $itemData) {
+                $product = $products->get($itemData['product_id']);
+
+                if (!$product) {
+                    throw new \Exception("Le produit avec l'ID {$itemData['product_id']} est invalide.");
+                }
+                if ($product->quantity < $itemData['quantity']) {
+                    throw new \Exception("Stock insuffisant pour le produit '{$product->name}'.");
+                }
+
+                $sale->items()->create([
+                    'product_id' => $itemData['product_id'],
+                    'quantity' => $itemData['quantity'],
+                    'unit_price' => $product->selling_price,
+                ]);
+
+                $product->decrement('quantity', $itemData['quantity']);
+            }
+
+            // Recalculer le total
+            $sale->calculateTotal();
+        });
     }
 
     /**
@@ -343,5 +349,52 @@ class SaleController extends Controller
             'timestamp' => now(),
             'user' => Auth::user()->name ?? 'Anonyme'
         ]);
+    }
+
+    /**
+     * Exporte la liste des ventes en PDF.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\Response
+     */
+    
+    public function exportPdf(Request $request)
+    {
+        // On réutilise la même logique de filtrage que la page d'historique
+        $query = Sale::with(['customer', 'user', 'items'])->latest();
+
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+
+        $sales = $query->get(); // On récupère toutes les ventes filtrées, sans pagination
+
+        $data = [
+            'sales' => $sales,
+            'date_from' => $request->date_from,
+            'date_to' => $request->date_to,
+            'customer' => $request->filled('customer_id') ? Customer::find($request->customer_id) : null,
+            'storeName' => config('settings.store_name', 'SmartStore'),
+        ];
+
+        // On charge la vue PDF avec les données
+        $pdf = PDF::loadView('sales.pdf', $data);
+        
+        // On peut définir l'orientation en paysage pour avoir plus de place
+        $pdf->setPaper('a4', 'landscape');
+
+        // On génère le nom du fichier
+        $filename = 'historique_ventes_' . now()->format('Y-m-d') . '.pdf';
+
+        // On envoie le PDF au navigateur pour affichage ou téléchargement
+        return $pdf->stream($filename);
     }
 }
