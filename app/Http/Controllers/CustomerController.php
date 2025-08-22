@@ -101,9 +101,15 @@ class CustomerController extends Controller
         
         // You can also pass the stats from the controller
          $clientStats= [
-            'total_interactions' => $customer->interactions()->count(), // Get total count before limiting
-            'last_contact' => $customer->interactions()->latest('interaction_date')->first()?->interaction_date,
-            'planned_interactions' => $customer->interactions()->where('status', 'planned')->count(),
+            'total_interactions' => $customer->interactions()->count(),
+            'last_contact' => $customer->interactions()
+                ->where('status', '!=', 'cancelled')
+                ->orderBy('interaction_date', 'desc')
+                ->first()?->interaction_date,
+            'planned_interactions' => $customer->interactions()
+                ->where('status', 'planned')
+                ->where('interaction_date', '>=', now())
+                ->count(),
             'documents_count' => $customer->documents()->count(),
         ];
         
@@ -163,22 +169,22 @@ class CustomerController extends Controller
             switch ($request->action) {
                 case 'activate':
                     $count = Customer::whereIn('id', $customerIds)
-                                   ->update(['status' => CustomerStatus::ACTIVE]);
+                                ->update(['status' => CustomerStatus::ACTIVE]);
                     break;
 
                 case 'deactivate':
                     $count = Customer::whereIn('id', $customerIds)
-                                   ->update(['status' => CustomerStatus::INACTIVE]);
+                                ->update(['status' => CustomerStatus::INACTIVE]);
                     break;
 
                 case 'block':
                     $count = Customer::whereIn('id', $customerIds)
-                                   ->update(['status' => CustomerStatus::BLOCKED]);
+                                ->update(['status' => CustomerStatus::BLOCKED]);
                     break;
 
                 case 'add_to_group':
                     $count = Customer::whereIn('id', $customerIds)
-                                   ->update(['customer_group_id' => $request->group_id]);
+                                ->update(['customer_group_id' => $request->group_id]);
                     break;
 
                 case 'delete':
@@ -192,9 +198,9 @@ class CustomerController extends Controller
 
         } catch (\Exception $e) {
             return redirect()->back()
-                           ->with('error', 'Erreur lors de l\'action groupée: ' . $e->getMessage());
+                        ->with('error', 'Erreur lors de l\'action groupée: ' . $e->getMessage());
         }
-    }
+}
 
     public function export(Request $request)
     {
@@ -252,9 +258,9 @@ class CustomerController extends Controller
         $stats = [
             'total' => Customer::count(),
             'new_this_month' => Customer::whereMonth('created_at', now()->month)
-                                      ->whereYear('created_at', now()->year)
-                                      ->count(),
-            'active' => Customer::where('status', 'active')->count(),
+                                    ->whereYear('created_at', now()->year)
+                                    ->count(),
+            'active' => Customer::where('status', CustomerStatus::ACTIVE)->count(),
             'with_balance' => Customer::where('current_balance', '>', 0)->count(),
         ];
 

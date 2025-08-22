@@ -13,7 +13,7 @@
                     <i class="fas {{ $customer->type === 'company' ? 'fa-building' : 'fa-user' }} me-2"></i>
                     {{ $customer->display_name }}
                 </h2>
-                <span class="badge {{ $customer->status_badge }} fs-6">{{ ucfirst($customer->status) }}</span>
+                <span class="badge {{ $customer->status_badge }} fs-6">{{ ucfirst($customer->status_label) }}</span>
             </div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb">
@@ -51,34 +51,40 @@
     </div>
 
     <!-- Statistiques rapides -->
-    <div class="row mb-4">
-        {{-- Remplacer le code actuel par des composants --}}
-    <x-stat-card 
-        type="info" 
-        icon="fa-comments" 
-        :value="$clientStats['total_interactions']" 
-        label="Interactions" 
-    />
-    <x-stat-card 
-        type="success" 
-        icon="fa-calendar-check" 
-        :value="$clientStats['last_contact'] ? $clientStats['last_contact']->format('d/m/Y') : 'Jamais'" 
-        label="Dernier contact" 
-    />
-
-    <x-stat-card 
-        type="warning" 
-        icon="fa-clock" 
-        :value="$clientStats['planned_interactions']" 
-        label="RDV planifiés" 
-    />
-
-    <x-stat-card 
-        type="primary" 
-        icon="fa-file-alt" 
-        :value="$clientStats['documents_count']" 
-        label="Documents" 
-    />
+    <div class="row mb-4 g-3">
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <x-stat-card 
+                color="info" 
+                title="Total Interactions"
+                icon="fa-comments" 
+                :value="$clientStats['total_interactions']" 
+            />
+        </div>
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <x-stat-card 
+                color="success" 
+                title="Dernier contact"
+                icon="fa-calendar-check" 
+                :value="$clientStats['last_contact'] ? $clientStats['last_contact']->format('d/m/Y') : 'Jamais'" 
+            />
+        </div>
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <x-stat-card 
+                color="warning" 
+                title="RDV planifiés"
+                icon="fa-clock" 
+                :value="$clientStats['planned_interactions']" 
+            />
+        </div>
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <x-stat-card 
+                color="primary" 
+                title="Documents"
+                icon="fa-file-alt" 
+                :value="$clientStats['documents_count']" 
+            />
+        </div>
+    </div>
                 <div class="stats-label">Documents</div>
             </div>
         </div>

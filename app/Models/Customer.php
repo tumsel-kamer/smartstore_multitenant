@@ -322,11 +322,11 @@ class Customer extends Model
     {
         $badges = [
             'active' => 'bg-success',
-            'inactive' => 'bg-warning',
+            'inactive' => 'bg-warning', 
             'blocked' => 'bg-danger'
         ];
 
-        return $badges[(string) $this->status] ?? 'bg-secondary';
+        return $badges[(string) $this->status->value] ?? 'bg-secondary';
     }
 
     public function getAvailableCreditAttribute()
@@ -334,7 +334,7 @@ class Customer extends Model
         return $this->credit_limit - $this->current_balance;
     }
 
-    // Scopes
+    // Scopes corrigés
     public function scopeActive($query)
     {
         return $query->where('status', CustomerStatus::ACTIVE);
@@ -344,11 +344,15 @@ class Customer extends Model
      * Scope a query to only include customers with a given status.
      *
      * @param  \Illuminate\Database\Eloquent\Builder  $query
-     * @param  string  $status
+     * @param  string|CustomerStatus  $status
      * @return \Illuminate\Database\Eloquent\Builder
      */
     public function scopeWithStatus($query, $status)
     {
+        // Convertir en enum si c'est une string, sinon utiliser tel quel
+        if (is_string($status)) {
+            $status = CustomerStatus::from($status);
+        }
         return $query->where('status', $status);
     }
 

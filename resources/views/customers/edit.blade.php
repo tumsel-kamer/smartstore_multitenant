@@ -440,7 +440,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Gestion des contacts additionnels
-    let contactIndex = {{ $customer->contacts ? $customer->contacts->count() : 0 }};
+    let contactIndex = @json(count($customer->contacts ?? []));
     
     document.getElementById('addContact').addEventListener('click', function() {
         addContactForm();
