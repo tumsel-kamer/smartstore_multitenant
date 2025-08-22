@@ -73,9 +73,35 @@
         @enderror
     </div>
 </div>
+
+<!-- Champ caché pour l'action -->
+<input type="hidden" name="action" id="action" value="">
+
 <div class="d-flex justify-content-end">
-    <a href="{{ route('products.index') }}" class="btn btn-secondary me-2">Annuler</a>
-    <button type="submit" class="btn btn-primary">
-        <i class="fas fa-save me-2"></i>Enregistrer
-    </button>
+    <a href="{{ route('products.index') }}" class="btn btn-secondary me-2">
+        <i class="fas fa-times me-2"></i>Annuler
+    </a>
+    
+    @if(isset($product))
+        <!-- Mode édition -->
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save me-2"></i>Mettre à jour
+        </button>
+    @else
+        <!-- Mode création - boutons avec choix d'action -->
+        <button type="submit" class="btn btn-success me-2" onclick="setAction('add_another')">
+            <i class="fas fa-plus me-2"></i>Enregistrer et Ajouter un autre
+        </button>
+        <button type="submit" class="btn btn-primary" onclick="setAction('save_and_list')">
+            <i class="fas fa-save me-2"></i>Enregistrer et Terminer
+        </button>
+    @endif
 </div>
+
+@push('scripts')
+<script>
+function setAction(action) {
+    document.getElementById('action').value = action;
+}
+</script>
+@endpush
