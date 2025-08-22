@@ -24,7 +24,7 @@
                         <tr>
                             <th scope="col">#</th>
                             <th scope="col">Nom</th>
-                            <th scope="col">SKU</th>
+                            <th scope="col">Code</th>
                             <th scope="col">Date de suppression</th>
                             <th scope="col" class="text-end">Actions</th>
                         </tr>
@@ -34,7 +34,7 @@
                             <tr>
                                 <th scope="row">{{ $product->id }}</th>
                                 <td>{{ $product->name }}</td>
-                                <td>{{ $product->sku }}</td>
+                                <td>{{ $product->code }}</td>
                                 <td>{{ $product->deleted_at->format('d/m/Y H:i') }}</td>
                                 <td class="text-end">
                                     <div class="btn-group">

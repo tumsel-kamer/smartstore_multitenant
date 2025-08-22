@@ -69,6 +69,35 @@ class Sale extends Model
 
     public function calculateTotal(): void
     {
-        // Implementation for recalculating totals
+        // Eager load items to avoid N+1 queries if not already loaded.
+        $this->loadMissing('items');
+
+        // 1. Calculate Subtotal from the sale's actual items.
+        $subtotal = $this->items->sum(function ($item) {
+            return $item->unit_price * $item->quantity;
+        });
+
+        // 2. Calculate Discount Amount based on the new subtotal.
+        $discountAmount = $subtotal * ($this->discount_percentage / 100);
+
+        // 3. Calculate Tax Amount.
+        $subtotalAfterDiscount = $subtotal - $discountAmount;
+        $taxAmount = 0;
+        // The 'apply_tax' field is implicitly handled by checking if tax_percentage > 0.
+        if ($this->tax_percentage > 0) {
+            $taxAmount = $subtotalAfterDiscount * ($this->tax_percentage / 100);
+        }
+
+        // 4. Calculate the final total amount.
+        $totalAmount = $subtotalAfterDiscount + $taxAmount;
+
+        // 5. Update the sale model instance with the authoritative server-side values.
+        $this->subtotal = $subtotal;
+        $this->discount_amount = $discountAmount;
+        $this->tax_amount = $taxAmount;
+        $this->total_amount = $totalAmount;
+
+        // 6. Save the final, correct values to the database.
+        $this->save();
     }
 }

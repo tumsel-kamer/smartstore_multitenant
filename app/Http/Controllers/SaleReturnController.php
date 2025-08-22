@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Sale;
+use App\Enums\SaleStatus;
 use App\Models\SaleReturn;
 use App\Models\SaleItem;
 use Illuminate\Http\Request;
@@ -37,43 +38,65 @@ class SaleReturnController extends Controller
     {
         $request->validate([
             'sale_id' => 'required|exists:sales,id',
-            'returns' => 'required|array',
+            'returns' => 'required|array|min:1',
             'returns.*.sale_item_id' => 'required|exists:sale_items,id',
             'returns.*.quantity_returned' => 'required|integer|min:1',
-            'returns.*.reason' => 'required|string|max:255',
+            'returns.*.reason' => 'nullable|string|max:255',
         ]);
 
-        try {
-            DB::beginTransaction();
+        $sale = Sale::findOrFail($request->sale_id);
 
-            foreach ($request->returns as $returnData) {
-                $saleItem = SaleItem::findOrFail($returnData['sale_item_id']);
+        // Add a business rule: prevent returns on cancelled sales.
+        if ($sale->status === SaleStatus::Cancelled) {
+            return back()->withErrors(['error' => 'Impossible de retourner des articles pour une vente annulée.']);
+        }
+
+        $returnItemsData = collect($request->returns);
+        $saleItemIds = $returnItemsData->pluck('sale_item_id');
+
+        // Eager load sale items with their products to prevent N+1 queries.
+        $saleItems = SaleItem::with('product')
+            ->whereIn('id', $saleItemIds)
+            ->where('sale_id', $sale->id) // Security check: ensure items belong to the sale.
+            ->get()
+            ->keyBy('id');
+
+        // Get all previous returns for these items in a single, efficient query.
+        $existingReturns = SaleReturn::whereIn('sale_item_id', $saleItemIds)
+            ->select('sale_item_id', DB::raw('SUM(quantity_returned) as total_returned'))
+            ->groupBy('sale_item_id')
+            ->get()
+            ->keyBy('sale_item_id');
+
+        DB::beginTransaction();
+        try {
+            foreach ($returnItemsData as $returnData) {
+                $saleItem = $saleItems->get($returnData['sale_item_id']);
+
+                if (!$saleItem) {
+                    throw new \Exception("Article de vente invalide fourni.");
+                }
                 
-                // Vérifier que la quantité retournée ne dépasse pas la quantité vendue
-                $alreadyReturned = SaleReturn::where('sale_item_id', $saleItem->id)
-                    ->sum('quantity_returned');
+                $alreadyReturned = $existingReturns->get($saleItem->id)->total_returned ?? 0;
                 
                 if (($alreadyReturned + $returnData['quantity_returned']) > $saleItem->quantity) {
-                    throw new \Exception('Quantité de retour trop élevée pour ' . $saleItem->product->name);
+                    throw new \Exception('Quantité de retour trop élevée pour ' . $saleItem->product->name . '. Vendus: ' . $saleItem->quantity . ', déjà retournés: ' . $alreadyReturned);
                 }
 
-                // Calculer le montant du remboursement
-                $refundAmount = ($saleItem->unit_price * $returnData['quantity_returned']);
+                $refundAmount = $saleItem->unit_price * $returnData['quantity_returned'];
 
-                // Créer le retour
                 SaleReturn::create([
-                    'sale_id' => $request->sale_id,
+                    'sale_id' => $sale->id,
                     'sale_item_id' => $saleItem->id,
                     'product_id' => $saleItem->product_id,
                     'processed_by_user_id' => Auth::id(),
                     'quantity_returned' => $returnData['quantity_returned'],
                     'refund_amount' => $refundAmount,
                     'reason' => $returnData['reason'],
-                    'status' => 'completed'
+                    'status' => 'completed' // Or another appropriate default
                 ]);
 
-                // Remettre en stock
-                $saleItem->product->increment('stock_quantity', $returnData['quantity_returned']);
+                $saleItem->product->increment('quantity', $returnData['quantity_returned']);
             }
 
             DB::commit();
@@ -83,7 +106,7 @@ class SaleReturnController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->withErrors(['error' => $e->getMessage()])->withInput();
         }
     }
 

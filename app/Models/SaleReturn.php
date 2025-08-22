@@ -2,31 +2,33 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SaleReturn extends Model
 {
-    protected $table = 'sale_returns';
+    use HasFactory;
 
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var array<int, string>
+     */
     protected $fillable = [
-        'order_id',
+        'sale_id',
         'sale_item_id',
         'product_id',
         'processed_by_user_id',
         'quantity_returned',
         'refund_amount',
         'reason',
-        'status'
-    ];
-
-    protected $casts = [
-        'refund_amount' => 'decimal:2',
+        'status',
     ];
 
     public function sale(): BelongsTo
     {
-        return $this->belongsTo(Sale::class, 'order_id');
+        return $this->belongsTo(Sale::class);
     }
 
     public function saleItem(): BelongsTo
