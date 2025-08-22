@@ -119,7 +119,11 @@
                     <table class="table table-borderless table-sm">
                         <tr>
                             <td><strong>Date:</strong></td>
-                            <td>{{ $sale->created_at->format('d/m/Y H:i') }}</td>
+                            <td>{{ ($sale->sale_date ?? $sale->created_at)->format('d/m/Y') }} <small class="text-muted">{{ $sale->created_at->format('H:i') }}</small></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Statut:</strong></td>
+                            <td><span class="badge {{ $sale->status->badgeClass() }}">{{ $sale->status->label() }}</span></td>
                         </tr>
                         <tr>
                             <td><strong>Client:</strong></td>

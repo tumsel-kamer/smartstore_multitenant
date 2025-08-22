@@ -34,7 +34,7 @@
     <div class="card mb-4">
         <div class="card-body">
             <form method="GET" action="{{ route('sales.index') }}" class="row g-3">
-                <div class="col-md-3">
+                <div class="col-lg-3 col-md-6">
                     <label for="customer_id" class="form-label">Client</label>
                     <select name="customer_id" id="customer_id" class="form-select">
                         <option value="">Tous les clients</option>
@@ -45,15 +45,26 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-lg-2 col-md-6">
+                    <label for="status" class="form-label">Statut</label>
+                    <select name="status" id="status" class="form-select">
+                        <option value="">Tous les statuts</option>
+                        @foreach($statuses as $status)
+                            <option value="{{ $status->value }}" {{ request('status') == $status->value ? 'selected' : '' }}>
+                                {{ $status->label() }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-lg-2 col-md-4">
                     <label for="date_from" class="form-label">Date de début</label>
                     <input type="date" name="date_from" id="date_from" class="form-control" value="{{ request('date_from') }}">
                 </div>
-                <div class="col-md-3">
+                <div class="col-lg-2 col-md-4">
                     <label for="date_to" class="form-label">Date de fin</label>
                     <input type="date" name="date_to" id="date_to" class="form-control" value="{{ request('date_to') }}">
                 </div>
-                <div class="col-md-3 d-flex align-items-end">
+                <div class="col-lg-3 col-md-4">
                     <button type="submit" class="btn btn-outline-primary me-2">
                         <i class="fas fa-search me-1"></i>Filtrer
                     </button>
@@ -79,6 +90,7 @@
                                 <th>Désignation</th>
                                 <th>Articles</th>
                                 <th>Sous-total</th>
+                                <th>Statut</th>
                                 <th>Remise</th>
                                 <th>Total</th>
                                 <th>Vendeur</th>
@@ -89,7 +101,7 @@
                             @foreach($sales as $sale)
                                 <tr class="clickable-row" data-href="{{ route('sales.show', $sale) }}">
                                     <td><strong>#{{ $sale->id }}</strong></td>
-                                    <td>{{ $sale->created_at->format('d/m/Y') }}</td>
+                                    <td>{{ ($sale->sale_date ?? $sale->created_at)->format('d/m/Y') }}</td>
                                     <td>
                                         @if($sale->customer)
                                             <span class="badge bg-info">{{ $sale->customer->name }}</span>
@@ -108,6 +120,9 @@
                                         <span class="badge bg-secondary">{{ $sale->items->count() }} article(s)</span>
                                     </td>
                                     <td>{{ number_format($sale->subtotal, 2) }} FCFA</td>
+                                    <td>
+                                        <span class="badge {{ $sale->status->badgeClass() }}">{{ $sale->status->label() }}</span>
+                                    </td>
                                     <td>
                                         @if($sale->discount_percentage > 0)
                                             <span class="badge bg-success">{{ $sale->discount_percentage }}%</span>

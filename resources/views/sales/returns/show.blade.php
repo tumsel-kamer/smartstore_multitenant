@@ -94,7 +94,7 @@
                     <table class="table table-borderless table-sm">
                         <tr>
                             <th>Date de vente:</th>
-                            <td>{{ $return->sale->created_at->format('d/m/Y') }}</td>
+                            <td>{{ ($return->sale->sale_date ?? $return->sale->created_at)->format('d/m/Y') }}</td>
                         </tr>
                         <tr>
                             <th>Total vente:</th>

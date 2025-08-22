@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SaleStatus;
 use App\Models\Sale;
 use App\Models\Product;
 use App\Models\Customer;
@@ -26,24 +27,30 @@ class SaleController extends Controller
             $query->where('customer_id', $request->customer_id);
         }
 
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
         if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->date_from);
+            $query->whereDate('sale_date', '>=', $request->date_from);
         }
 
         if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->date_to);
+            $query->whereDate('sale_date', '<=', $request->date_to);
         }
 
-        $sales = $query->orderBy('created_at', 'desc')->paginate(20);
+        $sales = $query->orderBy('sale_date', 'desc')->orderBy('created_at', 'desc')->paginate(20);
         $customers = Customer::all();
+        $statuses = SaleStatus::cases();
 
-        return view('sales.index', compact('sales', 'customers'));
+        return view('sales.index', compact('sales', 'customers', 'statuses'));
     }
 
     public function create(Request $request)
     {
         $customers = Customer::all();
         $products = Product::where('quantity', '>', 0)->get();
+        $statuses = SaleStatus::cases();
         $returns = collect(); // Initialize empty returns collection
         
         if ($request->filled('sale_id')) {
@@ -51,9 +58,14 @@ class SaleController extends Controller
             $returns = $sale->returns ?? collect();
         }
 
-        return view('sales.create', compact('customers', 'products', 'returns'));
+        return view('sales.create', compact('customers', 'products', 'returns', 'statuses'));
     }
 
+    /**
+     * Store a newly created sale in storage.
+     * @param StoreSaleRequest $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(StoreSaleRequest $request)
     {
         // Pré-validation du stock pour une meilleure expérience utilisateur
@@ -185,6 +197,8 @@ class SaleController extends Controller
             // Mettre à jour ou créer l'enregistrement principal de la vente
             $sale->fill([
                 'customer_id' => $request->customer_id,
+                'sale_date' => $request->sale_date,
+                'status' => $request->status,
                 'discount_percentage' => $request->discount_percentage ?? 0,
                 'notes' => $request->notes
             ]);
@@ -361,19 +375,25 @@ class SaleController extends Controller
     public function exportPdf(Request $request)
     {
         // On réutilise la même logique de filtrage que la page d'historique
-        $query = Sale::with(['customer', 'user', 'items'])->latest();
+        $query = Sale::with(['customer', 'user', 'items']);
 
         if ($request->filled('customer_id')) {
             $query->where('customer_id', $request->customer_id);
         }
 
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
         if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->date_from);
+            $query->whereDate('sale_date', '>=', $request->date_from);
         }
 
         if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->date_to);
+            $query->whereDate('sale_date', '<=', $request->date_to);
         }
+
+        $query->orderBy('sale_date', 'desc');
 
         $sales = $query->get(); // On récupère toutes les ventes filtrées, sans pagination
 
@@ -382,6 +402,7 @@ class SaleController extends Controller
             'date_from' => $request->date_from,
             'date_to' => $request->date_to,
             'customer' => $request->filled('customer_id') ? Customer::find($request->customer_id) : null,
+            'status' => $request->filled('status') ? SaleStatus::tryFrom($request->status)?->label() : 'Tous',
             'storeName' => config('settings.store_name', 'SmartStore'),
         ];
 

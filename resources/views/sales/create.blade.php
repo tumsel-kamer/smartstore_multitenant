@@ -152,6 +152,22 @@
                         </div>
 
                         <div class="mb-3">
+                            <label for="sale_date" class="form-label">Date de la vente</label>
+                            <input type="date" name="sale_date" id="sale_date" class="form-control" value="{{ old('sale_date', now()->format('Y-m-d')) }}">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="status" class="form-label">Statut</label>
+                            <select name="status" id="status" class="form-select">
+                                @foreach($statuses as $status)
+                                    <option value="{{ $status->value }}" {{ old('status', \App\Enums\SaleStatus::Completed->value) == $status->value ? 'selected' : '' }}>
+                                        {{ $status->label() }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
                             <label for="discount_percentage" class="form-label">Remise (%)</label>
                             <input type="number" name="discount_percentage" id="discount_percentage" class="form-control" min="0" max="100" step="0.01" value="{{ old('discount_percentage', 0) }}">
                         </div>
