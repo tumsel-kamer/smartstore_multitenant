@@ -20,7 +20,7 @@ class Product extends Model
      */
     protected $fillable = [
         'name',
-        'sku',
+        'code',
         'description',
         'price',
         'quantity',

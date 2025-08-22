@@ -271,7 +271,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($orders as $order)
+                        @foreach($orders ?? [] as $order)
                         <tr class="{{ $order->is_overdue ? 'table-warning' : '' }}">
                             <td class="ps-4">
                                 <div class="d-flex align-items-center">
@@ -411,7 +411,7 @@
                     </div>
                     <div class="card-body">
                         <div class="order-timeline">
-                            @foreach($orderDetail->history as $history)
+                            @foreach($orderDetail->history ?? [] as $history)
                             <div class="timeline-item">
                                 <div class="d-flex justify-content-between">
                                     <div>
@@ -446,7 +446,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($orderDetail->items as $item)
+                                    @foreach($orderDetail->items ?? [] as $item)
                                     <tr>
                                         <td>
                                             <div class="d-flex align-items-center">

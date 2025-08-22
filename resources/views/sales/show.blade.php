@@ -50,9 +50,9 @@
                                                 <br><small class="text-muted">{{ $item->product->code }}</small>
                                             @endif
                                         </td>
-                                        <td>{{ number_format($item->unit_price, 2) }} FCFA</td>
+                                        <td>{{ number_format((float)$item->unit_price, 2) }} FCFA</td>
                                         <td>{{ $item->quantity }}</td>
-                                        <td><strong>{{ number_format($item->total_price, 2) }} FCFA</strong></td>
+                                        <td><strong>{{ number_format((float)$item->total_price, 2) }} FCFA</strong></td>
                                         <td>
                                             @php
                                                 $returned = $sale->returns->where('sale_item_id', $item->id)->sum('quantity_returned');
@@ -95,8 +95,8 @@
                                         <tr>
                                             <td>{{ $return->created_at->format('d/m/Y H:i') }}</td>
                                             <td>{{ $return->product->name }}</td>
-                                            <td>{{ $return->quantity_returned }}</td>
-                                            <td>{{ number_format($return->refund_amount, 2) }} FCFA</td>
+                                            <td>{{ (int)$return->quantity_returned }}</td>
+                                            <td>{{ number_format((float)$return->refund_amount, 2) }} FCFA</td>
                                             <td>{{ $return->reason }}</td>
                                             <td>{{ $return->processedBy->name ?? 'N/A' }}</td>
                                         </tr>
@@ -157,19 +157,19 @@
                     <table class="table table-borderless">
                         <tr>
                             <td>Sous-total:</td>
-                            <td class="text-end">{{ number_format($sale->subtotal, 2) }} FCFA</td>
+                            <td class="text-end">{{ number_format((float)$sale->subtotal, 2) }} FCFA</td>
                         </tr>
                         @if($sale->discount_percentage > 0)
                             <tr>
                                 <td>Remise ({{ $sale->discount_percentage }}%):</td>
                                 <td class="text-end text-success">
-                                    -{{ number_format($sale->subtotal * ($sale->discount_percentage / 100), 2) }} FCFA
+                                    -{{ number_format((float)($sale->subtotal * ($sale->discount_percentage / 100)), 2) }} FCFA
                                 </td>
                             </tr>
                         @endif
                         <tr class="border-top">
                             <td><strong>Total:</strong></td>
-                            <td class="text-end"><strong>{{ number_format($sale->total_amount, 2) }} FCFA</strong></td>
+                            <td class="text-end"><strong>{{ number_format((float)$sale->total_amount, 2) }} FCFA</strong></td>
                         </tr>
                         @php
                             $totalRefunded = $sale->returns->sum('refund_amount');
@@ -177,11 +177,11 @@
                         @if($totalRefunded > 0)
                             <tr>
                                 <td>Total remboursé:</td>
-                                <td class="text-end text-warning">{{ number_format($totalRefunded, 2) }} FCFA</td>
+                                <td class="text-end text-warning">{{ number_format((float)$totalRefunded, 2) }} FCFA</td>
                             </tr>
                             <tr class="border-top">
                                 <td><strong>Net encaissé:</strong></td>
-                                <td class="text-end"><strong>{{ number_format($sale->total_amount - $totalRefunded, 2) }} FCFA</strong></td>
+                                <td class="text-end"><strong>{{ number_format((float)($sale->total_amount - $totalRefunded), 2) }} FCFA</strong></td>
                             </tr>
                         @endif
                     </table>

@@ -59,8 +59,7 @@ class AppServiceProvider extends ServiceProvider
         // Partage global de variables dans toutes les vues
         View::composer('*', function ($view) {
             $view->with([
-                'currencySymbol' => config('app_settings.currency_symbol', 'FCFA'),
-                'appCurrency' => config('app_settings.currency_symbol', 'FCFA')
+                'currencySymbol' => config('app_settings.currency_symbol', 'FCFA')
             ]);
         });
     }

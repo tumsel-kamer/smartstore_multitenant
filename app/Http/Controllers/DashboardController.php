@@ -41,12 +41,43 @@ class DashboardController extends Controller
             // If any error occurs (e.g., database timeout), log it and set a flag.
             Log::error('DashboardService failed: ' . $e->getMessage());
             $usingFallbackData = true;
-            // The $data array will remain empty, which the view should handle.
+            
+            // Get minimal data for fallback
+            $data = $this->getFallbackData();
         }
 
         return view('dashboard.index', [
             ...$data, // Spread the fetched data into individual variables for the view
             'isCachedData' => $usingFallbackData, // Let the view know if data is missing
         ]);
+    }
+
+    /**
+     * Get fallback data when main service fails
+     */
+    private function getFallbackData(): array
+    {
+        return [
+            'financialStats' => [
+                'monthly_revenue' => 0,
+                'annual_revenue' => 0,
+                'monthly_profit' => 0,
+                'monthly_expenses' => 0,
+            ],
+            'quickStats' => [
+                'total_products' => 0,
+                'total_customers' => 0,
+                'pending_orders' => 0,
+                'low_stock_products' => 0,
+                'today_sales' => 0,
+                'new_customers' => 0,
+            ],
+            'salesChartData' => [
+                'labels' => [],
+                'data' => [],
+            ],
+            'recentOrders' => collect(),
+            'topSellingProducts' => collect(),
+        ];
     }
 }

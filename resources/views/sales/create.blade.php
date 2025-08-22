@@ -145,7 +145,7 @@
                             <label for="customer_id" class="form-label">Client</label>
                             <select name="customer_id" id="customer_id" class="form-select">
                                 <option value="">Client anonyme</option>
-                                @foreach($customers as $customer)
+                                @foreach($customers ?? [] as $customer)
                                     <option value="{{ $customer->id }}" {{ old('customer_id') == $customer->id ? 'selected' : '' }}>{{ $customer->name }}</option>
                                 @endforeach
                             </select>

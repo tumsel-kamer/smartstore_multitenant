@@ -3,15 +3,31 @@
 
 @section('title', 'Historique des ventes')
 
+@push('styles')
+<style>
+    .clickable-row {
+        cursor: pointer;
+    }
+    .clickable-row .actions-cell a, .clickable-row .actions-cell button {
+        cursor: pointer; /* Garder le curseur normal pour les boutons */
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0 text-gray-800">
             <i class="fas fa-shopping-cart me-2"></i>Historique des ventes
         </h1>
-        <a href="{{ route('sales.create') }}" class="btn btn-primary">
-            <i class="fas fa-plus me-2"></i>Nouvelle vente
-        </a>
+        <div>
+            <a href="{{ route('sales.export.pdf', request()->query()) }}" class="btn btn-danger" target="_blank">
+                <i class="fas fa-file-pdf me-2"></i>Exporter en PDF
+            </a>
+            <a href="{{ route('sales.create') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Nouvelle vente
+            </a>
+        </div>
     </div>
 
     {{-- Filtres --}}
@@ -58,8 +74,9 @@
                         <thead class="table-dark">
                             <tr>
                                 <th>ID</th>
-                                <th>Date</th>
+                                <th>Date de Vente</th>
                                 <th>Client</th>
+                                <th>Désignation</th>
                                 <th>Articles</th>
                                 <th>Sous-total</th>
                                 <th>Remise</th>
@@ -70,14 +87,21 @@
                         </thead>
                         <tbody>
                             @foreach($sales as $sale)
-                                <tr>
+                                <tr class="clickable-row" data-href="{{ route('sales.show', $sale) }}">
                                     <td><strong>#{{ $sale->id }}</strong></td>
-                                    <td>{{ $sale->created_at->format('d/m/Y H:i') }}</td>
+                                    <td>{{ $sale->created_at->format('d/m/Y') }}</td>
                                     <td>
                                         @if($sale->customer)
                                             <span class="badge bg-info">{{ $sale->customer->name }}</span>
                                         @else
                                             <span class="text-muted">Client anonyme</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($sale->notes)
+                                            <span title="{{ $sale->notes }}">{{ \Illuminate\Support\Str::limit($sale->notes, 30) }}</span>
+                                        @else
+                                            -
                                         @endif
                                     </td>
                                     <td>
@@ -93,7 +117,7 @@
                                     </td>
                                     <td><strong>{{ number_format($sale->total_amount, 2) }} FCFA</strong></td>
                                     <td>{{ $sale->user->name ?? 'N/A' }}</td>
-                                    <td>
+                                    <td class="actions-cell">
                                         <div class="btn-group btn-group-sm" role="group">
                                             <a href="{{ route('sales.show', $sale) }}" class="btn btn-outline-info">
                                                 <i class="fas fa-eye"></i>
@@ -129,3 +153,19 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('click', function(event) {
+            // Ne pas rediriger si le clic est sur la cellule d'actions ou un de ses enfants (boutons, liens)
+            if (event.target.closest('.actions-cell')) {
+                return;
+            }
+            window.location.href = this.dataset.href;
+        });
+    });
+});
+</script>
+@endpush

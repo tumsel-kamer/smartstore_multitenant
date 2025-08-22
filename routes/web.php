@@ -84,6 +84,7 @@ Route::middleware(['auth'])->group(function () {
         // Routes API/AJAX en PREMIER (très important)
         Route::get('api/search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
         Route::get('api/test', [SaleController::class, 'testApi'])->name('testApi');
+    Route::get('sales/export/pdf', [SaleController::class, 'exportPdf'])->name('sales.export.pdf');
     
     // Sales Returns Routes - INSIDE sales prefix
     Route::prefix('returns')->name('returns.')->group(function () {

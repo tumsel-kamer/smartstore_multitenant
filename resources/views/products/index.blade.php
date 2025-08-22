@@ -57,7 +57,7 @@
                                 <x-sortable-link column="name" title="Nom" />
                             </th>
                             <th scope="col">
-                                <x-sortable-link column="sku" title="SKU" />
+                                <x-sortable-link column="code" title="code" />
                             </th>
                             <th scope="col">
                                 <x-sortable-link column="category_name" title="Catégorie" />
@@ -81,7 +81,7 @@
                                 <td>
                                     <a href="{{ route('products.show', $product) }}" class="text-decoration-none fw-bold">{{ $product->name }}</a>
                                 </td>
-                                <td>{{ $product->sku }}</td>
+                                <td>{{ $product->code }}</td>
                                 <td>
                                     @if ($product->category)
                                         <a href="{{ route('categories.show', $product->category) }}" class="text-decoration-none">

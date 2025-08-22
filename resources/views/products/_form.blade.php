@@ -8,9 +8,9 @@
         @enderror
     </div>
     <div class="col-md-6 mb-3">
-        <label for="sku" class="form-label">SKU (Unité de gestion de stock)</label>
-        <input type="text" class="form-control @error('sku') is-invalid @enderror" id="sku" name="sku" value="{{ old('sku', $product->sku ?? '') }}" required>
-        @error('sku')
+        <label for="code" class="form-label">CODE (Unité de gestion de stock)</label>
+        <input type="text" class="form-control @error('code') is-invalid @enderror" id="code" name="code" value="{{ old('code', $product->code ?? '') }}" required>
+        @error('code')
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
     </div>
