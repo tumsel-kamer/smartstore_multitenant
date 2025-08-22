@@ -25,7 +25,11 @@
         </div>
     </div>
 
-    <form action="{{ route('customers.update', $customer->id) }}" method="POST" id="customerForm">
+    <form
+        action="{{ route('customers.update', $customer->id) }}"
+        method="POST"
+        id="customerForm"
+        data-contact-count="{{ count($customer->contacts ?? []) }}">
         @csrf
         @method('PUT')
 
@@ -440,8 +444,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Gestion des contacts additionnels
-    let contactIndex = @json(count($customer->contacts ?? []));
-    
+    const customerForm = document.getElementById('customerForm');
+    let contactIndex = parseInt(customerForm.dataset.contactCount, 10) || 0;
+
     document.getElementById('addContact').addEventListener('click', function() {
         addContactForm();
     });
