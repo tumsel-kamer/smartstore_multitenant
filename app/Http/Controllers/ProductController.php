@@ -23,8 +23,8 @@ class ProductController extends Controller
         $sortBy = $request->input('sort_by', 'created_at');
         $sortDirection = $request->input('sort_direction', 'desc');
 
-        // Whitelist of sortable columns to prevent arbitrary sorting
-        $sortableColumns = ['name', 'sku', 'price', 'quantity', 'stock_entry_date', 'created_at', 'category_name'];
+        // Updated whitelist - removed 'sku' since column doesn't exist
+        $sortableColumns = ['name', 'price', 'quantity', 'stock_entry_date', 'created_at', 'category_name'];
         if (!in_array($sortBy, $sortableColumns)) {
             $sortBy = 'created_at';
         }
@@ -34,12 +34,11 @@ class ProductController extends Controller
 
         $query = Product::query()
             ->with('category')
-            // Apply search filter
+            // Apply search filter - removed SKU search
             ->when($request->filled('search'), function ($q) use ($request) {
                 $search = $request->input('search');
                 $q->where(function ($subQuery) use ($search) {
                     $subQuery->where('name', 'like', "%{$search}%")
-                             ->orWhere('sku', 'like', "%{$search}%")
                              ->orWhere('description', 'like', "%{$search}%");
                 });
             })
@@ -90,11 +89,19 @@ class ProductController extends Controller
      */
     public function store(StoreProductRequest $request): RedirectResponse
     {
-        Product::create($request->validated());
+        $product = Product::create($request->validated());
 
+        // Si l'utilisateur veut ajouter un autre produit
+        if ($request->input('action') === 'add_another') {
+            return redirect()
+                ->route('products.create')
+                ->with('success', "Produit \"{$product->name}\" créé avec succès! Vous pouvez ajouter un autre produit.");
+        }
+
+        // Sinon, rediriger vers la liste
         return redirect()
             ->route('products.index')
-            ->with('success', 'Produit créé avec succès!');
+            ->with('success', "Produit \"{$product->name}\" créé avec succès!");
     }
 
     /**
@@ -187,14 +194,12 @@ class ProductController extends Controller
             ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
             ->where(function ($query) use ($term) {
                 $query->where('products.name', 'LIKE', "%{$term}%")
-                      ->orWhere('products.sku', 'LIKE', "%{$term}%")
                       ->orWhere('categories.name', 'LIKE', "%{$term}%");
             })
             ->where('products.quantity', '>', 0) // Only search for products in stock
             ->select(
                 'products.id',
                 'products.name',
-                'products.sku',
                 'products.price as selling_price',
                 'products.quantity as stock_quantity',
                 'categories.name as category_name'

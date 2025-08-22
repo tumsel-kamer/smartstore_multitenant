@@ -44,13 +44,13 @@ class CustomerRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:20',
-                'regex:/^(\+\d{1,3}[- ]?)?\d{10}$/'
+                'regex:/^(\+\d{1,3}[- ]?)?\d{9}$/'
             ], 
             'mobile' => [
                 'nullable', 
                 'string',
                 'max:20',
-                'regex:/^(\+\d{1,3}[- ]?)?\d{10}$/'
+                'regex:/^(\+\d{1,3}[- ]?)?\d{9}$/'
             ],
 
             // Validation pour les contacts
@@ -58,7 +58,7 @@ class CustomerRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:20',
-                'regex:/^(\+\d{1,3}[- ]?)?\d{10}$/'
+                'regex:/^(\+\d{1,3}[- ]?)?\d{9}$/'
             ],
 
             'website' => 'nullable|url|max:255',
@@ -70,7 +70,7 @@ class CustomerRequest extends FormRequest
             'country' => 'nullable|string|max:255',
             
             // Statut et paramètres
-            'status' => ['required', 'in:active,inactive,blocked'],
+            'status' => ['required', new Enum(CustomerStatus::class)],
             'customer_group_id' => 'nullable|exists:customer_groups,id',
             'assigned_to' => 'nullable|exists:users,id',
             
@@ -161,6 +161,11 @@ class CustomerRequest extends FormRequest
             ]);
         }
 
+        // CORRECTION CRITIQUE: Gérer le champ email vide
+        if ($this->has('email') && empty(trim($this->email))) {
+            $this->merge(['email' => null]);
+        }
+
         // Convertir les valeurs numériques vides en 0 ou null
         if ($this->has('credit_limit') && $this->credit_limit === '') {
             $this->merge(['credit_limit' => 0]);
@@ -188,6 +193,11 @@ class CustomerRequest extends FormRequest
                     }
                     if (!empty($contact['mobile'])) {
                         $cleanedContact['mobile'] = $this->cleanPhoneNumber($contact['mobile']);
+                    }
+                    
+                    // Gérer l'email vide
+                    if (isset($contact['email']) && empty(trim($contact['email']))) {
+                        $cleanedContact['email'] = null;
                     }
                     
                     // Convertir les checkboxes
