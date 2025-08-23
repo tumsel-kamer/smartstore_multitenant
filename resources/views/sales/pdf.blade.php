@@ -6,35 +6,40 @@
     <style>
         body {
             font-family: 'Helvetica', sans-serif;
-            font-size: 10px;
+            font-size: 9px;
             color: #333;
+            margin: 10px;
         }
         .header {
             text-align: center;
-            margin-bottom: 25px;
+            margin-bottom: 20px;
         }
         .header h1 {
             margin: 0;
-            font-size: 22px;
+            font-size: 20px;
+            color: #2c3e50;
         }
         .header p {
             margin: 2px 0;
-            font-size: 11px;
+            font-size: 10px;
             color: #555;
         }
         table {
             width: 100%;
             border-collapse: collapse;
+            margin-bottom: 20px;
         }
         th, td {
-            border: 1px solid #ccc;
-            padding: 6px;
+            border: 1px solid #ddd;
+            padding: 4px;
             text-align: left;
             vertical-align: top;
+            font-size: 8px;
         }
         th {
-            background-color: #f2f2f2;
+            background-color: #f8f9fa;
             font-weight: bold;
+            color: #2c3e50;
         }
         .text-right {
             text-align: right;
@@ -49,19 +54,38 @@
             right: 0;
             height: 50px;
             text-align: center;
-            font-size: 9px;
+            font-size: 8px;
             color: #777;
         }
         .page-number:before {
             content: "Page " counter(page);
         }
         .filter-summary {
-            font-size: 11px;
+            font-size: 9px;
             margin-bottom: 15px;
-            padding: 8px;
+            padding: 6px;
             background-color: #f8f9fa;
             border: 1px solid #dee2e6;
-            border-radius: 4px;
+            border-radius: 3px;
+        }
+        .badge {
+            padding: 2px 4px;
+            border-radius: 2px;
+            color: white;
+            font-size: 7px;
+        }
+        .badge-info {
+            background-color: #17a2b8;
+        }
+        .badge-success {
+            background-color: #28a745;
+        }
+        .badge-secondary {
+            background-color: #6c757d;
+        }
+        .total-row {
+            font-weight: bold;
+            background-color: #f8f9fa;
         }
     </style>
 </head>
@@ -69,7 +93,7 @@
     <div class="header">
         <h1>{{ $storeName }}</h1>
         <p>Historique des Ventes</p>
-        <p>Généré le : {{ now()->format('d/m/Y H:i') }}</p>
+        <p>Généré le : {{ now()->format('d/m/Y à H:i') }}</p>
     </div>
 
     @if($date_from || $date_to || $customer)
@@ -84,36 +108,91 @@
     <table>
         <thead>
             <tr>
-                <th>ID</th>
-                <th>Date</th>
-                <th>Client</th>
-                <th>Désignation</th>
-                <th class="text-center">Articles</th>
-                <th class="text-right">Total</th>
-                <th>Vendeur</th>
+                <th style="width: 8%">ID</th>
+                <th style="width: 10%">Date</th>
+                <th style="width: 15%">Client</th>
+                <th style="width: 20%">Désignation</th>
+                <th style="width: 8%" class="text-center">Articles</th>
+                <th style="width: 12%" class="text-right">Sous-total</th>
+                <th style="width: 8%" class="text-center">Remise</th>
+                <th style="width: 12%" class="text-right">Total</th>
+                <th style="width: 7%">Vendeur</th>
             </tr>
         </thead>
         <tbody>
+            @php
+                $totalSubtotal = 0;
+                $totalAmount = 0;
+                $totalItems = 0;
+                $totalSales = $sales->count();
+            @endphp
+            
             @forelse($sales as $sale)
+                @php
+                    $totalSubtotal += $sale->subtotal;
+                    $totalAmount += $sale->total_amount;
+                    $totalItems += $sale->items->count();
+                @endphp
                 <tr>
-                    <td>#{{ $sale->id }}</td>
-                    <td>{{ $sale->created_at->format('d/m/Y') }}</td>
-                    <td>{{ $sale->customer->name ?? 'Client anonyme' }}</td>
-                    <td>{{ \Illuminate\Support\Str::limit($sale->notes, 45) }}</td>
+                    <td><strong>#{{ $sale->id }}</strong></td>
+                    <td>{{ ($sale->sale_date ?? $sale->created_at)->format('d/m/Y') }}</td>
+                    <td>
+                        @if($sale->customer)
+                            {{ $sale->customer->name }}
+                        @else
+                            <em>Client anonyme</em>
+                        @endif
+                    </td>
+                    <td>{{ \Illuminate\Support\Str::limit($sale->notes, 30) ?: '-' }}</td>
                     <td class="text-center">{{ $sale->items->count() }}</td>
+                    <td class="text-right">{{ number_format($sale->subtotal, 0, ',', ' ') }} FCFA</td>
+                    <td class="text-center">
+                        @if($sale->discount_percentage > 0)
+                            {{ $sale->discount_percentage }}%
+                        @else
+                            -
+                        @endif
+                    </td>
                     <td class="text-right"><strong>{{ number_format($sale->total_amount, 0, ',', ' ') }} FCFA</strong></td>
-                    <td>{{ $sale->user->name ?? 'N/A' }}</td>
+                    <td>{{ \Illuminate\Support\Str::limit($sale->user->name ?? 'N/A', 10) }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="text-center">Aucune vente à afficher pour la période sélectionnée.</td>
+                    <td colspan="9" class="text-center" style="padding: 20px;">
+                        <em>Aucune vente à afficher pour la période sélectionnée.</em>
+                    </td>
                 </tr>
             @endforelse
+            
+            @if($totalSales > 0)
+                <tr class="total-row">
+                    <td colspan="4" class="text-right"><strong>TOTAUX ({{ $totalSales }} ventes)</strong></td>
+                    <td class="text-center"><strong>{{ $totalItems }}</strong></td>
+                    <td class="text-right"><strong>{{ number_format($totalSubtotal, 0, ',', ' ') }} FCFA</strong></td>
+                    <td class="text-center">-</td>
+                    <td class="text-right"><strong>{{ number_format($totalAmount, 0, ',', ' ') }} FCFA</strong></td>
+                    <td>-</td>
+                </tr>
+            @endif
         </tbody>
     </table>
 
+    @if($totalSales > 0)
+        <div style="font-size: 9px; margin-top: 20px; padding: 10px; background-color: #f8f9fa; border-radius: 3px;">
+            <strong>Résumé:</strong>
+            Nombre total de ventes: {{ $totalSales }} | 
+            Articles vendus: {{ $totalItems }} | 
+            Chiffre d'affaires: {{ number_format($totalAmount, 0, ',', ' ') }} FCFA
+            @if($totalSales > 0)
+                | Panier moyen: {{ number_format($totalAmount / $totalSales, 0, ',', ' ') }} FCFA
+            @endif
+        </div>
+    @endif
+
     <div class="footer">
         <span class="page-number"></span>
+        <br>
+        <small>Document généré automatiquement - {{ config('app.name') }}</small>
     </div>
 </body>
 </html>

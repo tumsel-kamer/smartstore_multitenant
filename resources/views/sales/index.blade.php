@@ -11,6 +11,40 @@
     .clickable-row .actions-cell a, .clickable-row .actions-cell button {
         cursor: pointer; /* Garder le curseur normal pour les boutons */
     }
+    
+    /* Styles pour les entêtes triables */
+    .sortable-header {
+        cursor: pointer;
+        user-select: none;
+        position: relative;
+        transition: background-color 0.2s ease;
+    }
+    
+    .sortable-header:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+    }
+    
+    .sortable-header .sort-icon {
+        margin-left: 5px;
+        opacity: 0.5;
+        transition: opacity 0.2s ease;
+    }
+    
+    .sortable-header.active .sort-icon {
+        opacity: 1;
+    }
+    
+    .sortable-header .sort-icon.asc::after {
+        content: "▲";
+    }
+    
+    .sortable-header .sort-icon.desc::after {
+        content: "▼";
+    }
+    
+    .sortable-header .sort-icon.none::after {
+        content: "⇅";
+    }
 </style>
 @endpush
 
@@ -33,7 +67,11 @@
     {{-- Filtres --}}
     <div class="card mb-4">
         <div class="card-body">
-            <form method="GET" action="{{ route('sales.index') }}" class="row g-3">
+            <form method="GET" action="{{ route('sales.index') }}" class="row g-3" id="filterForm">
+                <!-- Champs cachés pour le tri -->
+                <input type="hidden" name="sort" id="sortField" value="{{ request('sort', 'id') }}">
+                <input type="hidden" name="direction" id="sortDirection" value="{{ request('direction', 'desc') }}">
+                
                 <div class="col-lg-3 col-md-6">
                     <label for="customer_id" class="form-label">Client</label>
                     <select name="customer_id" id="customer_id" class="form-select">
@@ -84,16 +122,43 @@
                     <table class="table table-striped table-hover">
                         <thead class="table-dark">
                             <tr>
-                                <th>ID</th>
-                                <th>Date de Vente</th>
-                                <th>Client</th>
-                                <th>Désignation</th>
+                                <th class="sortable-header {{ request('sort') == 'id' ? 'active' : '' }}" data-sort="id">
+                                    ID
+                                    <span class="sort-icon {{ request('sort') == 'id' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
+                                <th class="sortable-header {{ request('sort') == 'sale_date' ? 'active' : '' }}" data-sort="sale_date">
+                                    Date de Vente
+                                    <span class="sort-icon {{ request('sort') == 'sale_date' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
+                                <th class="sortable-header {{ request('sort') == 'customer_id' ? 'active' : '' }}" data-sort="customer_id">
+                                    Client
+                                    <span class="sort-icon {{ request('sort') == 'customer_id' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
+                                <th class="sortable-header {{ request('sort') == 'notes' ? 'active' : '' }}" data-sort="notes">
+                                    Désignation
+                                    <span class="sort-icon {{ request('sort') == 'notes' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
                                 <th>Articles</th>
-                                <th>Sous-total</th>
-                                <th>Statut</th>
-                                <th>Remise</th>
-                                <th>Total</th>
-                                <th>Vendeur</th>
+                                <th class="sortable-header {{ request('sort') == 'subtotal' ? 'active' : '' }}" data-sort="subtotal">
+                                    Sous-total
+                                    <span class="sort-icon {{ request('sort') == 'subtotal' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
+                                <th class="sortable-header {{ request('sort') == 'status' ? 'active' : '' }}" data-sort="status">
+                                    Statut
+                                    <span class="sort-icon {{ request('sort') == 'status' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
+                                <th class="sortable-header {{ request('sort') == 'discount_percentage' ? 'active' : '' }}" data-sort="discount_percentage">
+                                    Remise
+                                    <span class="sort-icon {{ request('sort') == 'discount_percentage' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
+                                <th class="sortable-header {{ request('sort') == 'total_amount' ? 'active' : '' }}" data-sort="total_amount">
+                                    Total
+                                    <span class="sort-icon {{ request('sort') == 'total_amount' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
+                                <th class="sortable-header {{ request('sort') == 'user_id' ? 'active' : '' }}" data-sort="user_id">
+                                    Vendeur
+                                    <span class="sort-icon {{ request('sort') == 'user_id' ? request('direction', 'desc') : 'none' }}"></span>
+                                </th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -151,8 +216,104 @@
                     </table>
                 </div>
                 
-                <div class="d-flex justify-content-center mt-4">
-                    {{ $sales->withQueryString()->links() }}
+                {{-- Debug des totaux (à retirer en production) --}}
+                @if(config('app.debug'))
+                <div class="alert alert-info">
+                    <strong>Debug Totaux:</strong> 
+                    Total Sales: {{ $sales->salesStats->total_sales ?? 'NULL' }} |
+                    Total Subtotal: {{ $sales->salesStats->total_subtotal ?? 'NULL' }} |
+                    Total Amount: {{ $sales->salesStats->total_amount ?? 'NULL' }} |
+                    Total Items: {{ $sales->totalItems ?? 'NULL' }}
+                </div>
+                @endif
+
+                {{-- Ligne de totaux --}}
+                @php
+                    $totalSales = $sales->salesStats->total_sales ?? 0;
+                    $totalSubtotal = $sales->salesStats->total_subtotal ?? 0;
+                    $totalAmount = $sales->salesStats->total_amount ?? 0;
+                    $totalDiscountAmount = $sales->salesStats->total_discount_amount ?? 0;
+                    $avgOrderValue = $totalSales > 0 ? $totalAmount / $totalSales : 0;
+                    $totalItems = $sales->totalItems ?? 0;
+                @endphp
+                
+                @if($totalSales > 0)
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card bg-light border-success">
+                            <div class="card-body">
+                                <h6 class="card-title mb-3 text-success">
+                                    <i class="fas fa-calculator me-2"></i>Résumé des ventes
+                                    @if(request()->hasAny(['customer_id', 'status', 'date_from', 'date_to']))
+                                        <small class="text-muted">(selon filtres appliqués)</small>
+                                    @else
+                                        <small class="text-muted">(toutes les ventes)</small>
+                                    @endif
+                                </h6>
+                                <div class="row text-center">
+                                    <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                                        <div class="border-end pe-3">
+                                            <h5 class="text-primary mb-1 fw-bold">{{ number_format($totalSales) }}</h5>
+                                            <small class="text-muted">Total ventes</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                                        <div class="border-end pe-3">
+                                            <h5 class="text-info mb-1">{{ number_format($totalSubtotal, 0) }}</h5>
+                                            <small class="text-muted">Sous-total FCFA</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                                        <div class="border-end pe-3">
+                                            <h5 class="text-warning mb-1">{{ number_format($totalDiscountAmount, 0) }}</h5>
+                                            <small class="text-muted">Remises FCFA</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                                        <div class="border-end pe-3">
+                                            <h4 class="text-success mb-1 fw-bold">{{ number_format($totalAmount, 0) }}</h4>
+                                            <small class="text-success fw-semibold">CA Total FCFA</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                                        <div class="border-end pe-3">
+                                            <h5 class="text-secondary mb-1">{{ number_format($avgOrderValue, 0) }}</h5>
+                                            <small class="text-muted">Panier moyen FCFA</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-2 col-md-4 col-sm-6 mb-3">
+                                        <h5 class="text-dark mb-1">{{ number_format($totalItems) }}</h5>
+                                        <small class="text-muted">Articles vendus</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="row mt-3 pt-3 border-top">
+                                    <div class="col-12 text-center">
+                                        <small class="text-muted">
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            Taux de remise moyen: <strong>{{ $totalSubtotal > 0 ? number_format(($totalDiscountAmount / $totalSubtotal) * 100, 1) : 0 }}%</strong>
+                                            @if($totalItems > 0)
+                                                | Articles par vente: <strong>{{ number_format($totalItems / $totalSales, 1) }}</strong>
+                                            @endif
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @endif
+                
+                <div class="d-flex justify-content-between align-items-center mt-4">
+                    <div class="text-muted">
+                        Affichage de {{ $sales->firstItem() }} à {{ $sales->lastItem() }} sur {{ $sales->total() }} résultats
+                        @if(request('sort'))
+                            - Trié par {{ request('sort') }} ({{ request('direction') == 'asc' ? 'croissant' : 'décroissant' }})
+                        @endif
+                    </div>
+                    <div>
+                        {{ $sales->withQueryString()->links() }}
+                    </div>
                 </div>
             @else
                 <div class="text-center py-5">
@@ -172,6 +333,7 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Gestion des clics sur les lignes
     document.querySelectorAll('.clickable-row').forEach(row => {
         row.addEventListener('click', function(event) {
             // Ne pas rediriger si le clic est sur la cellule d'actions ou un de ses enfants (boutons, liens)
@@ -179,6 +341,43 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             window.location.href = this.dataset.href;
+        });
+    });
+
+    // Gestion du tri des colonnes
+    document.querySelectorAll('.sortable-header').forEach(header => {
+        header.addEventListener('click', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            const sortField = this.getAttribute('data-sort');
+            const currentSort = document.getElementById('sortField').value;
+            const currentDirection = document.getElementById('sortDirection').value;
+            
+            let newDirection = 'asc';
+            
+            // Si on clique sur la même colonne, inverser la direction
+            if (currentSort === sortField) {
+                newDirection = currentDirection === 'asc' ? 'desc' : 'asc';
+            }
+            
+            // Mettre à jour les champs cachés
+            document.getElementById('sortField').value = sortField;
+            document.getElementById('sortDirection').value = newDirection;
+            
+            // Soumettre le formulaire
+            document.getElementById('filterForm').submit();
+        });
+    });
+
+    // Indicateur visuel au survol des entêtes
+    document.querySelectorAll('.sortable-header').forEach(header => {
+        header.addEventListener('mouseenter', function() {
+            this.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+        });
+        
+        header.addEventListener('mouseleave', function() {
+            this.style.backgroundColor = '';
         });
     });
 });

@@ -145,6 +145,12 @@
                         </div>
 
                         <div class="mb-3">
+                            <label for="sale_date" class="form-label">Date de la vente</label>
+                            <input type="date" name="sale_date" id="sale_date" class="form-control" 
+                                   value="{{ old('sale_date', $sale->sale_date ? $sale->sale_date->format('Y-m-d') : $sale->created_at->format('Y-m-d')) }}">
+                        </div>
+
+                        <div class="mb-3">
                             <label for="customer_id" class="form-label">Client</label>
                             <select name="customer_id" id="customer_id" class="form-select">
                                 <option value="">Client anonyme</option>
@@ -164,8 +170,10 @@
                         </div>
 
                         <div class="mb-3">
-                            <label for="notes" class="form-label">Notes</label>
-                            <textarea name="notes" id="notes" class="form-control" rows="3">{{ $sale->notes }}</textarea>
+                            <label for="notes" class="form-label">Désignation / Notes</label>
+                            <textarea name="notes" id="notes" class="form-control" rows="3" 
+                                      placeholder="Décrivez brièvement cette vente ou ajoutez des notes...">{{ $sale->notes }}</textarea>
+                            <small class="text-muted">Ce champ apparaîtra comme "Désignation" dans l'historique des ventes</small>
                         </div>
 
                         <div class="border-top pt-3">

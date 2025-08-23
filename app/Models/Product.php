@@ -23,6 +23,7 @@ class Product extends Model
         'code',
         'description',
         'price',
+        'selling_price',
         'quantity',
         'stock_entry_date',
         'image',
@@ -37,6 +38,7 @@ class Product extends Model
      */
     protected $casts = [
         'price'            => 'decimal:2',
+        'selling_price'    => 'decimal:2',
         'quantity'         => 'integer',
         'status'           => 'string',
         'stock_entry_date' => 'date',

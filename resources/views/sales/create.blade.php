@@ -188,8 +188,9 @@
                         </div>
 
                         <div class="mb-3">
-                            <label for="notes" class="form-label">Notes</label>
-                            <textarea name="notes" id="notes" class="form-control" rows="3" placeholder="Notes optionnelles...">{{ old('notes') }}</textarea>
+                            <label for="notes" class="form-label">Désignation / Notes</label>
+                            <textarea name="notes" id="notes" class="form-control" rows="3" placeholder="Décrivez brièvement cette vente ou ajoutez des notes...">{{ old('notes') }}</textarea>
+                            <small class="text-muted">Ce champ apparaîtra comme "Désignation" dans l'historique des ventes</small>
                         </div>
 
                         <div class="border-top pt-3">
@@ -471,7 +472,25 @@ document.addEventListener('DOMContentLoaded', function() {
         
         renderSelectedItems();
         updateTotals();
+        updateDesignation();
         NotificationManager.show(`${product.name} ajouté à la vente`, 'success');
+    }
+
+    // Nouvelle fonction pour mettre à jour automatiquement la désignation
+    function updateDesignation() {
+        const notesField = document.getElementById('notes');
+        const productNames = Object.values(selectedProducts).map(product => product.name);
+        
+        if (productNames.length > 0) {
+            // Limiter à 3 produits pour éviter un texte trop long
+            if (productNames.length <= 3) {
+                notesField.value = productNames.join(', ');
+            } else {
+                notesField.value = `${productNames.slice(0, 3).join(', ')} et ${productNames.length - 3} autre(s)`;
+            }
+        } else {
+            notesField.value = '';
+        }
     }
 
     // Fonction pour afficher les produits sélectionnés
@@ -583,10 +602,13 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             
             // Gestion de la suppression
+            // Fonction de suppression pour mettre à jour la désignation
+            // Dans renderSelectedItems() :
             removeBtn.addEventListener('click', function() {
                 delete selectedProducts[product.id];
                 itemDiv.remove();
                 updateTotals();
+                updateDesignation();
                 NotificationManager.show(`${product.name} retiré de la vente`, 'info');
                 
                 if (Object.keys(selectedProducts).length === 0) {
@@ -844,4 +866,4 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-@endsection
+@endsection@extends('layouts.app')

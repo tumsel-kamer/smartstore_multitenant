@@ -30,12 +30,38 @@
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
     </div>
+    <div class="col-md-4 mb-3">
+        <label for="selling_price" class="form-label">Prix de vente (FCFA) *</label>
+        <input type="number" step="0.01" class="form-control @error('selling_price') is-invalid @enderror" id="selling_price" name="selling_price" value="{{ old('selling_price', $product->selling_price ?? '') }}" required>
+        @error('selling_price')
+            <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+        <small class="form-text text-muted">Prix utilisé lors des ventes</small>
+    </div>
     <div class="col-md-6 mb-3">
         <label for="quantity" class="form-label">Quantité en Stock</label>
         <input type="number" class="form-control @error('quantity') is-invalid @enderror" id="quantity" name="quantity" value="{{ old('quantity', $product->quantity ?? '') }}" required>
         @error('quantity')
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror
+    </div>
+</div>
+<!-- Calculateur automatique de marge -->
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <div class="card border-info">
+            <div class="card-body py-2">
+                <small class="text-info">
+                    <i class="fas fa-calculator me-1"></i>
+                    <strong>Marge bénéficiaire :</strong> <span id="profit_margin">-</span>
+                </small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-3">
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="calculateSuggestedPrice()">
+            <i class="fas fa-magic me-1"></i>Prix suggéré (+30%)
+        </button>
     </div>
 </div>
 <div class="row">
