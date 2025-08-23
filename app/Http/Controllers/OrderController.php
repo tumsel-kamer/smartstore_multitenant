@@ -3,11 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrderStatusEnum;
+use App\Models\Customer;
+use App\Models\Product;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rules\Enum;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
+
 
 class OrderController extends Controller
 {
@@ -75,6 +79,141 @@ class OrderController extends Controller
         $stats = $this->calculateStats();
 
         return view('orders.index', compact('orders', 'statuses', 'currentStatus', 'stats'));
+    }
+
+    /**
+     * Show the form for creating a new order.
+     */
+    /**
+     * Show the form for creating a new order.
+     */
+    public function create()
+    {
+        $customers = Customer::orderBy('name')->get();
+        $products = Product::where('status', 'active')
+                          ->where('quantity', '>', 0)
+                          ->orderBy('name')
+                          ->get();
+
+        return view('orders.create', compact('customers', 'products'));
+    }
+
+    /**
+     * Store a newly created order in storage.
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'customer_id' => 'required|exists:customers,id',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.unit_price' => 'required|numeric|min:0',
+            'shipping_address' => 'required|string',
+            'payment_method' => 'required|string',
+            'shipping_cost' => 'nullable|numeric|min:0',
+            'apply_tax' => 'nullable|boolean',
+            'tax_rate' => 'nullable|numeric|min:0|max:100',
+            'notes' => 'nullable|string',
+        ]);
+
+        try {
+            // Déterminer le taux de TVA
+            $taxRate = 0;
+            if ($request->apply_tax) {
+                $taxRate = $request->tax_rate ?? config('app.tax_rate', 19.25);
+            }
+
+            // Créer la commande
+            $order = Order::create([
+                'customer_id' => $request->customer_id,
+                'order_number' => $this->generateOrderNumber(),
+                'status' => 'pending',
+                'payment_status' => 'pending',
+                'payment_method' => $request->payment_method,
+                'shipping_address' => $request->shipping_address,
+                'notes' => $request->notes,
+                'subtotal' => 0,
+                'tax_rate' => $taxRate,
+                'tax_amount' => 0,
+                'shipping_cost' => $request->shipping_cost ?? 0,
+                'total_amount' => 0,
+                'created_by' => Auth::id(),
+            ]);
+
+            $subtotal = 0;
+
+            // Ajouter les items à la commande
+            foreach ($request->items as $item) {
+                $product = Product::findOrFail($item['product_id']);
+                
+                // Vérifier la disponibilité du stock
+                if ($product->quantity < $item['quantity']) {
+                    throw new \Exception("Stock insuffisant pour le produit: {$product->name}");
+                }
+
+                $unitPrice = $item['unit_price'];
+                $totalPrice = $unitPrice * $item['quantity'];
+                $subtotal += $totalPrice;
+
+                // Créer l'item de commande
+                $order->items()->create([
+                    'product_id' => $product->id,
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $unitPrice,
+                    'total_price' => $totalPrice,
+                ]);
+
+                // Décrémenter le stock
+                $product->decrement('quantity', $item['quantity']);
+            }
+
+            // Calculer les totaux
+            $taxAmount = ($subtotal * $taxRate) / 100;
+            $totalAmount = $subtotal + $taxAmount + $order->shipping_cost;
+
+            // Mettre à jour la commande avec les totaux
+            $order->update([
+                'subtotal' => $subtotal,
+                'tax_amount' => $taxAmount,
+                'total_amount' => $totalAmount,
+            ]);
+
+            return redirect()
+                ->route('orders.show', $order->id)
+                ->with('success', 'Commande créée avec succès !');
+
+        } catch (\Exception $e) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Erreur lors de la création de la commande: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Generate a unique order number
+     */
+    private function generateOrderNumber()
+    {
+        $prefix = 'CMD';
+        $year = date('Y');
+        $month = date('m');
+        
+        // Trouver le dernier numéro de commande du mois
+        $lastOrder = Order::where('order_number', 'like', "{$prefix}-{$year}{$month}%")
+                          ->orderBy('order_number', 'desc')
+                          ->first();
+
+        if ($lastOrder) {
+            // Extraire le numéro séquentiel et l'incrémenter
+            $lastNumber = intval(substr($lastOrder->order_number, -4));
+            $newNumber = $lastNumber + 1;
+        } else {
+            $newNumber = 1;
+        }
+
+        return $prefix . '-' . $year . $month . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
     }
 
     /**

@@ -30,18 +30,97 @@
         border-color: #007bff;
     }
     
-    .stats-card {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border-radius: 15px;
-        padding: 1.5rem;
-        margin-bottom: 1rem;
+    /* Cartes statistiques avec le même style que index.blade.php */
+    .border-left-primary {
+        border-left: 0.25rem solid #4e73df !important;
     }
     
-    .stats-card h3 {
-        font-size: 2rem;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
+    .border-left-success {
+        border-left: 0.25rem solid #1cc88a !important;
+    }
+    
+    .border-left-warning {
+        border-left: 0.25rem solid #f6c23e !important;
+    }
+    
+    .border-left-danger {
+        border-left: 0.25rem solid #e74a3b !important;
+    }
+    
+    .text-primary {
+        color: #4e73df !important;
+    }
+    
+    .text-success {
+        color: #1cc88a !important;
+    }
+    
+    .text-warning {
+        color: #f6c23e !important;
+    }
+    
+    .text-danger {
+        color: #e74a3b !important;
+    }
+    
+    .text-xs {
+        font-size: 0.7rem;
+    }
+    
+    .font-weight-bold {
+        font-weight: 700 !important;
+    }
+    
+    .text-uppercase {
+        text-transform: uppercase !important;
+    }
+    
+    .text-gray-800 {
+        color: #5a5c69 !important;
+    }
+    
+    .text-gray-300 {
+        color: #dddfeb !important;
+    }
+    
+    .shadow {
+        box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15) !important;
+    }
+    
+    .h-100 {
+        height: 100% !important;
+    }
+    
+    .py-2 {
+        padding-top: 0.5rem !important;
+        padding-bottom: 0.5rem !important;
+    }
+    
+    .no-gutters {
+        margin-right: 0;
+        margin-left: 0;
+    }
+    
+    .no-gutters > .col,
+    .no-gutters > [class*="col-"] {
+        padding-right: 0;
+        padding-left: 0;
+    }
+    
+    .mr-2 {
+        margin-right: 0.5rem !important;
+    }
+    
+    .mb-1 {
+        margin-bottom: 0.25rem !important;
+    }
+    
+    .mb-0 {
+        margin-bottom: 0 !important;
+    }
+    
+    .h5 {
+        font-size: 1.25rem;
     }
     
     .quick-actions {
@@ -133,129 +212,180 @@
 @section('content')
 <div class="container-fluid py-4">
     
-    <!-- En-tête avec statistiques -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <h1 class="h3 mb-3">
-                <i class="fas fa-dolly me-2 text-primary"></i>
-                Gestion des Commandes
-            </h1>
-        </div>
-    </div>
-
-    <!-- Statistiques rapides -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="stats-card bg-primary">
-                <h3>{{ $stats['monthly_orders'] }}</h3>
-                <p class="mb-0">
-                    <i class="fas fa-shopping-cart me-2"></i>
-                    Commandes ce mois
-                </p>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stats-card bg-success">
-                <h3>{{ number_format((float)$stats['monthly_revenue'], 0, ',', ' ') }}</h3>
-                <p class="mb-0">
-                    <i class="fas fa-coins me-2"></i>
-                    Chiffre d'affaires (XAF)
-                </p>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stats-card bg-warning">
-                <h3>{{ $stats['pending_orders'] }}</h3>
-                <p class="mb-0">
-                    <i class="fas fa-clock me-2"></i>
-                    En attente
-                </p>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stats-card bg-danger">
-                <h3>{{ $stats['overdue_orders'] }}</h3>
-                <p class="mb-0">
-                    <i class="fas fa-exclamation-triangle me-2"></i>
-                    En retard
-                </p>
+    <!-- En-tête avec boutons d'action -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">
+            <i class="fas fa-dolly me-2"></i>
+            Gestion des Commandes
+        </h1>
+        <div class="btn-group" role="group">
+            <button type="button" class="btn btn-outline-primary" onclick="location.reload()">
+                <i class="fas fa-sync-alt me-1"></i>Actualiser
+            </button>
+            <a href="{{ route('orders.create') }}" class="btn btn-primary me-2">
+                <i class="fas fa-plus me-1"></i>
+                Nouvelle commande
+            </a>
+            <div class="btn-group" role="group">
+                <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                    <i class="fas fa-download me-1"></i>
+                    Exporter
+                </button>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="#"><i class="fas fa-file-excel me-2"></i>Excel</a></li>
+                    <li><a class="dropdown-item" href="#"><i class="fas fa-file-pdf me-2"></i>PDF</a></li>
+                    <li><a class="dropdown-item" href="#"><i class="fas fa-file-csv me-2"></i>CSV</a></li>
+                </ul>
             </div>
         </div>
     </div>
 
-    <!-- Actions rapides -->
-    <div class="quick-actions">
-        <div class="row align-items-center">
-            <div class="col-md-6">
-                <h5 class="mb-0">Actions rapides</h5>
+    <!-- Cartes statistiques avec le style de index.blade.php -->
+    <div class="row">
+        <!-- Commandes ce mois -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Commandes ce mois
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ $stats['monthly_orders'] }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-shopping-cart fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="col-md-6 text-end">
-                <a href="{{ route('orders.create') }}" class="btn btn-primary me-2">
-                    <i class="fas fa-plus me-1"></i>
-                    Nouvelle commande
-                </a>
-                <div class="btn-group">
-                    <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                        <i class="fas fa-download me-1"></i>
-                        Exporter
-                    </button>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-excel me-2"></i>Excel</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-pdf me-2"></i>PDF</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-csv me-2"></i>CSV</a></li>
-                    </ul>
+        </div>
+
+        <!-- Chiffre d'affaires -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Chiffre d'affaires (XAF)
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ number_format((float)$stats['monthly_revenue'], 0, ',', ' ') }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-coins fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- En attente -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                En attente
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ $stats['pending_orders'] }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-clock fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- En retard -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-danger shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
+                                En retard
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ $stats['overdue_orders'] }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-exclamation-triangle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Filtres avancés -->
-    <div class="filter-card">
-        <form method="GET" action="{{ route('orders.index') }}">
-            <div class="row">
-                <div class="col-md-3">
-                    <div class="search-container mb-3">
-                        <i class="fas fa-search"></i>
-                        <input type="text" class="form-control" name="search" placeholder="Rechercher..." value="{{ request('search') }}">
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-filter me-2"></i>Filtres
+            </h6>
+        </div>
+        <div class="card-body">
+            <form method="GET" action="{{ route('orders.index') }}">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="search-container mb-3">
+                            <i class="fas fa-search"></i>
+                            <input type="text" class="form-control" name="search" placeholder="Rechercher..." value="{{ request('search') }}">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select mb-3" name="status">
+                            <option value="">Tous les statuts</option>
+                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>En attente</option>
+                            <option value="confirmed" {{ request('status') == 'confirmed' ? 'selected' : '' }}>Confirmée</option>
+                            <option value="preparing" {{ request('status') == 'preparing' ? 'selected' : '' }}>En préparation</option>
+                            <option value="shipped" {{ request('status') == 'shipped' ? 'selected' : '' }}>Expédiée</option>
+                            <option value="delivered" {{ request('status') == 'delivered' ? 'selected' : '' }}>Livrée</option>
+                            <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>Annulée</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select mb-3" name="payment_status">
+                            <option value="">Paiement</option>
+                            <option value="pending" {{ request('payment_status') == 'pending' ? 'selected' : '' }}>En attente</option>
+                            <option value="partial" {{ request('payment_status') == 'partial' ? 'selected' : '' }}>Partiel</option>
+                            <option value="paid" {{ request('payment_status') == 'paid' ? 'selected' : '' }}>Payée</option>
+                            <option value="refunded" {{ request('payment_status') == 'refunded' ? 'selected' : '' }}>Remboursée</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <input type="date" class="form-control mb-3" name="date_from" value="{{ request('date_from') }}">
+                    </div>
+                    <div class="col-md-2">
+                        <input type="date" class="form-control mb-3" name="date_to" value="{{ request('date_to') }}">
+                    </div>
+                    <div class="col-md-1">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-filter"></i>
+                        </button>
                     </div>
                 </div>
-                <div class="col-md-2">
-                    <select class="form-select mb-3" name="status">
-                        <option value="">Tous les statuts</option>
-                        <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>En attente</option>
-                        <option value="confirmed" {{ request('status') == 'confirmed' ? 'selected' : '' }}>Confirmée</option>
-                        <option value="preparing" {{ request('status') == 'preparing' ? 'selected' : '' }}>En préparation</option>
-                        <option value="shipped" {{ request('status') == 'shipped' ? 'selected' : '' }}>Expédiée</option>
-                        <option value="delivered" {{ request('status') == 'delivered' ? 'selected' : '' }}>Livrée</option>
-                        <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>Annulée</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <select class="form-select mb-3" name="payment_status">
-                        <option value="">Paiement</option>
-                        <option value="pending" {{ request('payment_status') == 'pending' ? 'selected' : '' }}>En attente</option>
-                        <option value="partial" {{ request('payment_status') == 'partial' ? 'selected' : '' }}>Partiel</option>
-                        <option value="paid" {{ request('payment_status') == 'paid' ? 'selected' : '' }}>Payée</option>
-                        <option value="refunded" {{ request('payment_status') == 'refunded' ? 'selected' : '' }}>Remboursée</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <input type="date" class="form-control mb-3" name="date_from" value="{{ request('date_from') }}">
-                </div>
-                <div class="col-md-2">
-                    <input type="date" class="form-control mb-3" name="date_to" value="{{ request('date_to') }}">
-                </div>
-                <div class="col-md-1">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-filter"></i>
-                    </button>
-                </div>
-            </div>
-        </form>
+            </form>
+        </div>
     </div>
 
     <!-- Table des commandes -->
-    <div class="card">
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-list-alt me-2"></i>Liste des Commandes
+            </h6>
+        </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -400,33 +530,6 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- Timeline de la commande - Commented out until OrderHistory model is created -->
-                <!--
-                <div class="card card-hover mb-3">
-                    <div class="card-header bg-light">
-                        <h6 class="mb-0">
-                            <i class="fas fa-history me-2"></i>
-                            Historique de la Commande
-                        </h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="order-timeline">
-                            @foreach($orderDetail->history as $history)
-                            <div class="timeline-item">
-                                <div class="d-flex justify-content-between">
-                                    <div>
-                                        <strong>{{ $history->status_label }}</strong>
-                                        <p class="text-muted mb-0">{{ $history->description }}</p>
-                                    </div>
-                                    <small class="text-muted">{{ $history->created_at->format('d/m/Y H:i') }}</small>
-                                </div>
-                            </div>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-                -->
 
                 <!-- Articles de la commande -->
                 <div class="card card-hover">
