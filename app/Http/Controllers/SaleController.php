@@ -19,215 +19,44 @@ use Illuminate\Support\Facades\Log;
  */
 class SaleController extends Controller
 {
-    // public function index(Request $request)
-    // {
-    //     $query = Sale::with(['customer', 'user', 'items.product']);
+    /**
+     * Display a listing of sales with filters and statistics.
+     * @param Request $request
+     * @return \Illuminate\View\View
+     */
+    public function index(Request $request)
+    {
+        $query = Sale::with(['customer', 'user', 'items.product']);
 
-    //     // Filtres
-    //     if ($request->filled('customer_id')) {
-    //         $query->where('customer_id', $request->customer_id);
-    //     }
+        // Apply filters using helper method
+        $this->applySaleFilters($query, $request);
 
-    //     if ($request->filled('status')) {
-    //         $query->where('status', $request->status);
-    //     }
+        // Calculate statistics before pagination
+        $salesStats = $this->calculateSalesStatistics($query);
 
-    //     if ($request->filled('date_from')) {
-    //         $query->whereDate('sale_date', '>=', $request->date_from);
-    //     }
+        // Apply sorting
+        $this->applySorting($query, $request);
 
-    //     if ($request->filled('date_to')) {
-    //         $query->whereDate('sale_date', '<=', $request->date_to);
-    //     }
+        // Paginate results
+        $sales = $query->paginate(20);
 
-    //     // Calculer les totaux AVANT la pagination (pour avoir les vrais totaux)
-    //     $totalsQuery = clone $query;
-    //     $salesStats = $totalsQuery->selectRaw('
-    //         COUNT(*) as total_sales,
-    //         COALESCE(SUM(subtotal), 0) as total_subtotal,
-    //         COALESCE(SUM(discount_amount), 0) as total_discount_amount,
-    //         COALESCE(SUM(total_amount), 0) as total_amount
-    //     ')->first();
+        // Get filter data
+        $customers = Customer::all();
+        $statuses = SaleStatus::cases();
 
-    //     // Calculer le total des articles vendus
-    //     $totalItemsQuery = clone $query;
-    //     $totalItems = $totalItemsQuery->join('sale_items', 'sales.id', '=', 'sale_items.sale_id')
-    //                                 ->sum('sale_items.quantity');
-
-    //     // Gestion du tri
-    //     $sortField = $request->get('sort', 'id');
-    //     $sortDirection = $request->get('direction', 'desc');
-        
-    //     // Colonnes autorisées pour le tri (sécurité)
-    //     $allowedSortFields = [
-    //         'id', 
-    //         'sale_date', 
-    //         'customer_id', 
-    //         'notes', 
-    //         'subtotal', 
-    //         'status', 
-    //         'discount_percentage', 
-    //         'total_amount', 
-    //         'user_id',
-    //         'created_at'
-    //     ];
-        
-    //     if (!in_array($sortField, $allowedSortFields)) {
-    //         $sortField = 'id';
-    //     }
-        
-    //     if (!in_array($sortDirection, ['asc', 'desc'])) {
-    //         $sortDirection = 'desc';
-    //     }
-        
-    //     // Tri spécial pour les relations
-    //     switch ($sortField) {
-    //         case 'customer_id':
-    //             // Trier par nom du client, les clients anonymes à la fin
-    //             $query->leftJoin('customers', 'sales.customer_id', '=', 'customers.id')
-    //                 ->orderByRaw("CASE WHEN customers.name IS NULL THEN 1 ELSE 0 END")
-    //                 ->orderBy('customers.name', $sortDirection)
-    //                 ->select('sales.*');
-    //             break;
-                
-    //         case 'user_id':
-    //             // Trier par nom de l'utilisateur
-    //             $query->leftJoin('users', 'sales.user_id', '=', 'users.id')
-    //                 ->orderBy('users.name', $sortDirection)
-    //                 ->select('sales.*');
-    //             break;
-                
-    //         default:
-    //             // Tri normal sur les colonnes de la table sales
-    //             $query->orderBy($sortField, $sortDirection);
-    //             break;
-    //     }
-        
-    //     // Tri secondaire par ID décroissant si ce n'est pas le champ de tri principal
-    //     if ($sortField !== 'id') {
-    //         $query->orderBy('id', 'desc');
-    //     }
-
-    //     $sales = $query->paginate(20);
-
-    //     $customers = Customer::all();
-    //     $statuses = SaleStatus::cases();
-
-    //     return view('sales.index', compact('sales', 'customers', 'statuses', 'salesStats', 'totalItems'));
-    // }
-
-    // Si la méthode principale ne fonctionne pas, utilisez cette approche alternative
-
-public function index(Request $request)
-{
-    $query = Sale::with(['customer', 'user', 'items.product']);
-
-    // Filtres
-    if ($request->filled('customer_id')) {
-        $query->where('customer_id', $request->customer_id);
+        return view('sales.index', compact(
+            'sales', 
+            'customers', 
+            'statuses', 
+            'salesStats'
+        ));
     }
 
-    if ($request->filled('status')) {
-        $query->where('status', $request->status);
-    }
-
-    if ($request->filled('date_from')) {
-        $query->whereDate('sale_date', '>=', $request->date_from);
-    }
-
-    if ($request->filled('date_to')) {
-        $query->whereDate('sale_date', '<=', $request->date_to);
-    }
-
-    // SOLUTION ALTERNATIVE : Récupérer toutes les ventes d'abord puis calculer
-    $allSalesForStats = Sale::query();
-    
-    // Réappliquer les mêmes filtres
-    if ($request->filled('customer_id')) {
-        $allSalesForStats->where('customer_id', $request->customer_id);
-    }
-
-    if ($request->filled('status')) {
-        $allSalesForStats->where('status', $request->status);
-    }
-
-    if ($request->filled('date_from')) {
-        $allSalesForStats->whereDate('sale_date', '>=', $request->date_from);
-    }
-
-    if ($request->filled('date_to')) {
-        $allSalesForStats->whereDate('sale_date', '<=', $request->date_to);
-    }
-
-    // Récupérer toutes les ventes pour les stats
-    $salesForStats = $allSalesForStats->get();
-    
-    // Calculer les totaux manuellement
-    $salesStats = (object) [
-        'total_sales' => $salesForStats->count(),
-        'total_subtotal' => $salesForStats->sum('subtotal'),
-        'total_discount_amount' => $salesForStats->sum('discount_amount'), 
-        'total_amount' => $salesForStats->sum('total_amount')
-    ];
-
-    // Calculer le total des articles vendus
-    $totalItems = \DB::table('sale_items')
-        ->whereIn('sale_id', $salesForStats->pluck('id'))
-        ->sum('quantity');
-
-    // Gestion du tri (comme avant)
-    $sortField = $request->get('sort', 'id');
-    $sortDirection = $request->get('direction', 'desc');
-    
-    $allowedSortFields = [
-        'id', 'sale_date', 'customer_id', 'notes', 'subtotal', 
-        'status', 'discount_percentage', 'total_amount', 'user_id', 'created_at'
-    ];
-    
-    if (!in_array($sortField, $allowedSortFields)) {
-        $sortField = 'id';
-    }
-    
-    if (!in_array($sortDirection, ['asc', 'desc'])) {
-        $sortDirection = 'desc';
-    }
-    
-    // Tri selon le champ
-    switch ($sortField) {
-        case 'customer_id':
-            $query->leftJoin('customers', 'sales.customer_id', '=', 'customers.id')
-                  ->orderByRaw("CASE WHEN customers.name IS NULL THEN 1 ELSE 0 END")
-                  ->orderBy('customers.name', $sortDirection)
-                  ->select('sales.*');
-            break;
-            
-        case 'user_id':
-            $query->leftJoin('users', 'sales.user_id', '=', 'users.id')
-                  ->orderBy('users.name', $sortDirection)
-                  ->select('sales.*');
-            break;
-            
-        default:
-            $query->orderBy($sortField, $sortDirection);
-            break;
-    }
-    
-    if ($sortField !== 'id') {
-        $query->orderBy('id', 'desc');
-    }
-
-    $sales = $query->paginate(20);
-    
-    // Attacher les statistiques
-    $sales->salesStats = $salesStats;
-    $sales->totalItems = $totalItems;
-    
-    $customers = Customer::all();
-    $statuses = SaleStatus::cases();
-
-    return view('sales.index', compact('sales', 'customers', 'statuses'));
-}
-
+    /**
+     * Show the form for creating a new sale.
+     * @param Request $request
+     * @return \Illuminate\View\View
+     */
     public function create(Request $request)
     {
         $customers = Customer::all();
@@ -250,33 +79,53 @@ public function index(Request $request)
      */
     public function store(StoreSaleRequest $request)
     {
-        // Pré-validation du stock pour une meilleure expérience utilisateur
-        $errors = $this->validateStock($request->items);
-        if (!empty($errors)) {
-            return back()->withErrors($errors)->withInput();
-        }
-
-        $sale = new Sale();
-
         try {
+            // Validate stock before processing
+            $stockErrors = $this->validateStock($request->items);
+            if (!empty($stockErrors)) {
+                return back()->withInput()->withErrors($stockErrors);
+            }
+
+            DB::beginTransaction();
+
+            // Create the sale
+            $sale = new Sale();
             $this->_processSale($request, $sale);
 
-            return redirect()->route('sales.show', $sale)
-                ->with('success', 'Vente créée avec succès!');
+            DB::commit();
+
+            return redirect()->route('sales.index')
+                ->with('success', 'Vente enregistrée avec succès');
 
         } catch (\Exception $e) {
-            Log::error('Erreur création vente: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
-            return back()->withErrors(['error' => "Une erreur est survenue lors de la création de la vente : " . $e->getMessage()])
-                ->withInput();
+            DB::rollback();
+            Log::error('Erreur création vente: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+                'request' => $request->all()
+            ]);
+            
+            return back()
+                ->withInput()
+                ->withErrors(['error' => $e->getMessage()]);
         }
     }
 
+    /**
+     * Display the specified sale.
+     * @param Sale $sale
+     * @return \Illuminate\View\View
+     */
     public function show(Sale $sale)
     {
         $sale->load(['customer', 'user', 'items.product', 'returns']);
         return view('sales.show', compact('sale'));
     }
 
+    /**
+     * Show the form for editing the specified sale.
+     * @param Sale $sale
+     * @return \Illuminate\View\View
+     */
     public function edit(Sale $sale)
     {
         $sale->load('items.product', 'returns');
@@ -286,14 +135,22 @@ public function index(Request $request)
         return view('sales.edit', compact('sale', 'customers', 'products'));
     }
 
+    /**
+     * Update the specified sale in storage.
+     * @param Request $request
+     * @param Sale $sale
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, Sale $sale)
     {
-        // Validation pour la mise à jour
+        // Validation for update
         $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
             'sale_date' => 'required|date',
             'discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'tax_percentage' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string|max:1000',
+            'status' => 'required|string',
             'items' => 'required|array|min:1',
             'items.*' => 'required|array',
             'items.*.product_id' => 'required|integer|exists:products,id',
@@ -308,28 +165,39 @@ public function index(Request $request)
                 ->with('success', 'Vente mise à jour avec succès!');
 
         } catch (\Exception $e) {
-            Log::error('Erreur mise à jour vente: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            Log::error('Erreur mise à jour vente: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+                'sale_id' => $sale->id,
+                'request' => $request->all()
+            ]);
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
 
+    /**
+     * Remove the specified sale from storage.
+     * @param Sale $sale
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroy(Sale $sale)
     {
         try {
             DB::beginTransaction();
 
-            // Restaurer le stock
+            // Restore stock
             foreach ($sale->items as $item) {
-                $item->product->increment('quantity', $item->quantity);
+                if ($item->product) {
+                    $item->product->increment('quantity', $item->quantity);
+                }
             }
 
-            // Supprimer les retours associés
+            // Delete associated returns
             $sale->returns()->delete();
             
-            // Supprimer les articles
+            // Delete sale items
             $sale->items()->delete();
             
-            // Supprimer la vente
+            // Delete the sale
             $sale->delete();
 
             DB::commit();
@@ -339,8 +207,11 @@ public function index(Request $request)
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur suppression vente: ' . $e->getMessage());
-            return back()->withErrors(['error' => $e->getMessage()]);
+            Log::error('Erreur suppression vente: ' . $e->getMessage(), [
+                'sale_id' => $sale->id,
+                'trace' => $e->getTraceAsString()
+            ]);
+            return back()->withErrors(['error' => 'Erreur lors de la suppression: ' . $e->getMessage()]);
         }
     }
 
@@ -359,7 +230,10 @@ public function index(Request $request)
             
             return $pdf->download($fileName);
         } catch (\Exception $e) {
-            Log::error('Erreur génération PDF: ' . $e->getMessage());
+            Log::error('Erreur génération PDF: ' . $e->getMessage(), [
+                'sale_id' => $sale->id,
+                'trace' => $e->getTraceAsString()
+            ]);
             return back()->withErrors(['error' => 'Erreur lors de la génération du reçu PDF.']);
         }
     }
@@ -375,22 +249,8 @@ public function index(Request $request)
             // Build the query with the same filters as index method
             $query = Sale::with(['customer', 'user', 'items.product']);
 
-            // Apply filters
-            if ($request->filled('customer_id')) {
-                $query->where('customer_id', $request->customer_id);
-            }
-
-            if ($request->filled('status')) {
-                $query->where('status', $request->status);
-            }
-
-            if ($request->filled('date_from')) {
-                $query->whereDate('sale_date', '>=', $request->date_from);
-            }
-
-            if ($request->filled('date_to')) {
-                $query->whereDate('sale_date', '<=', $request->date_to);
-            }
+            // Apply filters using helper method
+            $this->applySaleFilters($query, $request);
 
             // Get sales data (ordered by most recent first)
             $sales = $query->orderBy('id', 'desc')->get();
@@ -408,13 +268,14 @@ public function index(Request $request)
                 'date_from' => $request->date_from,
                 'date_to' => $request->date_to,
                 'customer' => $customer,
+                'exportDate' => now()->format('d/m/Y H:i'),
             ];
 
             // Generate PDF
             $pdf = PDF::loadView('sales.pdf', $data);
             
             // Set PDF options
-            $pdf->setPaper('A4', 'landscape'); // Landscape for better table display
+            $pdf->setPaper('A4', 'landscape');
             $pdf->setOptions([
                 'defaultFont' => 'sans-serif',
                 'isRemoteEnabled' => true,
@@ -438,7 +299,6 @@ public function index(Request $request)
             }
             $filename .= '.pdf';
 
-            // Return PDF for download
             return $pdf->download($filename);
 
         } catch (\Exception $e) {
@@ -461,7 +321,7 @@ public function index(Request $request)
         return response()->json([
             'id' => $product->id,
             'name' => $product->name,
-            'price' => $product->price,
+            'unit_price' => $product->unit_price ?? $product->selling_price,
             'quantity' => $product->quantity,
             'description' => $product->description
         ]);
@@ -472,95 +332,93 @@ public function index(Request $request)
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-        public function searchProducts(Request $request)
-        {
-            if (!$request->wantsJson() && !$request->ajax()) {
-                return response()->json(['error' => 'Cette route ne supporte que les requêtes AJAX/JSON'], 400);
+    public function searchProducts(Request $request)
+    {
+        if (!$request->wantsJson() && !$request->ajax()) {
+            return response()->json(['error' => 'Cette route ne supporte que les requêtes AJAX/JSON'], 400);
+        }
+
+        try {
+            $request->validate([
+                'q' => 'required|string|min:1|max:255'
+            ]);
+
+            $query = trim($request->get('q', ''));
+            
+            if (strlen($query) < 1) {
+                return response()->json([]);
             }
 
-            try {
-                $request->validate([
-                    'q' => 'required|string|min:1|max:255'
+            Log::info('Recherche de produits API', [
+                'query' => $query,
+                'user_id' => Auth::id()
+            ]);
+
+            $products = Product::where(function($q) use ($query) {
+                    $q->where('name', 'LIKE', '%' . $query . '%')
+                      ->orWhere('code', 'LIKE', '%' . $query . '%')
+                      ->orWhere('barcode', 'LIKE', '%' . $query . '%')
+                      ->orWhere('description', 'LIKE', '%' . $query . '%');
+                })
+                ->orderByRaw("
+                    CASE 
+                        WHEN name LIKE ? THEN 1
+                        WHEN code LIKE ? THEN 2
+                        WHEN barcode LIKE ? THEN 3
+                        ELSE 4
+                    END
+                ", ["$query%", "$query%", "$query%"])
+                ->limit(15)
+                ->get([
+                    'id', 
+                    'name', 
+                    'code', 
+                    'barcode', 
+                    'selling_price',
+                    'unit_price',
+                    'quantity',
+                    'description'
                 ]);
 
-                $query = trim($request->get('q', ''));
-                
-                if (strlen($query) < 1) {
-                    return response()->json([]);
-                }
+            Log::info('Produits trouvés', ['count' => $products->count()]);
+            
+            $formattedProducts = $products->map(function($product) {
+                $price = $product->selling_price ?? $product->unit_price ?? 0;
+                $stock = $product->quantity ?? 0;
 
-                Log::info('Recherche de produits API', [
-                    'query' => $query,
-                    'user_id' => Auth::id()
-                ]);
+                return [
+                    'id' => (int) $product->id,
+                    'name' => trim($product->name),
+                    'code' => $product->code,
+                    'barcode' => $product->barcode,
+                    'description' => $product->description,
+                    'selling_price' => (float) $price,
+                    'unit_price' => (float) $price,
+                    'quantity' => (int) $stock,
+                    'stock_quantity' => (int) $stock,
+                    'is_available' => $stock > 0 && $price > 0
+                ];
+            });
 
-                // VERSION CORRIGÉE - Requête moins restrictive
-                $products = Product::where(function($q) use ($query) {
-                        $q->where('name', 'LIKE', '%' . $query . '%')
-                        ->orWhere('code', 'LIKE', '%' . $query . '%')
-                        ->orWhere('barcode', 'LIKE', '%' . $query . '%')
-                        ->orWhere('description', 'LIKE', '%' . $query . '%');
-                    })
-                    ->orderByRaw("
-                        CASE 
-                            WHEN name LIKE ? THEN 1
-                            WHEN code LIKE ? THEN 2
-                            WHEN barcode LIKE ? THEN 3
-                            ELSE 4
-                        END
-                    ", ["{$query}%", "{$query}%", "{$query}%"])
-                    ->limit(15)
-                    ->get([
-                        'id', 
-                        'name', 
-                        'code', 
-                        'barcode', 
-                        'selling_price',
-                        'price',
-                        'unit_price', 
-                        'quantity',
-                        'stock_quantity',
-                        'description'
-                    ]);
+            return response()->json($formattedProducts->values()->all());
 
-                Log::info('Produits trouvés', ['count' => $products->count()]);
-
-                $formattedProducts = $products->map(function($product) {
-                    $price = $product->selling_price ?? $product->price ?? $product->unit_price ?? 0;
-                    $stock = $product->quantity ?? $product->stock_quantity ?? 0;
-
-                    return [
-                        'id' => (int) $product->id,
-                        'name' => trim($product->name),
-                        'code' => $product->code,
-                        'barcode' => $product->barcode,
-                        'description' => $product->description,
-                        'selling_price' => (float) $price,
-                        'price' => (float) $price,
-                        'unit_price' => (float) $price,
-                        'quantity' => (int) $stock,
-                        'stock_quantity' => (int) $stock,
-                        'is_available' => $stock > 0 && $price > 0
-                    ];
-                });
-
-                return response()->json($formattedProducts->values()->all());
-
-            } catch (\Exception $e) {
-                Log::error('Erreur recherche produits', [
-                    'message' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString()
-                ]);
-                
-                return response()->json([
-                    'error' => 'Erreur serveur',
-                    'message' => config('app.debug') ? $e->getMessage() : 'Erreur interne'
-                ], 500);
-            }
-}
+        } catch (\Exception $e) {
+            Log::error('Erreur recherche produits', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+                    
+            return response()->json([
+                'error' => 'Erreur serveur',
+                'message' => config('app.debug') ? $e->getMessage() : 'Erreur interne'
+            ], 500);
+        }
+    }
 
     /**
      * Test de connectivité API
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
      */
     public function testApi(Request $request)
     {
@@ -579,21 +437,26 @@ public function index(Request $request)
      */
     public function getStatistics(Request $request)
     {
-        $dateFrom = $request->get('date_from', now()->startOfMonth()->toDateString());
-        $dateTo = $request->get('date_to', now()->toDateString());
+        try {
+            $dateFrom = $request->get('date_from', now()->startOfMonth()->toDateString());
+            $dateTo = $request->get('date_to', now()->toDateString());
 
-        $query = Sale::whereBetween('sale_date', [$dateFrom, $dateTo]);
+            $query = Sale::whereBetween('sale_date', [$dateFrom, $dateTo]);
 
-        $stats = [
-            'total_sales' => $query->count(),
-            'total_amount' => $query->sum('total_amount'),
-            'average_amount' => $query->avg('total_amount'),
-            'top_products' => $this->getTopProducts($dateFrom, $dateTo),
-            'sales_by_status' => $this->getSalesByStatus($dateFrom, $dateTo),
-            'daily_sales' => $this->getDailySales($dateFrom, $dateTo)
-        ];
+            $stats = [
+                'total_sales' => $query->count(),
+                'total_amount' => $query->sum('total_amount'),
+                'average_amount' => $query->avg('total_amount'),
+                'top_products' => $this->getTopProducts($dateFrom, $dateTo),
+                'sales_by_status' => $this->getSalesByStatus($dateFrom, $dateTo),
+                'daily_sales' => $this->getDailySales($dateFrom, $dateTo)
+            ];
 
-        return response()->json($stats);
+            return response()->json($stats);
+        } catch (\Exception $e) {
+            Log::error('Erreur récupération statistiques: ' . $e->getMessage());
+            return response()->json(['error' => 'Erreur lors du calcul des statistiques'], 500);
+        }
     }
 
     /**
@@ -606,14 +469,14 @@ public function index(Request $request)
         try {
             DB::beginTransaction();
 
-            // Créer une nouvelle vente basée sur l'existante
+            // Create a new sale based on the existing one
             $newSale = $sale->replicate();
             $newSale->sale_date = now()->format('Y-m-d');
             $newSale->status = SaleStatus::Pending->value;
             $newSale->user_id = Auth::id();
             $newSale->save();
 
-            // Dupliquer les articles
+            // Duplicate items
             foreach ($sale->items as $item) {
                 $newItem = $item->replicate();
                 $newItem->sale_id = $newSale->id;
@@ -627,13 +490,16 @@ public function index(Request $request)
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Erreur duplication vente: ' . $e->getMessage());
+            Log::error('Erreur duplication vente: ' . $e->getMessage(), [
+                'sale_id' => $sale->id,
+                'trace' => $e->getTraceAsString()
+            ]);
             return back()->withErrors(['error' => 'Erreur lors de la duplication de la vente.']);
         }
     }
 
     /**
-     * Valide la disponibilité du stock pour les articles demandés.
+     * Validate stock availability for requested items.
      * @param array $requestItems
      * @return array
      */
@@ -659,7 +525,7 @@ public function index(Request $request)
     }
 
     /**
-     * Traite la logique de sauvegarde d'une vente (création ou mise à jour) dans une transaction.
+     * Process sale creation or update logic within a transaction.
      * @param Request $request
      * @param Sale $sale
      * @throws \Exception
@@ -669,15 +535,17 @@ public function index(Request $request)
         DB::transaction(function () use ($request, $sale) {
             $isNewSale = !$sale->exists;
 
-            // Pour les mises à jour, restaurer l'ancien stock et supprimer les anciens articles
+            // For updates, restore old stock and delete old items
             if (!$isNewSale) {
                 foreach ($sale->items as $item) {
-                    $item->product?->increment('quantity', $item->quantity);
+                    if ($item->product) {
+                        $item->product->increment('quantity', $item->quantity);
+                    }
                 }
                 $sale->items()->delete();
             }
 
-            // Mettre à jour ou créer l'enregistrement principal de la vente
+            // Update or create main sale record
             $sale->fill([
                 'customer_id' => $request->customer_id,
                 'sale_date' => $request->sale_date ?? now()->format('Y-m-d'),
@@ -692,7 +560,7 @@ public function index(Request $request)
             }
             $sale->save();
 
-            // Traiter les nouveaux articles
+            // Process new items
             $productIds = collect($request->items)->pluck('product_id');
             $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
             
@@ -705,28 +573,31 @@ public function index(Request $request)
                     throw new \Exception("Produit introuvable avec l'ID : {$item['product_id']}");
                 }
 
-                // Vérifier le stock disponible
+                // Check available stock
                 if ($product->quantity < $item['quantity']) {
                     throw new \Exception("Stock insuffisant pour le produit '{$product->name}'. Disponible : {$product->quantity}");
                 }
 
-                // Créer l'article de vente
+                // Create sale item
+                $unitPrice = $item['unit_price'] ?? $product->selling_price ?? $product->unit_price;
+                $totalPrice = $unitPrice * $item['quantity'];
+                
                 $saleItem = new SaleItem([
                     'product_id' => $item['product_id'],
                     'quantity' => $item['quantity'],
-                    'unit_price' => $item['unit_price'] ?? $product->price,
-                    'total_price' => ($item['unit_price'] ?? $product->price) * $item['quantity']
+                    'unit_price' => $unitPrice,
+                    'total_price' => $totalPrice
                 ]);
                 
                 $sale->items()->save($saleItem);
                 
-                // Décrémenter le stock
+                // Decrement stock
                 $product->decrement('quantity', $item['quantity']);
                 
-                $subtotal += $saleItem->total_price;
+                $subtotal += $totalPrice;
             }
 
-            // Calculer et mettre à jour les totaux
+            // Calculate and update totals
             $discountAmount = ($subtotal * $sale->discount_percentage) / 100;
             $subtotalAfterDiscount = $subtotal - $discountAmount;
             $taxAmount = ($subtotalAfterDiscount * $sale->tax_percentage) / 100;
@@ -791,5 +662,118 @@ public function index(Request $request)
             ->groupBy(DB::raw('DATE(sale_date)'))
             ->orderBy('date')
             ->get();
+    }
+
+    /**
+     * Apply request filters to the sales query.
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param Request $request
+     */
+    private function applySaleFilters(\Illuminate\Database\Eloquent\Builder $query, Request $request): void
+    {
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('sale_date', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('sale_date', '<=', $request->date_to);
+        }
+    }
+
+    /**
+     * Calculate sales statistics from a query builder.
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @return array
+     */
+    private function calculateSalesStatistics(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        // Clone the query to avoid affecting the main pagination query
+        $statsQuery = clone $query;
+
+        $aggregates = $statsQuery->selectRaw('
+            COUNT(*) as total_sales,
+            COALESCE(SUM(subtotal), 0) as total_subtotal,
+            COALESCE(SUM(discount_amount), 0) as total_discount_amount,
+            COALESCE(SUM(total_amount), 0) as total_amount
+        ')->first();
+
+        $totalSales = (int) $aggregates->total_sales;
+        $totalAmount = (float) $aggregates->total_amount;
+        $totalSubtotal = (float) $aggregates->total_subtotal;
+        $totalDiscountAmount = (float) $aggregates->total_discount_amount;
+
+        // Calculate total items sold from the filtered sales
+        $totalItems = 0;
+        if ($totalSales > 0) {
+            $saleIds = $query->clone()->pluck('id');
+            if ($saleIds->isNotEmpty()) {
+                $totalItems = SaleItem::whereIn('sale_id', $saleIds)->sum('quantity');
+            }
+        }
+
+        return [
+            'total_sales' => $totalSales,
+            'total_subtotal' => $totalSubtotal,
+            'total_discount_amount' => $totalDiscountAmount,
+            'total_amount' => $totalAmount,
+            'total_items' => (int) $totalItems,
+            'avg_order_value' => $totalSales > 0 ? $totalAmount / $totalSales : 0,
+            'avg_discount_rate' => $totalSubtotal > 0 ? ($totalDiscountAmount / $totalSubtotal) * 100 : 0,
+            'avg_items_per_sale' => $totalSales > 0 ? $totalItems / $totalSales : 0,
+        ];
+    }
+
+    /**
+     * Apply sorting to the sales query.
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param Request $request
+     */
+    private function applySorting(\Illuminate\Database\Eloquent\Builder $query, Request $request): void
+    {
+        $sortField = $request->get('sort', 'id');
+        $sortDirection = $request->get('direction', 'desc');
+
+        $allowedSortFields = [
+            'id', 'sale_date', 'customer_id', 'notes', 'subtotal', 
+            'status', 'discount_percentage', 'total_amount', 'user_id', 'created_at'
+        ];
+
+        if (!in_array($sortField, $allowedSortFields)) {
+            $sortField = 'id';
+        }
+        if (!in_array($sortDirection, ['asc', 'desc'])) {
+            $sortDirection = 'desc';
+        }
+
+        switch ($sortField) {
+            case 'customer_id':
+                $query->leftJoin('customers', 'sales.customer_id', '=', 'customers.id')
+                      ->orderByRaw("CASE WHEN customers.name IS NULL THEN 1 ELSE 0 END")
+                      ->orderBy('customers.name', $sortDirection)
+                      ->select('sales.*');
+                break;
+                
+            case 'user_id':
+                $query->leftJoin('users', 'sales.user_id', '=', 'users.id')
+                      ->orderBy('users.name', $sortDirection)
+                      ->select('sales.*');
+                break;
+                
+            default:
+                $query->orderBy($sortField, $sortDirection);
+                break;
+        }
+
+        if ($sortField !== 'id') {
+            $query->orderBy('id', 'desc');
+        }
     }
 }

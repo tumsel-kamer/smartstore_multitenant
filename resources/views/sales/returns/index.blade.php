@@ -73,7 +73,7 @@
                 </div>
                 
                 <div class="d-flex justify-content-center mt-4">
-                    {{ $returns->links() }}
+                    <!-- {{ $returns->links() }} -->
                 </div>
             @else
                 <div class="text-center py-5">

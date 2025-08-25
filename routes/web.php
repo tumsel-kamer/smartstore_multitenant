@@ -42,15 +42,12 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth'])->group(function () {
     // Root redirect for authenticated users
     Route::get('/home', fn() => redirect()->route('dashboard'));
-    // Sales Routes
-    Route::get('sales/export/pdf', [SaleController::class, 'exportPdf'])->name('sales.export.pdf');
-    Route::resource('sales', SaleController::class);
 
     // Logout
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     // Dashboard
-    Route::get('/dashboard', DashboardController::class)->middleware(['auth'])->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');
         Route::get('/stats', [DashboardController::class, 'getQuickStats'])->name('stats');
@@ -79,68 +76,72 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('products', ProductController::class);
     Route::post('products/{product}/sell', [ProductController::class, 'sell'])->name('products.sell');
 
-    // Replace the existing Sales Returns section in your web.php with this:
-
-    // Sales - STRUCTURE CORRIGÉE
+    // Sales Routes
     Route::prefix('sales')->name('sales.')->group(function () {
-        // Routes API/AJAX en PREMIER (très important)
+        // API/AJAX routes FIRST (very important for specificity)
         Route::get('api/search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
         Route::get('api/test', [SaleController::class, 'testApi'])->name('testApi');
-        Route::get('sales/export/pdf', [SaleController::class, 'exportPdf'])->name('sales.export.pdf');
+        Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');
 
-    // Sales Returns Routes - INSIDE sales prefix
-    Route::prefix('returns')->name('returns.')->group(function () {
-        Route::get('/', [SaleReturnController::class, 'index'])->name('index');
-        Route::get('/create', [SaleReturnController::class, 'create'])->name('create');
-        Route::post('/', [SaleReturnController::class, 'store'])->name('store');
-        Route::get('/{return}', [SaleReturnController::class, 'show'])->name('show');
-        Route::patch('/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('updateStatus');
+        // Sales Returns Routes - NESTED under sales
+        Route::prefix('returns')->name('returns.')->group(function () {
+            // Special routes FIRST (before parameterized routes)
+            Route::get('create', [SaleReturnController::class, 'create'])->name('create');
+            Route::get('pending', [SaleReturnController::class, 'pending'])->name('pending');
+            Route::get('reports', [SaleReturnController::class, 'reports'])->name('reports');
+
+            // API/AJAX routes for returns
+            Route::get('ajax/sale/{sale}', [SaleReturnController::class, 'getSaleDetails'])->name('getSaleDetails');
+            Route::get('api/statistics', [SaleReturnController::class, 'getReturnStatistics'])->name('api.statistics');
+            
+            // Standard CRUD routes
+            Route::get('/', [SaleReturnController::class, 'index'])->name('index');
+            Route::post('/', [SaleReturnController::class, 'store'])->name('store');
+
+            // Parameterized routes LAST
+            Route::get('{return}', [SaleReturnController::class, 'show'])->name('show');
+            Route::patch('{return}/status', [SaleReturnController::class, 'updateStatus'])->name('updateStatus');
+        });
+
+        // Sales CRUD routes (after returns to avoid conflicts)
+        Route::get('create', [SaleController::class, 'create'])->name('create');
+        Route::get('/', [SaleController::class, 'index'])->name('index');
+        Route::post('/', [SaleController::class, 'store'])->name('store');
+        Route::get('{sale}/edit', [SaleController::class, 'edit'])->name('edit');
+        Route::get('{sale}', [SaleController::class, 'show'])->name('show');
+        Route::put('{sale}', [SaleController::class, 'update'])->name('update');
+        Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
     });
-    
-    Route::get('{sale}/details-for-return', [SaleReturnController::class, 'getSaleDetails'])->name('returns.getSaleDetails');
-    
-    // Routes CRUD classiques for Sales
-    Route::get('/', [SaleController::class, 'index'])->name('index');
-    Route::get('create', [SaleController::class, 'create'])->name('create');
-    Route::post('/', [SaleController::class, 'store'])->name('store');
-    Route::get('{sale}', [SaleController::class, 'show'])->name('show');
-    Route::get('{sale}/edit', [SaleController::class, 'edit'])->name('edit');
-    Route::put('{sale}', [SaleController::class, 'update'])->name('update');
-    Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
-});
+
     // Categories
     Route::resource('categories', CategoryController::class);
 
-    // Orders - Routes spécifiques en premier
+    // Orders
     Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
-    
-    // Orders - Routes resource
-    // Order management routes
     Route::prefix('orders')->name('orders.')->group(function () {
         Route::get('/', [OrderController::class, 'index'])->name('index');
         Route::get('/create', [OrderController::class, 'create'])->name('create');
         Route::post('/', [OrderController::class, 'store'])->name('store');
-        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-        Route::get('orders/{order}/edit', [OrderController::class, 'edit'])->name('orders.edit');
-        Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
-        Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
-        
-        // AJAX routes for order management
-        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
-        Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
-        
-        // Additional utility routes (implement these methods in your controller as needed)
-        Route::get('orders/{order}/print', [OrderController::class, 'print'])->name('orders.print');
-        Route::post('orders/{order}/email', [OrderController::class, 'email'])->name('orders.email');
+        Route::get('/{order}', [OrderController::class, 'show'])->name('show');
+        Route::get('/{order}/edit', [OrderController::class, 'edit'])->name('edit');
+        Route::put('/{order}', [OrderController::class, 'update'])->name('update');
+        Route::delete('/{order}', [OrderController::class, 'destroy'])->name('destroy');
+        Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->name('updateStatus');
+        Route::post('/{order}/cancel', [OrderController::class, 'cancel'])->name('cancel');
+        Route::get('/{order}/print', [OrderController::class, 'print'])->name('print');
+        Route::post('/{order}/email', [OrderController::class, 'email'])->name('email');
+        Route::get('/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('details');
     });
-    
-    // Global Order Returns Routes - using consistent naming
-    Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');
-    Route::get('order-returns/create', [OrderReturnController::class, 'create'])->name('order-returns.create');
-    Route::post('order-returns', [OrderReturnController::class, 'store'])->name('order-returns.store');
-    Route::get('order-returns/{return}', [OrderReturnController::class, 'showGlobal'])->name('order-returns.show');
-    Route::patch('order-returns/{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('order-returns.updateStatus');
-    Route::get('order-returns/order/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('order-returns.getOrderDetails');
+
+    // Order Returns
+    Route::prefix('order-returns')->name('order-returns.')->group(function () {
+        Route::get('/', [OrderReturnController::class, 'indexAll'])->name('index');
+        Route::get('/create', [OrderReturnController::class, 'create'])->name('create');
+        Route::post('/', [OrderReturnController::class, 'store'])->name('store');
+        Route::get('/{return}', [OrderReturnController::class, 'showGlobal'])->name('show');
+        Route::patch('/{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('updateStatus');
+        Route::get('/order/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('getOrderDetails');
+    });
 
     // Order Returns - Specific to order (nested routes)
     Route::prefix('orders/{order}/returns')->name('orders.returns.')->group(function() {
@@ -153,12 +154,10 @@ Route::middleware(['auth'])->group(function () {
     // Inventory Adjustment Routes
     Route::resource('inventory-adjustments', InventoryAdjustmentController::class)->only(['create', 'store']);
 
-    Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('orders.details');
-
     // Customer Import Routes (must be before resource routes)
     Route::get('/customers/import', [CustomerController::class, 'import'])->name('customers.import');
     Route::post('/customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
-    
+
     // Customer Routes - FIXED STRUCTURE
     Route::prefix('customers')->name('customers.')->group(function () {
         // CRUD principal
@@ -169,14 +168,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{customer}/edit', [CustomerController::class, 'edit'])->name('edit');
         Route::put('/{customer}', [CustomerController::class, 'update'])->name('update');
         Route::delete('/{customer}', [CustomerController::class, 'destroy'])->name('destroy');
-        
+
         // Actions spécialisées
         Route::post('/bulk-action', [CustomerController::class, 'bulkAction'])->name('bulk-action');
         Route::post('/export', [CustomerController::class, 'export'])->name('export');
         Route::get('/api/search', [CustomerController::class, 'search'])->name('search');
         Route::get('/api/quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
         Route::patch('/{customer}/status', [CustomerController::class, 'updateStatus'])->name('update-status');
-        
+
         // Interactions
         Route::prefix('{customer}/interactions')->name('interactions.')->group(function () {
             Route::get('/', [CustomerInteractionController::class, 'index'])->name('index');

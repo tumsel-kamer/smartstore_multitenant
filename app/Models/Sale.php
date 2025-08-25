@@ -62,11 +62,7 @@ class Sale extends Model
         return $this->hasMany(SaleItem::class);
     }
 
-    public function returns(): HasMany
-    {
-        return $this->hasMany(SaleReturn::class);
-    }
-
+    // Méthode pour recalculer les totaux de la vente
     public function calculateTotal(): void
     {
         // Eager load items to avoid N+1 queries if not already loaded.
@@ -99,5 +95,19 @@ class Sale extends Model
 
         // 6. Save the final, correct values to the database.
         $this->save();
+    }
+
+    // App/Models/Sale.php - Ajout de la relation
+    // Ajoutez cette méthode dans votre modèle Sale existant
+    public function returns()
+        {
+            return $this->hasMany(SaleReturn::class);
+        }
+
+    // App/Models/Product.php - Ajout de la relation
+    // Ajoutez cette méthode dans votre modèle Product existant
+    public function saleReturns()
+    {
+        return $this->hasMany(SaleReturn::class);
     }
 }

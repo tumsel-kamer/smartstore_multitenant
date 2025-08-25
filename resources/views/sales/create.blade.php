@@ -227,643 +227,492 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('🚀 Initialisation de l\'interface de vente...');
-    
-    // Configuration
-    const config = {
-        searchUrl: '{{ route("sales.searchProducts") }}',
-        testApiUrl: '{{ route("sales.testApi") }}',
-        csrfToken: '{{ csrf_token() }}',
-        minSearchLength: 1,
-        searchDelay: 300,
-        maxResults: 15
-    };
+(function() {
+    'use strict';
 
-    // Variables globales
-    let selectedProducts = {};
-    let searchTimeout;
-    let selectedIndex = -1;
-
-    // Éléments DOM
-    const elements = {
-        productSearch: document.getElementById('product_search'),
-        productResults: document.getElementById('product_results'),
-        selectedItemsContainer: document.getElementById('selected_items'),
-        discountInput: document.getElementById('discount_percentage'),
-        taxCheckbox: document.getElementById('apply_tax'),
-        taxInput: document.getElementById('tax_percentage'),
-        taxSection: document.getElementById('tax_section'),
-        submitBtn: document.getElementById('submit_btn'),
-        loadingSpinner: document.getElementById('loading_spinner'),
-        searchError: document.getElementById('search-error'),
-        testApiBtn: document.getElementById('test-api-btn'),
-        apiTestResult: document.getElementById('api-test-result'),
-        apiTestMessage: document.getElementById('api-test-message')
-    };
-
-    // Gestionnaire de notifications
+    /**
+     * Manages notifications for the user.
+     */
     const NotificationManager = {
-        show: function(message, type = 'info') {
-            console.log(`[${type.toUpperCase()}] ${message}`);
-            
+        show(message, type = 'info') {
             const alertClass = {
-                'info': 'alert-info',
-                'success': 'alert-success', 
-                'warning': 'alert-warning',
-                'danger': 'alert-danger'
+                'info': 'alert-info', 'success': 'alert-success',
+                'warning': 'alert-warning', 'danger': 'alert-danger'
             }[type] || 'alert-info';
-            
+
             const alert = document.createElement('div');
             alert.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
             alert.style.cssText = 'top: 20px; right: 20px; z-index: 9999; max-width: 400px;';
-            alert.innerHTML = `
-                ${message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            `;
+            alert.innerHTML = `${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
             document.body.appendChild(alert);
-            
-            setTimeout(() => {
-                if (alert.parentNode) {
-                    alert.remove();
-                }
-            }, 5000);
+
+            setTimeout(() => alert.remove(), 5000);
         }
     };
 
-    // Test de connectivité API
-    async function testApiConnection() {
-        console.log('🧪 Test de connectivité API...');
-        
-        try {
-            elements.testApiBtn.disabled = true;
-            elements.testApiBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Test...';
+    /**
+     * Main application object for creating a sale.
+     */
+    const SaleCreator = {
+        config: {},
+        state: {
+            selectedProducts: {},
+            searchTimeout: null,
+            selectedIndex: -1,
+            productsCache: {}
+        },
+        elements: {},
+
+        /**
+         * Initializes the application.
+         */
+        init(config) {
+            console.log('🚀 Initialisation de l\'interface de vente...');
+            this.config = config;
+            this._cacheElements();
+            this._bindEvents();
+            this._updateTotals();
+            this._initializeTaxSection();
             
-            const response = await fetch(config.testApiUrl, {
-                method: 'GET',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': config.csrfToken,
-                    'Accept': 'application/json'
+            setTimeout(() => {
+                this._testApiConnection();
+                this.elements.productSearch.focus();
+            }, 500);
+
+            this._exposeDebugUtils();
+            console.log('✅ Interface de vente initialisée');
+        },
+
+        /**
+         * Caches frequently used DOM elements.
+         */
+        _cacheElements() {
+            this.elements = {
+                productSearch: document.getElementById('product_search'),
+                productResults: document.getElementById('product_results'),
+                selectedItemsContainer: document.getElementById('selected_items'),
+                discountInput: document.getElementById('discount_percentage'),
+                taxCheckbox: document.getElementById('apply_tax'),
+                taxInput: document.getElementById('tax_percentage'),
+                taxSection: document.getElementById('tax_section'),
+                submitBtn: document.getElementById('submit_btn'),
+                loadingSpinner: document.getElementById('loading_spinner'),
+                searchError: document.getElementById('search-error'),
+                testApiBtn: document.getElementById('test-api-btn'),
+                apiTestResult: document.getElementById('api-test-result'),
+                apiTestMessage: document.getElementById('api-test-message'),
+                notesField: document.getElementById('notes'),
+                saleForm: document.getElementById('saleForm'),
+                subtotal: document.getElementById('subtotal'),
+                discountAmount: document.getElementById('discount_amount'),
+                subtotalAfterDiscount: document.getElementById('subtotal_after_discount'),
+                taxRow: document.getElementById('tax_row'),
+                taxRate: document.getElementById('tax_rate'),
+                taxAmount: document.getElementById('tax_amount'),
+                totalLabel: document.getElementById('total_label'),
+                total: document.getElementById('total'),
+            };
+        },
+
+        /**
+         * Binds all necessary event listeners.
+         */
+        _bindEvents() {
+            this.elements.testApiBtn.addEventListener('click', () => this._testApiConnection());
+            this.elements.productSearch.addEventListener('input', (e) => this._handleProductSearch(e));
+            this.elements.productSearch.addEventListener('keydown', (e) => this._handleSearchKeyDown(e));
+            this.elements.productResults.addEventListener('mousedown', (e) => e.preventDefault()); // Prevent blur on click
+            this.elements.productResults.addEventListener('click', (e) => this._handleSearchResultClick(e));
+            this.elements.discountInput.addEventListener('input', () => this._updateTotals());
+            this.elements.taxCheckbox.addEventListener('change', () => this._handleTaxToggle());
+            this.elements.taxInput.addEventListener('input', () => this._updateTotals());
+            this.elements.saleForm.addEventListener('submit', (e) => this._handleFormSubmit(e));
+
+            // Event delegation for selected items
+            this.elements.selectedItemsContainer.addEventListener('input', (e) => {
+                if (e.target.matches('.quantity-input, .unit-price-input')) {
+                    this._handleItemDetailChange(e.target);
+                }
+            });
+            this.elements.selectedItemsContainer.addEventListener('click', (e) => {
+                if (e.target.closest('.remove-item')) {
+                    const itemCard = e.target.closest('.sale-item');
+                    this._removeItem(itemCard.dataset.productId);
                 }
             });
 
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-            }
-
-            const data = await response.json();
-            console.log('✅ API Test réussi:', data);
-            
-            elements.apiTestResult.classList.remove('d-none');
-            elements.apiTestResult.className = 'alert alert-success';
-            elements.apiTestMessage.textContent = `✅ ${data.message} - ${data.user}`;
-            
-            NotificationManager.show('API connectée avec succès!', 'success');
-            
-        } catch (error) {
-            console.error('❌ Erreur API Test:', error);
-            
-            elements.apiTestResult.classList.remove('d-none');
-            elements.apiTestResult.className = 'alert alert-danger';
-            elements.apiTestMessage.textContent = `❌ Erreur: ${error.message}`;
-            
-            NotificationManager.show('Erreur de connexion API!', 'danger');
-            
-        } finally {
-            elements.testApiBtn.disabled = false;
-            elements.testApiBtn.innerHTML = '<i class="fas fa-vial"></i> Test API';
-        }
-    }
-
-    // Fonction de recherche de produits via API
-    async function searchProducts(query) {
-        console.log('🔍 Recherche de produits:', query);
-        
-        elements.loadingSpinner.classList.add('show');
-        elements.searchError.textContent = '';
-
-        try {
-            const url = new URL(config.searchUrl);
-            url.searchParams.append('q', query);
-
-            const response = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': config.csrfToken,
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json'
+            document.addEventListener('click', (e) => {
+                if (!this.elements.productSearch.contains(e.target) && !this.elements.productResults.contains(e.target)) {
+                    this._clearSearch();
                 }
             });
+        },
 
-            console.log('📡 Réponse API Status:', response.status);
+        // --- API Methods ---
 
+        async _fetch(url, options = {}) {
+            const defaultHeaders = {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': this.config.csrfToken,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            };
+            const response = await fetch(url, { ...options, headers: { ...defaultHeaders, ...options.headers } });
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
                 throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
             }
+            return response.json();
+        },
 
-            const products = await response.json();
-            console.log('📦 Produits reçus:', products);
-            
-            if (!Array.isArray(products)) {
-                throw new Error('Réponse API invalide: format attendu = array');
+        async _testApiConnection() {
+            console.log('🧪 Test de connectivité API...');
+            this.elements.testApiBtn.disabled = true;
+            this.elements.testApiBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Test...';
+            try {
+                const data = await this._fetch(this.config.testApiUrl);
+                this.elements.apiTestResult.classList.remove('d-none', 'alert-danger');
+                this.elements.apiTestResult.classList.add('alert-success');
+                this.elements.apiTestMessage.textContent = `✅ ${data.message} - ${data.user}`;
+                NotificationManager.show('API connectée avec succès!', 'success');
+            } catch (error) {
+                this.elements.apiTestResult.classList.remove('d-none', 'alert-success');
+                this.elements.apiTestResult.classList.add('alert-danger');
+                this.elements.apiTestMessage.textContent = `❌ Erreur: ${error.message}`;
+                NotificationManager.show('Erreur de connexion API!', 'danger');
+            } finally {
+                this.elements.testApiBtn.disabled = false;
+                this.elements.testApiBtn.innerHTML = '<i class="fas fa-vial"></i> Test API';
+            }
+        },
+
+        async _searchProducts(query) {
+            console.log('🔍 Recherche de produits:', query);
+            this.elements.loadingSpinner.classList.add('show');
+            this.elements.searchError.textContent = '';
+            try {
+                const url = new URL(this.config.searchUrl);
+                url.searchParams.append('q', query);
+                const products = await this._fetch(url);
+                if (!Array.isArray(products)) throw new Error('Réponse API invalide');
+                products.forEach(p => this.state.productsCache[p.id] = p);
+                return products;
+            } catch (error) {
+                console.error('❌ Erreur recherche produits:', error);
+                this.elements.searchError.textContent = `Erreur: ${error.message}`;
+                throw error;
+            } finally {
+                this.elements.loadingSpinner.classList.remove('show');
+            }
+        },
+
+        // --- Event Handlers ---
+
+        _handleProductSearch(event) {
+            clearTimeout(this.state.searchTimeout);
+            const query = event.target.value.trim();
+
+            if (query.length < this.config.minSearchLength) {
+                this._clearSearchResults();
+                return;
             }
 
-            return products;
+            this.state.searchTimeout = setTimeout(() => {
+                this._searchProducts(query)
+                    .then(products => this._displaySearchResults(products))
+                    .catch(error => {
+                        this.elements.productResults.innerHTML = `<div class="list-group-item text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Erreur: ${error.message}</div>`;
+                        this.elements.productResults.style.display = 'block';
+                    });
+            }, this.config.searchDelay);
+        },
 
-        } catch (error) {
-            console.error('❌ Erreur recherche produits:', error);
-            elements.searchError.textContent = `Erreur: ${error.message}`;
-            throw error;
-            
-        } finally {
-            elements.loadingSpinner.classList.remove('show');
-        }
-    }
+        _handleSearchKeyDown(e) {
+            const items = this.elements.productResults.querySelectorAll('.product-search-item:not(.disabled)');
+            if (!items.length) return;
 
-    // Fonction pour afficher les résultats de recherche
-    function displaySearchResults(products) {
-        console.log('📋 Affichage de', products.length, 'produits');
+            const updateSelection = (newIndex) => {
+                this.state.selectedIndex = newIndex;
+                items.forEach((item, i) => item.classList.toggle('active', i === newIndex));
+                items[newIndex]?.scrollIntoView({ block: 'nearest' });
+            };
 
-        if (!products || products.length === 0) {
-            elements.productResults.innerHTML = '<div class="list-group-item text-muted">Aucun produit trouvé</div>';
-            elements.productResults.style.display = 'block';
-            selectedIndex = -1;
-            return;
-        }
-
-        elements.productResults.style.display = 'block';
-        elements.productResults.innerHTML = '';
-        selectedIndex = -1;
-
-        products.forEach((product, index) => {
-            const item = document.createElement('div');
-            item.className = 'list-group-item list-group-item-action product-search-item';
-            item.dataset.index = index;
-            item.dataset.productId = product.id;
-            
-            const isAvailable = product.is_available !== false && product.quantity > 0 && product.selling_price > 0;
-            
-            item.innerHTML = `
-                <div class="d-flex justify-content-between align-items-center">
-                    <div class="flex-grow-1">
-                        <div class="fw-semibold">${product.name}</div>
-                        <div class="text-muted small">
-                            <span class="me-3">Prix: ${Math.round(product.selling_price)} FCFA</span>
-                            <span class="me-3">Stock: ${product.quantity}</span>
-                            ${product.code ? `<span>Code: ${product.code}</span>` : ''}
-                        </div>
-                    </div>
-                    <span class="badge ${isAvailable ? 'bg-success' : 'bg-warning'} ms-2">
-                        ${isAvailable ? 'Disponible' : 'Indisponible'}
-                    </span>
-                </div>
-            `;
-            
-            if (isAvailable) {
-                const selectProduct = (e) => {
+            switch (e.key) {
+                case 'ArrowDown':
                     e.preventDefault();
-                    e.stopPropagation();
-                    addProductToSale(product);
-                    clearSearch();
-                };
-
-                item.addEventListener('mousedown', selectProduct);
-                item.addEventListener('click', selectProduct);
-                
-                item.addEventListener('mouseenter', function() {
-                    clearActiveStates();
-                    this.classList.add('active');
-                    selectedIndex = index;
-                });
-            } else {
-                item.classList.add('disabled');
-                item.style.opacity = '0.6';
-                item.style.cursor = 'not-allowed';
+                    updateSelection((this.state.selectedIndex + 1) % items.length);
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    updateSelection((this.state.selectedIndex - 1 + items.length) % items.length);
+                    break;
+                case 'Enter':
+                    e.preventDefault();
+                    if (this.state.selectedIndex >= 0) {
+                        items[this.state.selectedIndex].click();
+                    }
+                    break;
+                case 'Escape':
+                    this._clearSearch();
+                    break;
             }
+        },
+
+        _handleSearchResultClick(e) {
+            const item = e.target.closest('.product-search-item');
+            if (!item || item.classList.contains('disabled')) return;
             
-            elements.productResults.appendChild(item);
-        });
-    }
-
-    // Fonction pour ajouter un produit à la vente
-    function addProductToSale(product, quantity = 1) {
-        console.log('➕ Ajout produit:', product.name);
-        
-        const productId = product.id;
-        
-        if (selectedProducts[productId]) {
-            NotificationManager.show(`${product.name} est déjà dans la liste`, 'warning');
-            return;
-        }
-        
-        if (!product.selling_price || product.selling_price <= 0) {
-            NotificationManager.show(`Prix manquant pour ${product.name}`, 'danger');
-            return;
-        }
-        
-        selectedProducts[productId] = {
-            ...product,
-            selected_quantity: quantity,
-            unit_price: product.selling_price
-        };
-        
-        renderSelectedItems();
-        updateTotals();
-        updateDesignation();
-        NotificationManager.show(`${product.name} ajouté à la vente`, 'success');
-    }
-
-    // Nouvelle fonction pour mettre à jour automatiquement la désignation
-    function updateDesignation() {
-        const notesField = document.getElementById('notes');
-        const productNames = Object.values(selectedProducts).map(product => product.name);
-        
-        if (productNames.length > 0) {
-            // Limiter à 3 produits pour éviter un texte trop long
-            if (productNames.length <= 3) {
-                notesField.value = productNames.join(', ');
-            } else {
-                notesField.value = `${productNames.slice(0, 3).join(', ')} et ${productNames.length - 3} autre(s)`;
+            const productId = item.dataset.productId;
+            const product = this.state.productsCache[productId];
+            if (product) {
+                this._addProductToSale(product);
+                this._clearSearch();
             }
-        } else {
-            notesField.value = '';
-        }
-    }
+        },
 
-    // Fonction pour afficher les produits sélectionnés
-    function renderSelectedItems() {
-        console.log('🎨 Rendu des items sélectionnés');
-        
-        if (Object.keys(selectedProducts).length === 0) {
-            elements.selectedItemsContainer.innerHTML = `
-                <div class="alert alert-info">
-                    <i class="fas fa-info-circle me-2"></i>
-                    Aucun produit sélectionné. Utilisez la recherche ci-dessus pour ajouter des produits.
-                </div>
-            `;
-            return;
-        }
-        
-        elements.selectedItemsContainer.innerHTML = '';
-        
-        Object.values(selectedProducts).forEach(product => {
-            const itemDiv = document.createElement('div');
-            itemDiv.className = 'card mb-3 sale-item';
-            itemDiv.dataset.productId = product.id;
-            
-            const maxQuantity = parseInt(product.quantity || 0);
-            
-            itemDiv.innerHTML = `
-                <div class="card-body">
-                    <div class="row align-items-end">
-                        <div class="col-md-3">
-                            <label class="form-label small text-muted">Produit</label>
-                            <h6 class="mb-1 product-name">${product.name}</h6>
-                            <small class="text-muted d-block">Stock: <span class="stock-quantity">${maxQuantity}</span></small>
-                            <input type="hidden" name="items[${product.id}][product_id]" class="product-id" value="${product.id}">
-                        </div>
-                        <div class="col-md-2">
-                            <label for="price-${product.id}" class="form-label small text-muted">P.U.</label>
-                            <input type="number" id="price-${product.id}" name="items[${product.id}][unit_price]" 
-                                   class="form-control unit-price-input" 
-                                   min="0" step="0.01" value="${product.unit_price}">
-                        </div>
-                        <div class="col-md-2">
-                            <label for="qty-${product.id}" class="form-label small text-muted">Quantité</label>
-                            <input type="number" id="qty-${product.id}" name="items[${product.id}][quantity]" 
-                                   class="form-control quantity-input" 
-                                   min="1" max="${maxQuantity}" value="${product.selected_quantity}">
-                            <div class="invalid-feedback"></div>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small text-muted">Total</label>
-                            <div class="form-control-plaintext fw-bold item-total">
-                                ${Math.round(product.unit_price * product.selected_quantity)} FCFA
+        _handleItemDetailChange(input) {
+            const itemCard = input.closest('.sale-item');
+            const productId = itemCard.dataset.productId;
+            const product = this.state.selectedProducts[productId];
+
+            if (input.classList.contains('quantity-input')) {
+                const newQuantity = parseInt(input.value) || 1;
+                const maxQty = parseInt(input.getAttribute('max')) || 1;
+                product.selected_quantity = Math.max(1, Math.min(newQuantity, maxQty));
+                if (newQuantity > maxQty) {
+                    NotificationManager.show(`Quantité limitée à ${maxQty} pour ${product.name}`, 'warning');
+                }
+                input.value = product.selected_quantity;
+            } else if (input.classList.contains('unit-price-input')) {
+                const newPrice = parseFloat(input.value) || 0;
+                product.unit_price = Math.max(0, newPrice);
+                input.value = product.unit_price;
+            }
+
+            this._updateTotals();
+            this._renderSelectedItems(); // Re-render to update item total
+        },
+
+        _handleTaxToggle() {
+            const isChecked = this.elements.taxCheckbox.checked;
+            this.elements.taxSection.style.display = isChecked ? 'block' : 'none';
+            this.elements.taxInput.disabled = !isChecked;
+            if (isChecked) {
+                this.elements.taxSection.style.opacity = '0';
+                setTimeout(() => { this.elements.taxSection.style.opacity = '1'; }, 10);
+            }
+            this._updateTotals();
+        },
+
+        _handleFormSubmit(e) {
+            if (Object.keys(this.state.selectedProducts).length === 0) {
+                e.preventDefault();
+                NotificationManager.show('Veuillez ajouter au moins un produit à la vente', 'warning');
+                return;
+            }
+            this.elements.submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Enregistrement...';
+            this.elements.submitBtn.disabled = true;
+        },
+
+        // --- Logic/State Methods ---
+
+        _addProductToSale(product, quantity = 1) {
+            const productId = product.id;
+            if (this.state.selectedProducts[productId]) {
+                NotificationManager.show(`${product.name} est déjà dans la liste`, 'warning');
+                return;
+            }
+            if (!product.selling_price || product.selling_price <= 0) {
+                NotificationManager.show(`Prix manquant pour ${product.name}`, 'danger');
+                return;
+            }
+            this.state.selectedProducts[productId] = {
+                ...product,
+                selected_quantity: quantity,
+                unit_price: product.selling_price
+            };
+            this._renderSelectedItems();
+            this._updateTotals();
+            this._updateDesignation();
+            NotificationManager.show(`${product.name} ajouté à la vente`, 'success');
+        },
+
+        _removeItem(productId) {
+            const product = this.state.selectedProducts[productId];
+            if (product) {
+                delete this.state.selectedProducts[productId];
+                this._renderSelectedItems();
+                this._updateTotals();
+                this._updateDesignation();
+                NotificationManager.show(`${product.name} retiré de la vente`, 'info');
+            }
+        },
+
+        // --- UI Methods ---
+
+        _displaySearchResults(products) {
+            if (!products || products.length === 0) {
+                this.elements.productResults.innerHTML = '<div class="list-group-item text-muted">Aucun produit trouvé</div>';
+            } else {
+                this.elements.productResults.innerHTML = products.map((product, index) => {
+                    const isAvailable = product.is_available !== false && product.quantity > 0 && product.selling_price > 0;
+                    return `
+                        <div class="list-group-item list-group-item-action product-search-item ${isAvailable ? '' : 'disabled'}" 
+                             data-index="${index}" data-product-id="${product.id}"
+                             style="${isAvailable ? '' : 'opacity: 0.6; cursor: not-allowed;'}">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="flex-grow-1">
+                                    <div class="fw-semibold">${product.name}</div>
+                                    <div class="text-muted small">
+                                        <span class="me-3">Prix: ${Math.round(product.selling_price)} FCFA</span>
+                                        <span class="me-3">Stock: ${product.quantity}</span>
+                                        ${product.code ? `<span>Code: ${product.code}</span>` : ''}
+                                    </div>
+                                </div>
+                                <span class="badge ${isAvailable ? 'bg-success' : 'bg-warning'} ms-2">
+                                    ${isAvailable ? 'Disponible' : 'Indisponible'}
+                                </span>
                             </div>
                         </div>
-                        <div class="col-md-2 text-end">
-                            <button type="button" class="btn btn-danger btn-sm remove-item">
-                                <i class="fas fa-trash"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-            
-            elements.selectedItemsContainer.appendChild(itemDiv);
-            
-            // Gestionnaires d'événements pour cet item
-            const quantityInput = itemDiv.querySelector('.quantity-input');
-            const unitPriceInput = itemDiv.querySelector('.unit-price-input');
-            const removeBtn = itemDiv.querySelector('.remove-item');
-            const itemTotalSpan = itemDiv.querySelector('.item-total');
-            
-            // Gestion des changements de prix unitaire
-            unitPriceInput.addEventListener('input', function() {
-                const newPrice = parseFloat(this.value) || 0;
-                
-                if (newPrice < 0) {
-                    this.value = 0;
-                    selectedProducts[product.id].unit_price = 0;
-                } else {
-                    selectedProducts[product.id].unit_price = newPrice;
-                }
-                
-                const currentQuantity = selectedProducts[product.id].selected_quantity;
-                const itemTotal = selectedProducts[product.id].unit_price * currentQuantity;
-                itemTotalSpan.textContent = `${Math.round(itemTotal)} FCFA`;
-                
-                updateTotals();
-            });
-            
-            // Gestion des changements de quantité
-            quantityInput.addEventListener('input', function() {
-                const newQuantity = parseInt(this.value) || 1;
-                const maxQty = parseInt(this.getAttribute('max')) || 1;
-                
-                if (newQuantity < 1) {
-                    this.value = 1;
-                    selectedProducts[product.id].selected_quantity = 1;
-                } else if (newQuantity > maxQty) {
-                    this.value = maxQty;
-                    selectedProducts[product.id].selected_quantity = maxQty;
-                    NotificationManager.show(`Quantité limitée à ${maxQty} pour ${product.name}`, 'warning');
-                } else {
-                    selectedProducts[product.id].selected_quantity = newQuantity;
-                }
-                
-                const itemTotal = selectedProducts[product.id].unit_price * selectedProducts[product.id].selected_quantity;
-                itemTotalSpan.textContent = `${Math.round(itemTotal)} FCFA`;
-                
-                updateTotals();
-            });
-            
-            // Gestion de la suppression
-            // Fonction de suppression pour mettre à jour la désignation
-            // Dans renderSelectedItems() :
-            removeBtn.addEventListener('click', function() {
-                delete selectedProducts[product.id];
-                itemDiv.remove();
-                updateTotals();
-                updateDesignation();
-                NotificationManager.show(`${product.name} retiré de la vente`, 'info');
-                
-                if (Object.keys(selectedProducts).length === 0) {
-                    renderSelectedItems();
-                }
-            });
-        });
-    }
-
-    // Fonction pour mettre à jour les totaux
-    function updateTotals() {
-        let subtotal = 0;
-        
-        // Calculer le sous-total
-        Object.values(selectedProducts).forEach(product => {
-            subtotal += product.unit_price * product.selected_quantity;
-        });
-        
-        // Récupérer les pourcentages
-        const discountPercentage = parseFloat(elements.discountInput.value) || 0;
-        const applyTax = elements.taxCheckbox.checked;
-        const taxPercentage = applyTax ? (parseFloat(elements.taxInput.value) || 0) : 0;
-        
-        // Calculer la remise
-        const discountAmount = subtotal * (discountPercentage / 100);
-        const subtotalAfterDiscount = subtotal - discountAmount;
-        
-        // Calculer la TVA seulement si activée
-        const taxAmount = applyTax ? (subtotalAfterDiscount * (taxPercentage / 100)) : 0;
-        
-        // Calculer le total
-        const total = subtotalAfterDiscount + taxAmount;
-        
-        // Mettre à jour l'affichage
-        document.getElementById('subtotal').textContent = `${Math.round(subtotal)} FCFA`;
-        document.getElementById('discount_amount').textContent = `${Math.round(discountAmount)} FCFA`;
-        document.getElementById('subtotal_after_discount').textContent = `${Math.round(subtotalAfterDiscount)} FCFA`;
-        
-        // Afficher/masquer les lignes TVA selon l'état de la case
-        const taxRow = document.getElementById('tax_row');
-        const totalLabel = document.getElementById('total_label');
-        
-        if (applyTax && taxAmount > 0) {
-            taxRow.style.display = 'flex';
-            document.getElementById('tax_rate').textContent = taxPercentage.toFixed(2);
-            document.getElementById('tax_amount').textContent = `${Math.round(taxAmount)} FCFA`;
-            totalLabel.textContent = 'Total TTC:';
-        } else {
-            taxRow.style.display = 'none';
-            totalLabel.textContent = 'Total:';
-        }
-        
-        document.getElementById('total').textContent = `${Math.round(total)} FCFA`;
-        
-        // Activer/désactiver le bouton de soumission
-        elements.submitBtn.disabled = Object.keys(selectedProducts).length === 0;
-        
-        console.log('💰 Totaux mis à jour:', {
-            subtotal: Math.round(subtotal),
-            discount: Math.round(discountAmount),
-            subtotalAfterDiscount: Math.round(subtotalAfterDiscount),
-            applyTax: applyTax,
-            tax: Math.round(taxAmount),
-            total: Math.round(total)
-        });
-    }
-
-    // Fonctions utilitaires
-    function clearActiveStates() {
-        elements.productResults.querySelectorAll('.product-search-item').forEach(item => {
-            item.classList.remove('active');
-        });
-    }
-
-    function clearSearch() {
-        elements.productSearch.value = '';
-        elements.productResults.innerHTML = '';
-        elements.productResults.style.display = 'none';
-        selectedIndex = -1;
-        setTimeout(() => elements.productSearch.focus(), 100);
-    }
-
-    // ÉVÉNEMENTS
-    
-    // Test API
-    elements.testApiBtn.addEventListener('click', testApiConnection);
-
-    // Recherche de produits
-    elements.productSearch.addEventListener('input', function() {
-        clearTimeout(searchTimeout);
-        const query = this.value.trim();
-        
-        if (query.length < config.minSearchLength) {
-            elements.productResults.innerHTML = '';
-            elements.productResults.style.display = 'none';
-            selectedIndex = -1;
-            return;
-        }
-
-        searchTimeout = setTimeout(() => {
-            searchProducts(query)
-                .then(products => displaySearchResults(products))
-                .catch(error => {
-                    console.error('Erreur lors de la recherche:', error);
-                    elements.productResults.innerHTML = `
-                        <div class="list-group-item text-danger">
-                            <i class="fas fa-exclamation-triangle me-2"></i>Erreur de recherche: ${error.message}
-                        </div>
                     `;
-                    elements.productResults.style.display = 'block';
-                });
-        }, config.searchDelay);
-    });
-
-    // Navigation clavier
-    elements.productSearch.addEventListener('keydown', function(e) {
-        const availableItems = elements.productResults.querySelectorAll('.product-search-item:not(.disabled)');
-        const totalItems = availableItems.length;
-        
-        switch(e.key) {
-            case 'ArrowDown':
-                e.preventDefault();
-                if (totalItems > 0) {
-                    selectedIndex = selectedIndex < totalItems - 1 ? selectedIndex + 1 : 0;
-                    updateKeyboardSelection();
-                }
-                break;
-                
-            case 'ArrowUp':
-                e.preventDefault();
-                if (totalItems > 0) {
-                    selectedIndex = selectedIndex > 0 ? selectedIndex - 1 : totalItems - 1;
-                    updateKeyboardSelection();
-                }
-                break;
-                
-            case 'Enter':
-                e.preventDefault();
-                if (selectedIndex >= 0 && availableItems[selectedIndex]) {
-                    availableItems[selectedIndex].click();
-                }
-                break;
-                
-            case 'Escape':
-                clearSearch();
-                break;
-        }
-    });
-
-    function updateKeyboardSelection() {
-        const items = elements.productResults.querySelectorAll('.product-search-item:not(.disabled)');
-        clearActiveStates();
-        
-        if (selectedIndex >= 0 && selectedIndex < items.length) {
-            const activeItem = items[selectedIndex];
-            activeItem.classList.add('active');
-            activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }
-    }
-
-    // Clics extérieurs
-    document.addEventListener('click', function(e) {
-        if (!elements.productSearch.contains(e.target) && !elements.productResults.contains(e.target)) {
-            setTimeout(() => {
-                elements.productResults.innerHTML = '';
-                elements.productResults.style.display = 'none';
-                selectedIndex = -1;
-            }, 150);
-        }
-    });
-
-    // Empêcher fermeture sur les résultats
-    elements.productResults.addEventListener('mousedown', function(e) {
-        e.preventDefault();
-    });
-
-    // Gestion des remises
-    elements.discountInput.addEventListener('input', function() {
-        const discount = parseFloat(this.value) || 0;
-        if (discount < 0) this.value = 0;
-        if (discount > 100) this.value = 100;
-        updateTotals();
-    });
-
-    // Gestion de l'activation/désactivation de la TVA
-    elements.taxCheckbox.addEventListener('change', function() {
-        if (this.checked) {
-            elements.taxSection.style.display = 'block';
-            elements.taxInput.disabled = false;
-            // Animation d'apparition
-            elements.taxSection.style.opacity = '0';
-            setTimeout(() => {
-                elements.taxSection.style.opacity = '1';
-            }, 10);
-        } else {
-            elements.taxSection.style.display = 'none';
-            elements.taxInput.disabled = true;
-        }
-        updateTotals();
-    });
-
-    // Gestion des changements de taux de TVA
-    elements.taxInput.addEventListener('input', function() {
-        const tax = parseFloat(this.value) || 0;
-        if (tax < 0) this.value = 0;
-        if (tax > 30) this.value = 30;
-        updateTotals();
-    });
-
-    // Validation avant soumission
-    document.getElementById('saleForm').addEventListener('submit', function(e) {
-        if (Object.keys(selectedProducts).length === 0) {
-            e.preventDefault();
-            NotificationManager.show('Veuillez ajouter au moins un produit à la vente', 'warning');
-            return false;
-        }
-
-        elements.submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Enregistrement...';
-        elements.submitBtn.disabled = true;
-    });
-
-    // INITIALISATION
-    console.log('✅ Interface de vente initialisée');
-    elements.productResults.style.display = 'none';
-    updateTotals();
-
-    // Initialiser l'état de la TVA au chargement
-    if (elements.taxCheckbox.checked) {
-        elements.taxSection.style.display = 'block';
-        elements.taxInput.disabled = false;
-    }
-    
-    // Test automatique de l'API au chargement
-    setTimeout(() => {
-        testApiConnection();
-        elements.productSearch.focus();
-    }, 500);
-
-    // Debug pour développement
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        window.salesDebug = {
-            config,
-            elements,
-            selectedProducts,
-            searchProducts,
-            testApi: testApiConnection,
-            clearCart: () => {
-                selectedProducts = {};
-                renderSelectedItems();
-                updateTotals();
+                }).join('');
             }
-        };
-        console.log('🛠️ Debug: window.salesDebug disponible');
-    }
-});
+            this.elements.productResults.style.display = 'block';
+            this.state.selectedIndex = -1;
+        },
+
+        _renderSelectedItems() {
+            const products = Object.values(this.state.selectedProducts);
+            if (products.length === 0) {
+                this.elements.selectedItemsContainer.innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Aucun produit sélectionné. Utilisez la recherche ci-dessus pour ajouter des produits.
+                    </div>`;
+                return;
+            }
+
+            this.elements.selectedItemsContainer.innerHTML = products.map(product => {
+                const maxQuantity = parseInt(product.quantity || 0);
+                const itemTotal = Math.round(product.unit_price * product.selected_quantity);
+                return `
+                    <div class="card mb-3 sale-item" data-product-id="${product.id}">
+                        <div class="card-body">
+                            <div class="row align-items-end">
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted">Produit</label>
+                                    <h6 class="mb-1 product-name">${product.name}</h6>
+                                    <small class="text-muted d-block">Stock: <span class="stock-quantity">${maxQuantity}</span></small>
+                                    <input type="hidden" name="items[${product.id}][product_id]" value="${product.id}">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="unit_price-${product.id}" class="form-label small text-muted">P.U.</label>
+                                    <input type="number" id="unit_price-${product.id}" name="items[${product.id}][unit_price]" class="form-control unit-price-input" min="0" step="0.01" value="${product.unit_price}">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="qty-${product.id}" class="form-label small text-muted">Quantité</label>
+                                    <input type="number" id="qty-${product.id}" name="items[${product.id}][quantity]" class="form-control quantity-input" min="1" max="${maxQuantity}" value="${product.selected_quantity}">
+                                    <div class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted">Total</label>
+                                    <div class="form-control-plaintext fw-bold item-total">${itemTotal} FCFA</div>
+                                </div>
+                                <div class="col-md-2 text-end">
+                                    <button type="button" class="btn btn-danger btn-sm remove-item">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+        },
+
+        _updateTotals() {
+            const subtotal = Object.values(this.state.selectedProducts).reduce((sum, p) => sum + (p.unit_price * p.selected_quantity), 0);
+            const discountPercentage = parseFloat(this.elements.discountInput.value) || 0;
+            const applyTax = this.elements.taxCheckbox.checked;
+            const taxPercentage = applyTax ? (parseFloat(this.elements.taxInput.value) || 0) : 0;
+
+            const discountAmount = subtotal * (discountPercentage / 100);
+            const subtotalAfterDiscount = subtotal - discountAmount;
+            const taxAmount = applyTax ? (subtotalAfterDiscount * (taxPercentage / 100)) : 0;
+            const total = subtotalAfterDiscount + taxAmount;
+
+            this.elements.subtotal.textContent = `${Math.round(subtotal)} FCFA`;
+            this.elements.discountAmount.textContent = `${Math.round(discountAmount)} FCFA`;
+            this.elements.subtotalAfterDiscount.textContent = `${Math.round(subtotalAfterDiscount)} FCFA`;
+
+            if (applyTax && taxAmount > 0) {
+                this.elements.taxRow.style.display = 'flex';
+                this.elements.taxRate.textContent = taxPercentage.toFixed(2);
+                this.elements.taxAmount.textContent = `${Math.round(taxAmount)} FCFA`;
+                this.elements.totalLabel.textContent = 'Total TTC:';
+            } else {
+                this.elements.taxRow.style.display = 'none';
+                this.elements.totalLabel.textContent = 'Total:';
+            }
+
+            this.elements.total.textContent = `${Math.round(total)} FCFA`;
+            this.elements.submitBtn.disabled = Object.keys(this.state.selectedProducts).length === 0;
+        },
+
+        _updateDesignation() {
+            const productNames = Object.values(this.state.selectedProducts).map(p => p.name);
+            if (productNames.length === 0) {
+                this.elements.notesField.value = '';
+            } else if (productNames.length <= 3) {
+                this.elements.notesField.value = productNames.join(', ');
+            } else {
+                this.elements.notesField.value = `${productNames.slice(0, 3).join(', ')} et ${productNames.length - 3} autre(s)`;
+            }
+        },
+
+        _clearSearch() {
+            this.elements.productSearch.value = '';
+            this._clearSearchResults();
+            setTimeout(() => this.elements.productSearch.focus(), 100);
+        },
+
+        _clearSearchResults() {
+            this.elements.productResults.innerHTML = '';
+            this.elements.productResults.style.display = 'none';
+            this.state.selectedIndex = -1;
+        },
+
+        _initializeTaxSection() {
+            if (this.elements.taxCheckbox.checked) {
+                this.elements.taxSection.style.display = 'block';
+                this.elements.taxInput.disabled = false;
+            }
+        },
+
+        _exposeDebugUtils() {
+            if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+                window.salesDebug = {
+                    config: this.config,
+                    state: this.state,
+                    elements: this.elements,
+                    app: this
+                };
+                console.log('🛠️ Debug: window.salesDebug disponible');
+            }
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        SaleCreator.init({
+            searchUrl: '{{ route("sales.searchProducts") }}',
+            testApiUrl: '{{ route("sales.testApi") }}',
+            csrfToken: '{{ csrf_token() }}',
+            minSearchLength: 1,
+            searchDelay: 300,
+            maxResults: 15
+        });
+    });
+
+})();
 </script>
 
-@endsection@extends('layouts.app')
+@endsection

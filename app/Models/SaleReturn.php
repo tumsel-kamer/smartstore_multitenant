@@ -1,48 +1,60 @@
 <?php
 
+// App/Models/SaleReturn.php
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SaleReturn extends Model
 {
     use HasFactory;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'sale_id',
-        'sale_item_id',
+        'sale_item_id', 
         'product_id',
         'processed_by_user_id',
         'quantity_returned',
         'refund_amount',
         'reason',
-        'status',
+        'status'
     ];
 
-    public function sale(): BelongsTo
+    protected $casts = [
+        'refund_amount' => 'decimal:2',
+        'quantity_returned' => 'integer'
+    ];
+
+    // Relations
+    public function sale()
     {
         return $this->belongsTo(Sale::class);
     }
 
-    public function saleItem(): BelongsTo
-    {
-        return $this->belongsTo(SaleItem::class);
-    }
-
-    public function product(): BelongsTo
+    public function product()
     {
         return $this->belongsTo(Product::class);
     }
 
-    public function processedBy(): BelongsTo
+    public function saleItem()
+    {
+        return $this->belongsTo(SaleItem::class);
+    }
+
+    public function processedBy()
     {
         return $this->belongsTo(User::class, 'processed_by_user_id');
+    }
+
+    // Accessors
+    public function getStatusBadgeAttribute()
+    {
+        return match($this->status) {
+            'completed' => '<span class="badge bg-success">Terminé</span>',
+            'pending' => '<span class="badge bg-warning">En attente</span>',
+            'rejected' => '<span class="badge bg-danger">Rejeté</span>',
+            default => '<span class="badge bg-secondary">' . ucfirst($this->status) . '</span>'
+        };
     }
 }

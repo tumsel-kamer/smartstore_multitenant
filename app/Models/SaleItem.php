@@ -14,13 +14,13 @@ class SaleItem extends Model
         'sale_id',
         'product_id',
         'quantity',
-        'price',
+        'unit_price',
         'total_price',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
-        'price' => 'decimal:2',
+        'unit_price' => 'decimal:2',
         'total_price' => 'decimal:2',
     ];
 
@@ -48,7 +48,14 @@ class SaleItem extends Model
         parent::boot();
 
         static::saving(function ($saleItem) {
-            $saleItem->total_price = $saleItem->quantity * $saleItem->price;
+            $saleItem->total_price = $saleItem->quantity * $saleItem->unit_price;
         });
+    }
+
+    // App/Models/SaleItem.php - Ajout de la relation
+    // Ajoutez cette méthode dans votre modèle SaleItem existant
+    public function returns()
+    {
+        return $this->hasMany(SaleReturn::class);
     }
 }
