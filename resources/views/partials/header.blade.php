@@ -3,7 +3,7 @@
     <div class="container-fluid">
         <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ route('dashboard') }}">
             @if ($storeLogo)
-                <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 40px;" class="me-2">
+                <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 50px;" class="me-2">
                 <span>{{ $storeName ?? 'SmartStore' }}</span>
             @else
                 <i class="fas fa-store me-2"></i>{{ $storeName ?? 'SmartStore' }}
@@ -31,8 +31,14 @@
                 </x-nav-dropdown>
 
                 <x-nav-dropdown title="Commandes" icon="fa-dolly" :routes="['orders.*', 'order-returns.*']">
+                    <li><a class="dropdown-item" href="{{ route('orders.create') }}"><i class="fas fa-plus me-2"></i>Créer une commande</a></li>
                     <li><a class="dropdown-item" href="{{ route('orders.index') }}"><i class="fas fa-list me-2"></i>Liste des commandes</a></li>
-                    <li><a class="dropdown-item" href="{{ route('order-returns.index') }}"><i class="fas fa-undo me-2"></i>Gérer les retours</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header"><i class="fas fa-undo me-2"></i>Retours de Commandes</h6></li>
+                    <li><a class="dropdown-item" href="{{ route('order-returns.index') }}"><i class="fas fa-list me-2"></i>Liste des retours</a></li>
+                    <li><a class="dropdown-item" href="{{ route('orders.returns.create') }}"><i class="fas fa-plus me-2"></i>Nouveau retour</a></li>
+                    <li><a class="dropdown-item" href="{{ route('orders.returns.pending') }}"><i class="fas fa-clock me-2"></i>Retours en attente</a></li>
+                    <li><a class="dropdown-item" href="{{ route('orders.returns.reports') }}"><i class="fas fa-chart-line me-2"></i>Rapports sur les retours</a></li>
                 </x-nav-dropdown>
 
                 <x-nav-dropdown title="Produits" icon="fa-box-open" :routes="['products.*', 'categories.*']">

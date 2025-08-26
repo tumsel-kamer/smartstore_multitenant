@@ -1,3 +1,4 @@
+{{-- resources/views/sales/returns/reports.blade.php --}}
 @extends('layouts.app')
 
 @section('title', 'Rapports des retours')
@@ -305,134 +306,149 @@
 </div>
 
 @push('scripts')
-<!-- Chart.js -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<!-- Chart.js - Local -->
+<script src="{{ asset('js/chart.min.js') }}"></script>
 
 <script>
+    // Prepare data for charts
+    const statsData = {
+        completedReturns: {{ $stats['completed_returns'] ?? 0 }},
+        pendingReturns: {{ $stats['pending_returns'] ?? 0 }},
+        rejectedReturns: {{ $stats['rejected_returns'] ?? 0 }}
+    };
+
+    const dailyReturnsData = {
+        labels: [
+            @if(isset($dailyReturns))
+                @foreach($dailyReturns as $daily)
+                    "{{ \Carbon\Carbon::parse($daily->date)->format('d/m') }}",
+                @endforeach
+            @endif
+        ],
+        data: [
+            @if(isset($dailyReturns))
+                @foreach($dailyReturns as $daily)
+                    {{ $daily->count ?? 0 }},
+                @endforeach
+            @endif
+        ]
+    };
+
     // Status Distribution Pie Chart
-    const statusCtx = document.getElementById('statusChart').getContext('2d');
-    const statusChart = new Chart(statusCtx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Terminés', 'En attente', 'Rejetés'],
-            datasets: [{
-                data: [
-                    {{ $stats['completed_returns'] }},
-                    {{ $stats['pending_returns'] }},
-                    {{ $stats['rejected_returns'] }}
-                ],
-                backgroundColor: ['#1cc88a', '#f6c23e', '#e74a3b'],
-                hoverBackgroundColor: ['#17a673', '#f4b619', '#e02d1b'],
-                borderWidth: 0
-            }]
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: false
+    const statusCtx = document.getElementById('statusChart');
+    if (statusCtx) {
+        const statusChart = new Chart(statusCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Terminés', 'En attente', 'Rejetés'],
+                datasets: [{
+                    data: [
+                        statsData.completedReturns,
+                        statsData.pendingReturns,
+                        statsData.rejectedReturns
+                    ],
+                    backgroundColor: ['#1cc88a', '#f6c23e', '#e74a3b'],
+                    hoverBackgroundColor: ['#17a673', '#f4b619', '#e02d1b'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
                 }
             }
-        }
-    });
+        });
+    }
 
     // Daily Trend Line Chart
-    const dailyTrendCtx = document.getElementById('dailyTrendChart').getContext('2d');
-    const dailyTrendChart = new Chart(dailyTrendCtx, {
-        type: 'line',
-        data: {
-            labels: [
-                @foreach($dailyReturns as $daily)
-                    '{{ \Carbon\Carbon::parse($daily->date)->format("d/m") }}',
-                @endforeach
-            ],
-            datasets: [{
-                label: 'Nombre de retours',
-                lineTension: 0.3,
-                backgroundColor: 'rgba(78, 115, 223, 0.05)',
-                borderColor: 'rgba(78, 115, 223, 1)',
-                pointRadius: 3,
-                pointBackgroundColor: 'rgba(78, 115, 223, 1)',
-                pointBorderColor: 'rgba(78, 115, 223, 1)',
-                pointHoverRadius: 3,
-                pointHoverBackgroundColor: 'rgba(78, 115, 223, 1)',
-                pointHoverBorderColor: 'rgba(78, 115, 223, 1)',
-                pointHitRadius: 10,
-                pointBorderWidth: 2,
-                data: [
-                    @foreach($dailyReturns as $daily)
-                        {{ $daily->count }},
-                    @endforeach
-                ]
-            }]
-        },
-        options: {
-            maintainAspectRatio: false,
-            layout: {
-                padding: {
-                    left: 10,
-                    right: 25,
-                    top: 25,
-                    bottom: 0
-                }
+    const dailyTrendCtx = document.getElementById('dailyTrendChart');
+    if (dailyTrendCtx) {
+        const dailyTrendChart = new Chart(dailyTrendCtx, {
+            type: 'line',
+            data: {
+                labels: dailyReturnsData.labels,
+                datasets: [{
+                    label: 'Nombre de retours',
+                    tension: 0.3,
+                    backgroundColor: 'rgba(78, 115, 223, 0.05)',
+                    borderColor: 'rgba(78, 115, 223, 1)',
+                    pointRadius: 3,
+                    pointBackgroundColor: 'rgba(78, 115, 223, 1)',
+                    pointBorderColor: 'rgba(78, 115, 223, 1)',
+                    pointHoverRadius: 3,
+                    pointHoverBackgroundColor: 'rgba(78, 115, 223, 1)',
+                    pointHoverBorderColor: 'rgba(78, 115, 223, 1)',
+                    pointHitRadius: 10,
+                    pointBorderWidth: 2,
+                    data: dailyReturnsData.data
+                }]
             },
-            scales: {
-                x: {
-                    time: {
-                        unit: 'day'
-                    },
-                    gridLines: {
-                        display: false,
-                        drawBorder: false
-                    },
-                    ticks: {
-                        maxTicksLimit: 7
+            options: {
+                maintainAspectRatio: false,
+                layout: {
+                    padding: {
+                        left: 10,
+                        right: 25,
+                        top: 25,
+                        bottom: 0
                     }
                 },
-                y: {
-                    ticks: {
-                        maxTicksLimit: 5,
-                        padding: 10,
-                        callback: function(value, index, values) {
-                            return value;
+                scales: {
+                    x: {
+                        grid: {
+                            display: false,
+                            drawBorder: false
+                        },
+                        ticks: {
+                            maxTicksLimit: 7
                         }
                     },
-                    gridLines: {
-                        color: "rgb(234, 236, 244)",
-                        zeroLineColor: "rgb(234, 236, 244)",
-                        drawBorder: false,
-                        borderDash: [2],
-                        zeroLineBorderDash: [2]
+                    y: {
+                        ticks: {
+                            maxTicksLimit: 5,
+                            padding: 10,
+                            callback: function(value) {
+                                return value;
+                            }
+                        },
+                        grid: {
+                            color: "rgb(234, 236, 244)",
+                            drawBorder: false,
+                            borderDash: [2]
+                        }
                     }
-                }
-            },
-            plugins: {
-                legend: {
-                    display: false
                 },
-                tooltip: {
-                    backgroundColor: "rgb(255,255,255)",
-                    bodyColor: "#858796",
-                    titleMarginBottom: 10,
-                    titleColor: '#6e707e',
-                    titleFont: {
-                        size: 14
+                plugins: {
+                    legend: {
+                        display: false
                     },
-                    borderColor: '#dddfeb',
-                    borderWidth: 1,
-                    displayColors: false,
-                    intersect: false,
-                    mode: 'index',
-                    caretPadding: 10,
-                    callbacks: {
-                        label: function(context) {
-                            return 'Retours: ' + context.parsed.y;
+                    tooltip: {
+                        backgroundColor: "rgb(255,255,255)",
+                        bodyColor: "#858796",
+                        titleMarginBottom: 10,
+                        titleColor: '#6e707e',
+                        titleFont: {
+                            size: 14
+                        },
+                        borderColor: '#dddfeb',
+                        borderWidth: 1,
+                        displayColors: false,
+                        intersect: false,
+                        mode: 'index',
+                        caretPadding: 10,
+                        callbacks: {
+                            label: function(context) {
+                                return 'Retours: ' + context.parsed.y;
+                            }
                         }
                     }
                 }
             }
-        }
-    });
+        });
+    }
 
     // Export functionality
     function exportReport(format) {

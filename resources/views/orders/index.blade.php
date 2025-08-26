@@ -416,9 +416,9 @@
                             </td>
                             <td>
                                 <div>
-                                    <strong>{{ $order->customer->name }}</strong>
+                                    <strong>{{ $order->customer?->name ?? 'Client Supprimé' }}</strong>
                                     <br>
-                                    <small class="text-muted">{{ $order->customer->email }}</small>
+                                    <small class="text-muted">{{ $order->customer?->email }}</small>
                                 </div>
                             </td>
                             <td>

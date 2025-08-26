@@ -37,8 +37,8 @@
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <strong>Catégorie</strong>
                             @if($product->category)
-                                <a href="{{ route('categories.show', $product->category) }}" class="text-decoration-none">
-                                    <span class="badge bg-primary">{{ $product->category->name }}</span>
+                                <a href="{{ route('categories.show', $product->category->id) }}" class="text-decoration-none">
+                                    <span class="badge bg-primary">{{ $product->category?->name ?? 'N/A' }}</span>
                                 </a>
                             @else
                                 <span class="text-muted">Non classé</span>
@@ -129,7 +129,7 @@
                                     <td>{{ $movement->quantity_before }}</td>
                                     <td>{{ $movement->quantity_after }}</td>
                                     <td>{{ $movement->reason ?? 'N/A' }}</td>
-                                    <td>{{ $movement->user->name ?? 'Système' }}</td>
+                                    <td>{{ $movement->user?->name ?? 'Système' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

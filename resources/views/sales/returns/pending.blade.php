@@ -1,3 +1,4 @@
+{{-- resources/views/sales/returns/pending.blade.php --}}
 @extends('layouts.app')
 
 @section('title', 'Retours en attente')
@@ -58,6 +59,7 @@
         </div>
     </div>
 
+    <!-- Le reste du contenu reste identique -->
     <!-- Statistics Cards -->
     <div class="row mb-4">
         <div class="col-xl-3 col-md-6 mb-4">
@@ -210,8 +212,8 @@
                                             </a>
                                             
                                             <!-- Approve Button -->
-                                            <form action="{{ route('sales.returns.update-status', $return->id) }}" 
-                                                  method="POST" class="d-inline">
+                                            <form action="{{ route('sales.returns.updateStatus', $return->id) }}" 
+                                                method="POST" class="d-inline">
                                                 @csrf
                                                 @method('PATCH')
                                                 <input type="hidden" name="status" value="completed">
@@ -223,8 +225,8 @@
                                             </form>
                                             
                                             <!-- Reject Button -->
-                                            <form action="{{ route('sales.returns.update-status', $return->id) }}" 
-                                                  method="POST" class="d-inline">
+                                            <form action="{{ route('sales.returns.updateStatus', $return->id) }}" 
+                                                method="POST" class="d-inline">
                                                 @csrf
                                                 @method('PATCH')
                                                 <input type="hidden" name="status" value="rejected">

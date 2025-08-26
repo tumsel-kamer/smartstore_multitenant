@@ -341,12 +341,12 @@
                                 @forelse($recentOrders ?? [] as $order)
                                     @if(is_object($order))
                                         <tr>
-                                            <td>#{{ $order->order_number }}</td>
-                                            <td>{{ $order->customer->name ?? 'Client inconnu' }}</td>
+                                            <td>#{{ $order->order_number ?? $order->id }}</td>
+                                            <td>{{ $order->customer?->name ?? 'Client inconnu' }}</td>
                                             <td>{{ format_currency($order->total_amount) }}</td>
                                             <td>
-                                                <span class="badge bg-{{ $order->status === 'delivered' ? 'success' : 'warning' }}">
-                                                    {{ $order->status }}
+                                                <span class="badge {{ $order->status->badgeClass() }}">
+                                                    {{ $order->status->label() }}
                                                 </span>
                                             </td>
                                             <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>

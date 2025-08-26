@@ -120,8 +120,8 @@
                                                             <i class="fas fa-box text-primary"></i>
                                                         </div>
                                                         <div>
-                                                            <div class="fw-bold">{{ $item->product->name }}</div>
-                                                            @if($item->product->sku)
+                                                            <div class="fw-bold">{{ $item->product?->name ?? 'Produit supprimé' }}</div>
+                                                            @if($item->product?->sku)
                                                                 <small class="text-muted">SKU: {{ $item->product->sku }}</small>
                                                             @endif
                                                         </div>

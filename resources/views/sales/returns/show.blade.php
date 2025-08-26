@@ -31,14 +31,14 @@
                                 <tr>
                                     <th>Vente associée:</th>
                                     <td>
-                                        <a href="{{ route('sales.show', $return->sale) }}" class="text-decoration-none">
-                                            #{{ $return->sale->id }}
+                                        <a href="{{ $return->sale ? route('sales.show', $return->sale) : '#' }}" class="text-decoration-none {{ !$return->sale ? 'disabled' : '' }}">
+                                            #{{ $return->sale?->id ?? 'N/A' }}
                                         </a>
                                     </td>
                                 </tr>
                                 <tr>
                                     <th>Produit:</th>
-                                    <td>{{ $return->product->name }}</td>
+                                    <td>{{ $return->product?->name ?? 'Produit supprimé' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Quantité retournée:</th>
@@ -54,29 +54,15 @@
                                 </tr>
                                 <tr>
                                     <th>Statut:</th>
-                                    <td>
-                                        @switch($return->status)
-                                            @case('completed')
-                                                <span class="badge bg-success">Terminé</span>
-                                                @break
-                                            @case('pending')
-                                                <span class="badge bg-warning">En attente</span>
-                                                @break
-                                            @case('rejected')
-                                                <span class="badge bg-danger">Rejeté</span>
-                                                @break
-                                            @default
-                                                <span class="badge bg-secondary">{{ $return->status }}</span>
-                                        @endswitch
-                                    </td>
+                                    <td><span class="badge {{ $return->status?->badgeClass() ?? 'bg-secondary' }}">{{ $return->status?->label() ?? 'N/A' }}</span></td>
                                 </tr>
                                 <tr>
                                     <th>Traité par:</th>
-                                    <td>{{ $return->processedBy->name ?? 'N/A' }}</td>
+                                    <td>{{ $return->processedBy?->name ?? 'N/A' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Raison:</th>
-                                    <td>{{ $return->reason }}</td>
+                                    <td>{{ $return->reason ?? 'N/A' }}</td>
                                 </tr>
                             </table>
                         </div>
@@ -93,25 +79,25 @@
                 <div class="card-body">
                     <table class="table table-borderless table-sm">
                         <tr>
-                            <th>Date de vente:</th>
-                            <td>{{ ($return->sale->sale_date ?? $return->sale->created_at)->format('d/m/Y') }}</td>
-                        </tr>
-                        <tr>
                             <th>Total vente:</th>
-                            <td>{{ number_format($return->sale->total_amount, 2) }} FCFA</td>
+                            <td>{{ number_format($return->sale?->total_amount ?? 0, 2) }} FCFA</td>
                         </tr>
                         <tr>
                             <th>Prix unitaire:</th>
-                            <td>{{ number_format($return->saleItem->unit_price, 2) }} FCFA</td>
+                            <td>{{ number_format($return->saleItem?->unit_price ?? 0, 2) }} FCFA</td>
                         </tr>
                         <tr>
                             <th>Quantité vendue:</th>
-                            <td>{{ $return->saleItem->quantity }}</td>
+                            <td>{{ $return->saleItem?->quantity ?? 'N/A' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Date de vente:</th>
+                            <td>{{ ($return->sale?->sale_date ?? $return->sale?->created_at)?->format('d/m/Y') ?? 'N/A' }}</td>
                         </tr>
                     </table>
                     
                     <div class="mt-3">
-                        <a href="{{ route('sales.show', $return->sale) }}" class="btn btn-outline-primary btn-sm w-100">
+                        <a href="{{ $return->sale ? route('sales.show', $return->sale) : '#' }}" class="btn btn-outline-primary btn-sm w-100 {{ !$return->sale ? 'disabled' : '' }}">
                             <i class="fas fa-eye me-2"></i>Voir la vente complète
                         </a>
                     </div>
@@ -120,7 +106,7 @@
         </div>
     </div>
 
-    @if($return->sale->returns->count() > 1)
+    @if($return->sale && $return->sale->returns->count() > 1)
         <div class="row mt-4">
             <div class="col-md-12">
                 <div class="card">
@@ -143,11 +129,11 @@
                                 <tbody>
                                     @foreach($return->sale->returns->where('id', '!=', $return->id) as $otherReturn)
                                         <tr>
-                                            <td>{{ $otherReturn->created_at->format('d/m/Y') }}</td>
-                                            <td>{{ $otherReturn->product->name }}</td>
+                                            <td>{{ $otherReturn->created_at?->format('d/m/Y') ?? 'N/A' }}</td>
+                                            <td>{{ $otherReturn->product?->name ?? 'Produit supprimé' }}</td>
                                             <td>{{ $otherReturn->quantity_returned }}</td>
                                             <td>{{ number_format($otherReturn->refund_amount, 2) }} FCFA</td>
-                                            <td>{{ $otherReturn->reason }}</td>
+                                            <td>{{ $otherReturn->reason ?? 'N/A' }}</td>
                                             <td>
                                                 <a href="{{ route('sales.returns.show', $otherReturn) }}" class="btn btn-outline-info btn-sm">
                                                     <i class="fas fa-eye"></i>

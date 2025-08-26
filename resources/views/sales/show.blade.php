@@ -65,10 +65,10 @@
                                            name="quantity_returned" 
                                            value="{{ old('quantity_returned', $return->quantity_returned) }}"
                                            min="1" 
-                                           max="{{ $return->saleItem->quantity }}"
+                                           max="{{ $return->saleItem?->quantity ?? 1 }}"
                                            required>
                                     <div class="form-text">
-                                        Maximum: {{ $return->saleItem->quantity }} (quantité vendue)
+                                        Maximum: {{ $return->saleItem?->quantity ?? 'N/A' }} (quantité vendue)
                                     </div>
                                     @error('quantity_returned')
                                         <div class="invalid-feedback">{{ $message }}</div>
@@ -90,7 +90,7 @@
                                            step="0.01"
                                            required>
                                     <div class="form-text">
-                                        Prix unitaire: {{ number_format($return->saleItem->unit_price, 2) }} FCFA
+                                        Prix unitaire: {{ number_format($return->saleItem?->unit_price ?? 0, 2) }} FCFA
                                     </div>
                                     @error('refund_amount')
                                         <div class="invalid-feedback">{{ $message }}</div>
@@ -110,13 +110,13 @@
                                             name="status" 
                                             required>
                                         <option value="">Sélectionner un statut</option>
-                                        <option value="pending" {{ old('status', $return->status) == 'pending' ? 'selected' : '' }}>
+                                        <option value="pending" {{ old('status', $return->status->value) == 'pending' ? 'selected' : '' }}>
                                             En attente
                                         </option>
-                                        <option value="completed" {{ old('status', $return->status) == 'completed' ? 'selected' : '' }}>
+                                        <option value="completed" {{ old('status', $return->status->value) == 'completed' ? 'selected' : '' }}>
                                             Terminé
                                         </option>
-                                        <option value="rejected" {{ old('status', $return->status) == 'rejected' ? 'selected' : '' }}>
+                                        <option value="rejected" {{ old('status', $return->status->value) == 'rejected' ? 'selected' : '' }}>
                                             Rejeté
                                         </option>
                                     </select>
@@ -218,8 +218,8 @@
                     <div class="d-flex align-items-center mb-3 p-2 bg-light rounded">
                         <i class="fas fa-box text-primary me-3"></i>
                         <div>
-                            <div class="fw-bold">{{ $return->product->name }}</div>
-                            @if($return->product->sku)
+                            <div class="fw-bold">{{ $return->product?->name ?? 'Produit supprimé' }}</div>
+                            @if($return->product?->sku)
                                 <small class="text-muted">SKU: {{ $return->product->sku }}</small>
                             @endif
                         </div>
@@ -229,28 +229,28 @@
                     <table class="table table-sm table-borderless">
                         <tr>
                             <td class="text-muted">Vente #</td>
-                            <td class="fw-bold">{{ $return->sale->id }}</td>
+                            <td class="fw-bold">{{ $return->sale?->id ?? 'N/A' }}</td>
                         </tr>
                         <tr>
                             <td class="text-muted">Date</td>
-                            <td>{{ ($return->sale->sale_date ?? $return->sale->created_at)->format('d/m/Y') }}</td>
+                            <td>{{ ($return->sale?->sale_date ?? $return->sale?->created_at)?->format('d/m/Y') ?? 'N/A' }}</td>
                         </tr>
                         <tr>
                             <td class="text-muted">Prix unitaire</td>
-                            <td class="fw-bold">{{ number_format($return->saleItem->unit_price, 2) }} FCFA</td>
+                            <td class="fw-bold">{{ number_format($return->saleItem?->unit_price ?? 0, 2) }} FCFA</td>
                         </tr>
                         <tr>
                             <td class="text-muted">Quantité vendue</td>
-                            <td><span class="badge bg-primary">{{ $return->saleItem->quantity }}</span></td>
+                            <td><span class="badge bg-primary">{{ $return->saleItem?->quantity ?? 'N/A' }}</span></td>
                         </tr>
                         <tr>
                             <td class="text-muted">Total ligne</td>
-                            <td class="fw-bold">{{ number_format($return->saleItem->total_price, 2) }} FCFA</td>
+                            <td class="fw-bold">{{ number_format($return->saleItem?->total_price ?? 0, 2) }} FCFA</td>
                         </tr>
                     </table>
 
                     <div class="mt-3">
-                        <a href="{{ route('sales.show', $return->sale) }}" 
+                        <a href="{{ $return->sale ? route('sales.show', $return->sale) : '#' }}" 
                            class="btn btn-outline-primary btn-sm w-100">
                             <i class="fas fa-external-link-alt me-2"></i>Voir la vente complète
                         </a>
@@ -296,7 +296,8 @@
 document.addEventListener('DOMContentLoaded', function() {
     const quantityInput = document.getElementById('quantity_returned');
     const refundAmountInput = document.getElementById('refund_amount');
-    const unitPrice = {{ $return->saleItem->unit_price }};
+    const returnData = document.getElementById('return-data');
+    const unitPrice = parseFloat(returnData.dataset.unitPrice) || 0;
     
     // Auto-calcul du remboursement
     quantityInput.addEventListener('input', function() {
@@ -312,7 +313,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function calculateRefund() {
     const quantity = parseInt(document.getElementById('quantity_returned').value) || 0;
-    const unitPrice = {{ $return->saleItem->unit_price }};
+    const returnData = document.getElementById('return-data');
+    const unitPrice = parseFloat(returnData.dataset.unitPrice) || 0;
     const refundAmount = quantity * unitPrice;
     
     document.getElementById('refund_amount').value = refundAmount.toFixed(2);
