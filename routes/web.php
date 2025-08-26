@@ -114,7 +114,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // GLOBAL Order Returns Routes (MOVED BEFORE orders routes to avoid conflicts)
-    Route::prefix('order-returns')->name('orders.returns.')->group(function () {
+    Route::prefix('order-returns')->name('orders-returns.')->group(function () {
         // Special routes first
         Route::get('create', [OrderReturnController::class, 'createGlobal'])->name('create');
         Route::get('pending', [OrderReturnController::class, 'pending'])->name('pending');
@@ -161,6 +161,39 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/', [OrderReturnController::class, 'store'])->name('store');
             Route::patch('{return}/status', [OrderReturnController::class, 'updateStatus'])->name('updateStatus');
         });
+
+        
+// Add this temporarily to your web.php routes file for debugging
+
+Route::get('/debug-routes', function() {
+    $routeCollection = Route::getRoutes();
+    
+    foreach ($routeCollection as $route) {
+        if (str_contains($route->getName() ?? '', 'orders.returns')) {
+            echo "Route Name: " . $route->getName() . "<br>";
+            echo "Route URI: " . $route->uri() . "<br>";
+            echo "Parameters: " . implode(', ', $route->parameterNames()) . "<br>";
+            echo "Required Parameters: " . count($route->parameterNames()) . "<br><br>";
+        }
+    }
+    
+    return response('Check output above');
+});
+
+// Helper function to safely generate order return routes
+if (!function_exists('safe_order_returns_route')) {
+    function safe_order_returns_route($order = null) {
+        if (!$order || !Route::has('orders.returns.index')) {
+            return '#'; // Return a safe fallback
+        }
+        
+        try {
+            return route('orders.returns.index', $order);
+        } catch (Exception $e) {
+            return '#'; // Return safe fallback on error
+        }
+    }
+}
     });
 
     // Inventory Adjustments

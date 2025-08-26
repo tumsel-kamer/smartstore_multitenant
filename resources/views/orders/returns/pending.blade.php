@@ -396,7 +396,7 @@ function quickAction(returnId, action) {
         const form = document.createElement('form');
         form.method = 'POST';
         // Use the global order returns status update route
-        form.action = `/order-returns/${returnId}/status`;
+        form.action = `/orders/returns/${returnId}/status`;
         
         form.innerHTML = `
             @csrf

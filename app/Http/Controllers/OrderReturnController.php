@@ -15,7 +15,7 @@ class OrderReturnController extends Controller
 {
     /**
      * Display a listing of all order returns (system-wide).
-     * Matches GET /order-returns
+     * Matches GET /order.returns
      */
     public function indexAll(Request $request)
     {
@@ -59,7 +59,7 @@ class OrderReturnController extends Controller
 
     /**
      * Display a listing of all pending order returns.
-     * Matches GET /order-returns/pending
+     * Matches GET /orders/returns/pending
      */
     public function pending(Request $request)
     {
