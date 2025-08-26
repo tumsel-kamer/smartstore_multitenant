@@ -2,20 +2,26 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\OrderReturn;
 use App\Models\Order;
+use App\Models\OrderReturn;
+use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
-class OrderReturnController extends Controller // Fixed: extending Controller instead of ControllerDispatcher
+class OrderReturnController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * Display a listing of all order returns (system-wide).
+     * Matches GET /order-returns
+     */
+    public function indexAll(Request $request)
     {
         $query = OrderReturn::with(['order', 'product', 'processedBy']);
 
-        // Optional filters
+        // Filtering logic
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
@@ -34,23 +40,32 @@ class OrderReturnController extends Controller // Fixed: extending Controller in
 
         $returns = $query->orderBy('created_at', 'desc')->paginate(20);
 
-        // Add statistics for the view
         $stats = $this->getReturnStats();
 
-        return view('order-returns.index', compact('returns', 'stats'));
+        // FIXED: Updated view path to match your file structure
+        return view('orders.returns.index', compact('returns', 'stats'));
     }
 
-    public function indexAll(Request $request)
+    /**
+     * Display a listing of returns for a specific order.
+     * Matches GET /orders/{order}/returns
+     */
+    public function index(Request $request, Order $order)
     {
-        return $this->index($request);
+        $returns = $order->returns()->with(['product', 'processedBy'])->paginate(15);
+        // FIXED: Updated view path - you might need to create this view or use the same one
+        return view('orders.returns.index', compact('order', 'returns'));
     }
 
+    /**
+     * Display a listing of all pending order returns.
+     * Matches GET /order-returns/pending
+     */
     public function pending(Request $request)
     {
         $query = OrderReturn::with(['order', 'product', 'processedBy'])
                           ->where('status', 'pending');
 
-        // Optional filters
         if ($request->filled('order_id')) {
             $query->where('order_id', $request->order_id);
         }
@@ -66,7 +81,8 @@ class OrderReturnController extends Controller // Fixed: extending Controller in
         $returns = $query->orderBy('created_at', 'desc')->paginate(20);
         $stats = $this->getReturnStats();
 
-        return view('order-returns.pending', compact('returns', 'stats'));
+        // FIXED: Updated view path - you might need to create this view
+        return view('orders.returns.pending', compact('returns', 'stats'));
     }
 
     public function createGlobal(Request $request)
@@ -83,7 +99,45 @@ class OrderReturnController extends Controller // Fixed: extending Controller in
             }
         }
 
-        return view('order-returns.create', compact('order', 'returns'));
+        // FIXED: Updated view path
+        return view('orders.returns.create', compact('order', 'returns'));
+    }
+
+    public function bulkAction(Request $request)
+    {
+        $request->validate([
+            'action' => 'required|in:approve,reject,export',
+            'selected_returns' => 'required|string',
+        ]);
+
+        $returnIds = explode(',', $request->selected_returns);
+        $returns = OrderReturn::whereIn('id', $returnIds)->get();
+
+        switch ($request->action) {
+            case 'approve':
+                $returns->each(function ($return) {
+                    $return->update([
+                        'status' => 'approved',
+                        'processed_by' => Auth::id(),
+                        'processed_at' => now(),
+                    ]);
+                });
+                return redirect()->back()->with('success', count($returns) . ' retour(s) approuvé(s).');
+
+            case 'reject':
+                $returns->each(function ($return) {
+                    $return->update([
+                        'status' => 'rejected',
+                        'processed_by' => Auth::id(),
+                        'processed_at' => now(),
+                    ]);
+                });
+                return redirect()->back()->with('success', count($returns) . ' retour(s) rejeté(s).');
+
+            case 'export':
+                // Implement export logic
+                return redirect()->back()->with('success', 'Export en cours...');
+        }
     }
 
     public function create(Request $request)
@@ -100,12 +154,14 @@ class OrderReturnController extends Controller // Fixed: extending Controller in
     public function show(OrderReturn $return)
     {
         $return->load(['order', 'product', 'processedBy']);
-        return view('order-returns.show', compact('return'));
+        // FIXED: Updated view path
+        return view('orders.returns.show', compact('return'));
     }
 
     public function showGlobal(OrderReturn $return)
     {
-        return $this->show($return);
+        $return->load(['order', 'product', 'processedBy']);
+        return view('orders.returns.show', compact('return'));
     }
 
     public function updateStatus(Request $request, OrderReturn $return)
@@ -159,15 +215,14 @@ class OrderReturnController extends Controller // Fixed: extending Controller in
                                              ->where('status', 'completed')->count(),
             'rejected_returns' => OrderReturn::whereBetween('created_at', [$startDate, $endDate])
                                           ->where('status', 'rejected')->count(),
-            'total_refund_amount' => OrderReturn::whereBetween('created_at', [$startDate, $endDate])
-                                             ->where('status', 'completed')
-                                             ->sum('refund_amount'),
+            'total_refund_amount' => $this->calculateTotalRefundAmount($startDate, $endDate),
             'total_items_returned' => OrderReturn::whereBetween('created_at', [$startDate, $endDate])
                                              ->where('status', 'completed')
                                              ->sum('quantity_returned'),
         ];
 
-        return view('order-returns.reports', compact('stats', 'startDate', 'endDate'));
+        // FIXED: Updated view path
+        return view('orders.returns.reports', compact('stats', 'startDate', 'endDate'));
     }
 
     public function getOrderDetails($orderId)
@@ -213,6 +268,49 @@ class OrderReturnController extends Controller // Fixed: extending Controller in
     }
 
     /**
+     * Calculate total refund amount for completed returns within a date range
+     */
+    private function calculateTotalRefundAmount($startDate = null, $endDate = null)
+    {
+        $query = OrderReturn::with(['order.items'])
+            ->where('status', 'completed');
+
+        if ($startDate && $endDate) {
+            $query->whereBetween('created_at', [$startDate, $endDate]);
+        }
+
+        $completedReturns = $query->get();
+        
+        $totalRefundAmount = 0;
+
+        foreach ($completedReturns as $return) {
+            // Find the corresponding order item to get the unit price
+            $orderItem = $return->order->items->where('product_id', $return->product_id)->first();
+            
+            if ($orderItem) {
+                $refundAmount = $return->quantity_returned * $orderItem->unit_price;
+                $totalRefundAmount += $refundAmount;
+            }
+        }
+
+        return $totalRefundAmount;
+    }
+
+    /**
+     * Calculate refund amount for a specific return
+     */
+    private function calculateRefundAmountForReturn(OrderReturn $return)
+    {
+        $orderItem = $return->order->items->where('product_id', $return->product_id)->first();
+        
+        if (!$orderItem) {
+            return 0;
+        }
+
+        return $return->quantity_returned * $orderItem->unit_price;
+    }
+
+    /**
      * Extract common statistics logic to avoid duplication
      */
     private function getReturnStats(): array
@@ -222,7 +320,7 @@ class OrderReturnController extends Controller // Fixed: extending Controller in
             'pending_returns' => OrderReturn::where('status', 'pending')->count(),
             'completed_returns' => OrderReturn::where('status', 'completed')->count(),
             'rejected_returns' => OrderReturn::where('status', 'rejected')->count(),
-            'total_refund_amount' => OrderReturn::where('status', 'completed')->sum('refund_amount'),
+            'total_refund_amount' => $this->calculateTotalRefundAmount(),
             'returns_this_month' => OrderReturn::whereMonth('created_at', now()->month)
                                             ->whereYear('created_at', now()->year)
                                             ->count(),

@@ -113,25 +113,28 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
     });
 
+    // GLOBAL Order Returns Routes (MOVED BEFORE orders routes to avoid conflicts)
+    Route::prefix('order-returns')->name('orders.returns.')->group(function () {
+        // Special routes first
+        Route::get('create', [OrderReturnController::class, 'createGlobal'])->name('create');
+        Route::get('pending', [OrderReturnController::class, 'pending'])->name('pending');
+        Route::get('reports', [OrderReturnController::class, 'reports'])->name('reports');
+        Route::post('bulk-action', [OrderReturnController::class, 'bulkAction'])->name('bulk-action');
+        
+        // API routes
+        Route::get('api/statistics', [OrderReturnController::class, 'getReturnStatistics'])->name('api.statistics');
+        
+        // CRUD routes
+        Route::get('/', [OrderReturnController::class, 'indexAll'])->name('index');
+        Route::post('/', [OrderReturnController::class, 'storeGlobal'])->name('store');
+        Route::get('{return}', [OrderReturnController::class, 'showGlobal'])->name('show-global');
+        Route::patch('{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('updateStatus-global');
+    });
+
     // Order Routes
     Route::prefix('orders')->name('orders.')->group(function () {
         // Special routes first
         Route::get('export', [OrderController::class, 'export'])->name('export');
-
-        // Order Returns (nested)
-        Route::prefix('returns')->name('returns.')->group(function () {
-            // Special routes first
-            Route::get('create', [OrderReturnController::class, 'createGlobal'])->name('create');
-            Route::get('pending', [OrderReturnController::class, 'pending'])->name('pending');
-            Route::get('reports', [OrderReturnController::class, 'reports'])->name('reports');
-            
-            // API routes
-            Route::get('api/statistics', [OrderReturnController::class, 'getReturnStatistics'])->name('api.statistics');
-            
-            // CRUD routes
-            Route::get('/', [OrderReturnController::class, 'indexAll'])->name('index');
-            Route::post('/', [OrderReturnController::class, 'storeGlobal'])->name('store');
-        });
 
         // Order details route (used by returns)
         Route::get('{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('details');
@@ -150,24 +153,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('{order}/cancel', [OrderController::class, 'cancel'])->name('cancel');
         Route::get('{order}/print', [OrderController::class, 'print'])->name('print');
         Route::post('{order}/email', [OrderController::class, 'email'])->name('email');
-    });
 
-    // Order-specific return routes (nested under specific order)
-    Route::prefix('orders/{order}/returns')->name('orders.returns.')->group(function() {
-        Route::get('/', [OrderReturnController::class, 'index'])->name('index');
-        Route::get('{return}', [OrderReturnController::class, 'show'])->name('show');
-        Route::post('/', [OrderReturnController::class, 'store'])->name('store');
-        Route::patch('{return}/status', [OrderReturnController::class, 'updateStatus'])->name('updateStatus');
-    });
-
-    // Global Order Returns (for backward compatibility)
-    Route::prefix('order-returns')->name('order-returns.')->group(function () {
-        Route::get('/', [OrderReturnController::class, 'indexAll'])->name('index');
-        Route::get('create', [OrderReturnController::class, 'create'])->name('create');
-        Route::post('/', [OrderReturnController::class, 'store'])->name('store');
-        Route::get('{return}', [OrderReturnController::class, 'showGlobal'])->name('show');
-        Route::patch('{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('updateStatus');
-        Route::get('order/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('getOrderDetails');
+        // Order-specific return routes (nested under specific order)
+        Route::prefix('{order}/returns')->name('returns.')->group(function() {
+            Route::get('/', [OrderReturnController::class, 'index'])->name('index');
+            Route::get('{return}', [OrderReturnController::class, 'show'])->name('show');
+            Route::post('/', [OrderReturnController::class, 'store'])->name('store');
+            Route::patch('{return}/status', [OrderReturnController::class, 'updateStatus'])->name('updateStatus');
+        });
     });
 
     // Inventory Adjustments

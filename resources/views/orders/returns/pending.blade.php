@@ -281,7 +281,8 @@
                                         </td>
                                         <td>
                                             <div class="btn-group btn-group-sm" role="group">
-                                                <a href="{{ route('orders.returns.show', ['order' => $return->order_id, 'return' => $return->id]) }}" 
+                                                {{-- Use the global order returns show route --}}
+                                                <a href="{{ route('orders.returns.show-global', $return) }}" 
                                                    class="btn btn-outline-primary" title="Voir les détails">
                                                     <i class="fas fa-eye"></i>
                                                 </a>
@@ -394,7 +395,8 @@ function quickAction(returnId, action) {
     if (confirm(messages[action])) {
         const form = document.createElement('form');
         form.method = 'POST';
-        form.action = `/orders/returns/${returnId}/status`;
+        // Use the global order returns status update route
+        form.action = `/order-returns/${returnId}/status`;
         
         form.innerHTML = `
             @csrf
