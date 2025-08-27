@@ -14,6 +14,7 @@ use App\Http\Controllers\{
     SaleController,
     SaleReturnController,
     ExpenseController,
+    ExpenseCategoryController,
     CategoryController,
     Auth\AuthenticatedSessionController,
     Auth\RegisteredUserController
@@ -114,7 +115,46 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
     });
 
-    Route::resource('expenses', ExpenseController::class);
+    // Routes pour les dépenses (à ajouter dans la section AUTHENTICATED ROUTES)
+    Route::prefix('expenses')->name('expenses.')->group(function () {
+        // Routes spéciales d'abord
+        Route::get('reports/monthly', [ExpenseController::class, 'monthlyReport'])->name('reports.monthly');
+        Route::get('reports/category', [ExpenseController::class, 'categoryReport'])->name('reports.category');
+        Route::get('reports/yearly', [ExpenseController::class, 'yearlyReport'])->name('reports.yearly');
+        
+        // Routes d'export
+        Route::get('export/excel', [ExpenseController::class, 'exportExcel'])->name('export.excel');
+        Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
+        
+        // Routes API
+        Route::get('api/stats', [ExpenseController::class, 'getStats'])->name('api.stats');
+        
+        // Routes CRUD
+        Route::get('/', [ExpenseController::class, 'index'])->name('index');
+        Route::get('create', [ExpenseController::class, 'create'])->name('create');
+        Route::post('/', [ExpenseController::class, 'store'])->name('store');
+        Route::get('{expense}', [ExpenseController::class, 'show'])->name('show');
+        Route::get('{expense}/edit', [ExpenseController::class, 'edit'])->name('edit');
+        Route::put('{expense}', [ExpenseController::class, 'update'])->name('update');
+        Route::delete('{expense}', [ExpenseController::class, 'destroy'])->name('destroy');
+    });
+
+    // Routes pour les catégories de dépenses
+    Route::prefix('expense-categories')->name('expense-categories.')->group(function () {
+        // Routes spéciales
+        Route::patch('{expenseCategory}/toggle-status', [ExpenseCategoryController::class, 'toggleStatus'])->name('toggle-status');
+        Route::get('api', [ExpenseCategoryController::class, 'apiIndex'])->name('api.index');
+        Route::get('{expenseCategory}/stats', [ExpenseCategoryController::class, 'getStats'])->name('stats');
+        
+        // Routes CRUD
+        Route::get('/', [ExpenseCategoryController::class, 'index'])->name('index');
+        Route::get('create', [ExpenseCategoryController::class, 'create'])->name('create');
+        Route::post('/', [ExpenseCategoryController::class, 'store'])->name('store');
+        Route::get('{expenseCategory}', [ExpenseCategoryController::class, 'show'])->name('show');
+        Route::get('{expenseCategory}/edit', [ExpenseCategoryController::class, 'edit'])->name('edit');
+        Route::put('{expenseCategory}', [ExpenseCategoryController::class, 'update'])->name('update');
+        Route::delete('{expenseCategory}', [ExpenseCategoryController::class, 'destroy'])->name('destroy');
+    });
 
     // GLOBAL Order Returns Routes (MOVED BEFORE orders routes to avoid conflicts)
     Route::prefix('order-returns')->name('orders-returns.')->group(function () {

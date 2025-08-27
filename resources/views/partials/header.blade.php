@@ -63,12 +63,20 @@
                     </li>
                 </x-nav-dropdown>
 
-                <li class="nav-item">
-                    <a class="nav-link" href="{{ route('expenses.index') }}">
-                        <i class="fas fa-wallet"></i> Dépenses
-                    </a>
-                </li>
-
+                <x-nav-dropdown title="Dépenses" icon="fa-wallet" :routes="['expenses.*', 'expense-categories.*']">
+                    <li><a class="dropdown-item" href="{{ route('expenses.create') }}"><i class="fas fa-plus me-2"></i>Ajouter une dépense</a></li>
+                    <li><a class="dropdown-item" href="{{ route('expenses.index') }}"><i class="fas fa-list me-2"></i>Liste des dépenses</a></li>
+                    <li><a class="dropdown-item" href="{{ route('expense-categories.index') }}"><i class="fas fa-tags me-2"></i>Catégories de dépenses</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header"><i class="fas fa-chart-bar me-2"></i>Rapports et Analyses</h6></li>
+                    <li><a class="dropdown-item" href="{{ route('expenses.reports.monthly') }}"><i class="fas fa-calendar me-2"></i>Rapport mensuel</a></li>
+                    <li><a class="dropdown-item" href="{{ route('expenses.reports.category') }}"><i class="fas fa-pie-chart me-2"></i>Par catégorie</a></li>
+                    <li><a class="dropdown-item" href="{{ route('expenses.reports.yearly') }}"><i class="fas fa-chart-line me-2"></i>Analyse annuelle</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header"><i class="fas fa-file-export me-2"></i>Export</h6></li>
+                    <li><a class="dropdown-item" href="{{ route('expenses.export.excel') }}"><i class="fas fa-file-excel me-2"></i>Exporter Excel</a></li>
+                    <li><a class="dropdown-item" href="{{ route('expenses.export.pdf') }}"><i class="fas fa-file-pdf me-2"></i>Exporter PDF</a></li>
+                </x-nav-dropdown>
 
                 <li class="nav-item">
                     <a class="nav-link {{ Route::is('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">

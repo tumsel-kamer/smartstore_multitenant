@@ -1,6 +1,8 @@
 @extends('layouts.app')
 
 @push('styles')
+<!-- SweetAlert2 CSS local -->
+<link href="{{ asset('css/sweetalert2.min.css') }}" rel="stylesheet">
 <style>
     .table th a .fa-sort-up,
     .table th a .fa-sort-down {
@@ -94,13 +96,16 @@
                                 <td>{{ $product->quantity }}</td>
                                 <td>{{ $product->stock_entry_date ? \Carbon\Carbon::parse($product->stock_entry_date)->format('d/m/Y') : 'N/A' }}</td>
                                 <td class="text-end">
-                                    <form action="{{ route('products.destroy', $product) }}" method="POST" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce produit ?');">
+                                    <div class="btn-group">
                                         <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-info" title="Voir"><i class="fas fa-eye"></i></a>
                                         <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-warning" title="Modifier"><i class="fas fa-edit"></i></a>
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-danger" title="Supprimer"><i class="fas fa-trash"></i></button>
-                                    </form>
+                                        <button type="button" class="btn btn-sm btn-danger delete-product-btn"
+                                                data-product-name="{{ e($product->name) }}"
+                                                data-delete-url="{{ route('products.destroy', $product) }}"
+                                                title="Supprimer">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -113,4 +118,69 @@
             </div>
         </div>
         <x-pagination-links :paginator="$products" />
+    </div>
+</div>
 @endsection
+
+@push('scripts')
+<!-- SweetAlert2 JS local -->
+<script src="{{ asset('js/sweetalert2.min.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const productTable = document.querySelector('.table');
+    if (productTable) {
+        // Utilisation de la délégation d'événements pour une meilleure performance
+        productTable.addEventListener('click', function(event) {
+            const deleteButton = event.target.closest('.delete-product-btn');
+            if (!deleteButton) {
+                return;
+            }
+            
+            event.preventDefault();
+
+            const productName = deleteButton.getAttribute('data-product-name');
+            const deleteUrl = deleteButton.getAttribute('data-delete-url');
+
+            Swal.fire({
+                title: 'Êtes-vous sûr ?',
+                html: `Vous êtes sur le point de supprimer le produit <strong>"${productName}"</strong>.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Oui, supprimer !',
+                cancelButtonText: 'Annuler'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    fetch(deleteUrl, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        }
+                    })
+                    .then(response => response.ok ? response.json() : response.json().then(err => Promise.reject(err)))
+                    .then(data => {
+                        // Supprimer la ligne du tableau de l'interface
+                        deleteButton.closest('tr').remove();
+                        // Afficher une notification de succès
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'success',
+                            title: data.message || 'Produit supprimé.',
+                            showConfirmButton: false,
+                            timer: 3000,
+                            timerProgressBar: true
+                        });
+                    })
+                    .catch(error => {
+                        Swal.fire('Erreur !', error.message || 'Une erreur est survenue lors de la suppression.', 'error');
+                    });
+                }
+            });
+        });
+    }
+});
+</script>
+@endpush

@@ -1,0 +1,43 @@
+.success-alert {
+    border-left: 4px solid #06d6a0;
+    animation: fadeIn 0.5s ease-in;
+    background-color: #d1fae5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.btn-success {
+    background-color: #06d6a0;
+    border-color: #06d6a0;
+}
+
+.btn-success:hover {
+    background-color: #05c48f;
+    border-color: #05c48f;
+}
+
+.card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.card-header {
+    border-radius: 10px 10px 0 0 !important;
+    font-weight: 600;
+}
+
+.form-label {
+    font-weight: 500;
+    color: #495057;
+}
+
+.input-group-text {
+    background-color: #e9ecef;
+    color: #495057;
+}
