@@ -35,4 +35,10 @@
                 <x-input-error for="document_file" class="mt-2" />
             </div>
 
-            <x-button class 
+            <x-button class="mt-4">
+                {{ __('Upload Document') }}
+
+            </x-button>
+        </form>
+    </x-slot>
+</x-action-section>

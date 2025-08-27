@@ -6,12 +6,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 class Expense extends Model
 {
     use HasFactory, SoftDeletes;
 
+    // Expense.php
     protected $fillable = [
+        'user_id', 
         'expense_category_id',
         'amount',
         'description',
@@ -31,6 +34,29 @@ class Expense extends Model
         'is_recurring' => 'boolean',
         'tags' => 'array',
     ];
+
+    /**
+     * Scope to filter by current authenticated user
+     */
+    public function scopeForCurrentUser($query)
+    {
+        return $query->where('user_id', auth()->id());
+    }
+
+    /**
+     * Boot the model
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        // Automatically add user_id when creating
+        static::creating(function ($expense) {
+            if (Auth::check()) {
+                $expense->user_id = Auth::id();
+            }
+        });
+    }
 
     /**
      * Relation avec la catégorie de dépenses

@@ -7,6 +7,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 
 class ExpenseController extends Controller
 {
@@ -15,7 +16,8 @@ class ExpenseController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Expense::with(['expenseCategory']);
+        $query = Expense::with(['expenseCategory'])
+            ->where('user_id', auth()->id()); // Filtrer par utilisateur connecté
 
         // Filtres
         if ($request->filled('category')) {
@@ -76,14 +78,19 @@ class ExpenseController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
-        // Add user_id to the request data
+        // Méthode 1: Utiliser l'helper auth()
         $data = $request->all();
-        $data['user_id'] = auth()->id();
+        $data['user_id'] = auth()->id(); // ou auth()->user()->id
 
-        Expense::create($request->all());
+        // Méthode 2: Utiliser la facade Auth (ajoutez use Illuminate\Support\Facades\Auth; en haut)
+        // $data['user_id'] = Auth::id();
 
-        return redirect()->route('expenses.index')
-            ->with('success', 'Dépense ajoutée avec succès.');
+        Expense::create($data);
+
+        // Rediriger avec un flag pour afficher le message de confirmation
+        return redirect()->route('expenses.create')
+            ->with('success', 'Dépense ajoutée avec succès.')
+            ->with('show_confirmation', true);
     }
 
     /**
@@ -91,6 +98,11 @@ class ExpenseController extends Controller
      */
     public function show(Expense $expense)
     {
+        // Vérifier que l'expense appartient à l'utilisateur connecté
+        if ($expense->user_id !== auth()->id()) {
+            abort(403, 'Accès non autorisé.');
+        }
+        
         $expense->load('expenseCategory');
         return view('expenses.show', compact('expense'));
     }
@@ -100,6 +112,11 @@ class ExpenseController extends Controller
      */
     public function edit(Expense $expense)
     {
+        // Vérifier que la dépense appartient à l'utilisateur connecté
+        if ($expense->user_id !== auth()->id()) {
+            abort(403, 'Accès non autorisé.');
+        }
+        
         $categories = ExpenseCategory::active()->orderBy('name')->get();
         return view('expenses.edit', compact('expense', 'categories'));
     }
@@ -123,6 +140,7 @@ class ExpenseController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
+        // Mettre à jour sans changer le user_id
         $expense->update($request->all());
 
         return redirect()->route('expenses.index')
@@ -134,6 +152,11 @@ class ExpenseController extends Controller
      */
     public function destroy(Expense $expense)
     {
+        // Vérifier que l'expense appartient à l'utilisateur connecté
+        if ($expense->user_id !== auth()->id()) {
+            abort(403, 'Accès non autorisé.');
+        }
+        
         $expense->delete();
         
         return redirect()->route('expenses.index')
@@ -231,12 +254,17 @@ class ExpenseController extends Controller
         $yearTotal = array_sum(array_column($monthlyData, 'total'));
         $averageMonthly = $yearTotal / 12;
         
-        // Top catégories pour l'année
-        $topCategories = ExpenseCategory::select('expense_categories.*')
+        // Top catégories pour l'année - FIXED QUERY
+        $topCategories = ExpenseCategory::select([
+                'expense_categories.id',
+                'expense_categories.name',
+                'expense_categories.color',
+                'expense_categories.icon',
+                DB::raw('SUM(expenses.amount) as total_amount')
+            ])
             ->join('expenses', 'expense_categories.id', '=', 'expenses.expense_category_id')
             ->whereYear('expenses.expense_date', $year)
-            ->groupBy('expense_categories.id')
-            ->selectRaw('expense_categories.*, SUM(expenses.amount) as total_amount')
+            ->groupBy('expense_categories.id', 'expense_categories.name', 'expense_categories.color', 'expense_categories.icon')
             ->orderByDesc('total_amount')
             ->take(5)
             ->get();
