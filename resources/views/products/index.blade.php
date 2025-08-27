@@ -30,18 +30,12 @@
         </div>
     </div>
 
-    @if ($message = Session::get('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            {{ $message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
+    @if (session('success'))
+        <x-alert type="success" :message="session('success')" :dismissible="true" />
     @endif
 
-    @if ($message = Session::get('error'))
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            {{ $message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
+    @if (session('error'))
+        <x-alert type="danger" :message="session('error')" :dismissible="true" />
     @endif
 
     <x-filter-bar :action="route('products.index')" :categories="$categories" />
@@ -113,11 +107,5 @@
                 </table>
             </div>
         </div>
-    @if($products->hasPages())
-        <div class="card-footer">
-            <div class="d-flex justify-content-center">
-                {{ $products->appends(request()->query())->links('pagination::bootstrap-4', ['class' => 'pagination-sm']) }}
-            </div>
-        </div>
-    @endif
+        <x-pagination-links :paginator="$products" />
 @endsection

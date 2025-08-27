@@ -13,6 +13,7 @@ use App\Http\Controllers\{
     OrderReturnController,
     SaleController,
     SaleReturnController,
+    ExpenseController,
     CategoryController,
     Auth\AuthenticatedSessionController,
     Auth\RegisteredUserController
@@ -113,6 +114,8 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
     });
 
+    Route::resource('expenses', ExpenseController::class);
+
     // GLOBAL Order Returns Routes (MOVED BEFORE orders routes to avoid conflicts)
     Route::prefix('order-returns')->name('orders-returns.')->group(function () {
         // Special routes first
@@ -163,42 +166,42 @@ Route::middleware(['auth'])->group(function () {
         });
 
         
-// Add this temporarily to your web.php routes file for debugging
+    // Add this temporarily to your web.php routes file for debugging
 
-Route::get('/debug-routes', function() {
-    $routeCollection = Route::getRoutes();
-    
-    foreach ($routeCollection as $route) {
-        if (str_contains($route->getName() ?? '', 'orders.returns')) {
-            echo "Route Name: " . $route->getName() . "<br>";
-            echo "Route URI: " . $route->uri() . "<br>";
-            echo "Parameters: " . implode(', ', $route->parameterNames()) . "<br>";
-            echo "Required Parameters: " . count($route->parameterNames()) . "<br><br>";
-        }
-    }
-    
-    return response('Check output above');
-});
-
-// Helper function to safely generate order return routes
-if (!function_exists('safe_order_returns_route')) {
-    function safe_order_returns_route($order = null) {
-        if (!$order || !Route::has('orders.returns.index')) {
-            return '#'; // Return a safe fallback
+    Route::get('/debug-routes', function() {
+        $routeCollection = Route::getRoutes();
+        
+        foreach ($routeCollection as $route) {
+            if (str_contains($route->getName() ?? '', 'orders.returns')) {
+                echo "Route Name: " . $route->getName() . "<br>";
+                echo "Route URI: " . $route->uri() . "<br>";
+                echo "Parameters: " . implode(', ', $route->parameterNames()) . "<br>";
+                echo "Required Parameters: " . count($route->parameterNames()) . "<br><br>";
+            }
         }
         
-        try {
-            return route('orders.returns.index', $order);
-        } catch (Exception $e) {
-            return '#'; // Return safe fallback on error
-        }
-    }
-}
+        return response('Check output above');
     });
 
-    // Inventory Adjustments
-    Route::resource('inventory-adjustments', InventoryAdjustmentController::class)
-        ->only(['create', 'store']);
+    // Helper function to safely generate order return routes
+    if (!function_exists('safe_order_returns_route')) {
+        function safe_order_returns_route($order = null) {
+            if (!$order || !Route::has('orders.returns.index')) {
+                return '#'; // Return a safe fallback
+            }
+            
+            try {
+                return route('orders.returns.index', $order);
+            } catch (Exception $e) {
+                return '#'; // Return safe fallback on error
+            }
+        }
+    }
+});
+
+// Inventory Adjustments
+Route::resource('inventory-adjustments', InventoryAdjustmentController::class)
+    ->only(['create', 'store']);
 
     // Customer Routes
     Route::prefix('customers')->name('customers.')->group(function () {

@@ -463,14 +463,7 @@
         </div>
         
         <!-- Pagination -->
-        <div class="card-footer d-flex justify-content-between align-items-center">
-            <div>
-                <small class="text-muted">Affichage de {{ $orders->firstItem() }} à {{ $orders->lastItem() }} sur {{ $orders->total() }} résultats</small>
-            </div>
-            <nav>
-                {{ $orders->links() }}
-            </nav>
-        </div>
+        <x-pagination-links :paginator="$orders" />
     </div>
 </div>
 

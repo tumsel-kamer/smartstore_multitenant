@@ -64,6 +64,13 @@
                 </x-nav-dropdown>
 
                 <li class="nav-item">
+                    <a class="nav-link" href="{{ route('expenses.index') }}">
+                        <i class="fas fa-wallet"></i> Dépenses
+                    </a>
+                </li>
+
+
+                <li class="nav-item">
                     <a class="nav-link {{ Route::is('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">
                         <i class="fas fa-chart-bar me-1"></i>Rapports
                     </a>
