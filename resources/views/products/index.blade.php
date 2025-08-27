@@ -31,7 +31,12 @@
     </div>
 
     @if (session('success'))
-        <x-alert type="success" :message="session('success')" :dismissible="true" />
+        <x-alert type="success" :dismissible="true">
+            <h4 class="alert-heading">Opération réussie !</h4>
+            <p>{{ session('success') }}</p>
+            <hr>
+            <p class="mb-0">Vous pouvez continuer à gérer vos produits ou retourner au <a href="{{ route('dashboard') }}" class="alert-link">tableau de bord</a>.</p>
+        </x-alert>
     @endif
 
     @if (session('error'))

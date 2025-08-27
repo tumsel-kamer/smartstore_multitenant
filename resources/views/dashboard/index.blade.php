@@ -314,56 +314,46 @@
     {{-- Recent Orders --}}
     <div class="row">
         <div class="col-12">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">
-                        <i class="fas fa-list-alt me-2"></i>Commandes Récentes
-                    </h6>
+            <x-card class="mb-4">
+                <x-slot name="title">
+                    <i class="fas fa-list-alt me-2"></i>Commandes Récentes
+                </x-slot>
+
+                <x-slot name="actions">
                     @if(Route::has('orders.index'))
-                        <a href="{{ route('orders.index') }}" class="btn btn-sm btn-primary">
-                            Voir toutes
-                        </a>
+                        <a href="{{ route('orders.index') }}" class="btn btn-sm btn-primary">Voir toutes</a>
                     @endif
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>N° Commande</th>
-                                    <th>Client</th>
-                                    <th>Montant</th>
-                                    <th>Statut</th>
-                                    <th>Date</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($recentOrders ?? [] as $order)
-                                    @if(is_object($order))
-                                        <tr>
-                                            <td>#{{ $order->order_number ?? $order->id }}</td>
-                                            <td>{{ $order->customer?->name ?? 'Client inconnu' }}</td>
-                                            <td>{{ format_currency($order->total_amount) }}</td>
-                                            <td>
-                                                <span class="badge {{ $order->status->badgeClass() }}">
-                                                    {{ $order->status->label() }}
-                                                </span>
-                                            </td>
-                                            <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
-                                        </tr>
-                                    @endif
-                                @empty
+                </x-slot>
+
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>N° Commande</th>
+                                <th>Client</th>
+                                <th>Montant</th>
+                                <th>Statut</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($recentOrders ?? [] as $order)
+                                @if(is_object($order))
                                     <tr>
-                                        <td colspan="5" class="text-center text-muted py-4">
-                                            Aucune commande récente
-                                        </td>
+                                        <td>#{{ $order->order_number ?? $order->id }}</td>
+                                        <td>{{ $order->customer?->name ?? 'Client inconnu' }}</td>
+                                        <td>{{ format_currency($order->total_amount) }}</td>
+                                        <td><span class="badge {{ $order->status->badgeClass() }}">{{ $order->status->label() }}</span></td>
+                                        <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
                                     </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                                @endif
+                            @empty
+                                <tr><td colspan="5" class="text-center text-muted py-4">Aucune commande récente</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
-            </div>
+            </x-card>
         </div>
     </div>
 </div>

@@ -294,23 +294,18 @@
 </div>
 
 <!-- Confirmation Modal -->
-<div class="modal fade" id="confirmationModal" tabindex="-1" aria-labelledby="confirmationModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="confirmationModalLabel"><i class="fas fa-exclamation-triangle text-warning me-2"></i>Confirmer la création</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        Voulez-vous vraiment créer ces retours ? Cette action mettra à jour le stock et ne peut pas être annulée.
-      </div>
-      <div class="modal-footer">
+<x-modal id="confirmationModal">
+    <x-slot name="title">
+        <i class="fas fa-exclamation-triangle text-warning me-2"></i>Confirmer la création
+    </x-slot>
+
+    Voulez-vous vraiment créer ces retours ? Cette action mettra à jour le stock et ne peut pas être annulée.
+
+    <x-slot name="footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
         <button type="button" class="btn btn-primary" id="confirm-return-creation-btn">Confirmer et Créer</button>
-      </div>
-    </div>
-  </div>
-</div>
+    </x-slot>
+</x-modal>
 
 @push('scripts')
 <script>

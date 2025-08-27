@@ -469,17 +469,12 @@
 
 <!-- Modal de Détail de Commande -->
 @if(isset($orderDetail))
-<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-file-invoice me-2"></i>
-                    Détails de la Commande #{{ $orderDetail->order_number }}
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
+<x-modal id="orderDetailModal" size="modal-xl">
+    <x-slot name="title">
+        <i class="fas fa-file-invoice me-2"></i>
+        Détails de la Commande #{{ $orderDetail->order_number }}
+    </x-slot>
+
                 <div class="row">
                     <!-- Informations client -->
                     <div class="col-md-6">
@@ -584,8 +579,7 @@
                         </div>
                     </div>
                 </div>
-            </div>
-            <div class="modal-footer">
+    <x-slot name="footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
                 <a href="{{ route('orders.print', $orderDetail->id) }}" class="btn btn-primary">
                     <i class="fas fa-print me-1"></i>
@@ -595,10 +589,8 @@
                     <i class="fas fa-envelope me-1"></i>
                     Envoyer par email
                 </a>
-            </div>
-        </div>
-    </div>
-</div>
+    </x-slot>
+</x-modal>
 @endif
 @endsection
 
