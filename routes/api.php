@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Banking\BankAccountApiController;
 
 /*
 |--------------------------------------------------------------------------
@@ -16,4 +17,27 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
+});
+
+Route::middleware(['auth:sanctum'])->group(function () {
+    
+    // API Banking routes
+    Route::prefix('banking')->name('api.banking.')->group(function () {
+        
+        // Bank Accounts API
+        Route::prefix('accounts')->name('accounts.')->group(function () {
+            Route::get('/', [BankAccountApiController::class, 'index'])->name('index');
+            Route::post('/', [BankAccountApiController::class, 'store'])->name('store');
+            Route::get('/stats', [BankAccountApiController::class, 'getStats'])->name('stats');
+            Route::get('/{account}', [BankAccountApiController::class, 'show'])->name('show');
+            Route::put('/{account}', [BankAccountApiController::class, 'update'])->name('update');
+            Route::delete('/{account}', [BankAccountApiController::class, 'destroy'])->name('destroy');
+            
+            // Actions spécifiques
+            Route::get('/{account}/balance', [BankAccountApiController::class, 'getBalance'])->name('balance');
+            Route::patch('/{account}/toggle-status', [BankAccountApiController::class, 'toggleStatus'])->name('toggle-status');
+        });
+        
+    });
+    
 });

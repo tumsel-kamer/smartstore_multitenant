@@ -7,6 +7,7 @@ use App\Http\View\Composers\AppComposer;
 use App\Http\View\Composers\CustomerFormComposer;
 use App\Http\View\Composers\HeaderComposer;
 use App\Models\Product;
+use Illuminate\Support\Facades\Schema;
 use App\Observers\ProductObserver;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
@@ -27,6 +28,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Pour éviter les erreurs de longueur de clé avec MySQL
+        Schema::defaultStringLength(191);
+        
+        // Partager les données communes avec toutes les vues
+        view()->composer('*', function ($view) {
+            // Variables globales pour les vues si nécessaire
+            $view->with([
+                'storeName' => config('app.store_name', 'SmartStore'),
+                'storeLogo' => config('app.store_logo', null),
+            ]);
+        });
+    
         Product::observe(ProductObserver::class);
 
         // Use a View Composer to share data with specific views.
