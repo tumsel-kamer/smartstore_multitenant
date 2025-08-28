@@ -2,21 +2,55 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Banking\StoreBankAccountRequest;
+use App\Http\Requests\Banking\UpdateBankAccountRequest;
 use App\Models\BankAccount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class BankAccountController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $accounts = BankAccount::withCount('deposits')
-            ->orderBy('is_active', 'desc')
-            ->orderBy('bank_name')
-            ->paginate(15);
-            
-        $totalBalance = BankAccount::where('is_active', true)->sum('current_balance');
-        
+        $query = BankAccount::query();
+
+        // Apply filters based on request parameters
+        if ($request->filled('search')) {
+            $query->where(function($q) use ($request) {
+                $q->where('account_name', 'like', "%{$request->search}%")
+                  ->orWhere('bank_name', 'like', "%{$request->search}%")
+                  ->orWhere('account_number', 'like', "%{$request->search}%");
+            });
+        }
+
+        if ($request->filled('account_type')) {
+            $query->where('account_type', $request->account_type);
+        }
+
+        if ($request->has('status') && $request->status !== '') {
+            $query->where('is_active', $request->status);
+        }
+
+        if ($request->filled('currency')) {
+            $query->where('currency', $request->currency);
+        }
+
+        // Calculate total balance of active accounts based on the current filter
+        $totalBalance = (clone $query)->where('is_active', true)->sum('current_balance');
+
+        // Apply sorting
+        $sort = $request->get('sort', 'is_active');
+        $direction = $request->get('direction', 'desc');
+        $query->orderBy($sort, $direction);
+
+        if ($sort !== 'is_active') {
+            $query->orderBy('is_active', 'desc');
+        }
+        $query->orderBy('bank_name', 'asc');
+
+        $accounts = $query->withCount('deposits')->paginate(15)->withQueryString();
+
         return view('banking.accounts.index', compact('accounts', 'totalBalance'));
     }
 
@@ -25,134 +59,110 @@ class BankAccountController extends Controller
         return view('banking.accounts.create');
     }
 
-    public function store(Request $request)
+    public function store(StoreBankAccountRequest $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-            'bank_name' => 'required|string|max:100',
-            'account_number' => 'required|string|max:50|unique:bank_accounts',
-            'account_type' => 'required|in:checking,savings,business',
-            'currency' => 'required|string|size:3',
-            'opening_balance' => 'required|numeric|min:0',
-            'contact_number' => 'nullable|string|max:20',
-            'bank_address' => 'nullable|string|max:500'
-        ]);
-
         try {
             DB::beginTransaction();
-            
-            $validated['current_balance'] = $validated['opening_balance'];
+
+            $validated = $request->validated();
+            $validated['current_balance'] = $validated['initial_balance'];
             $validated['is_active'] = true;
-            
+
             BankAccount::create($validated);
-            
+
             DB::commit();
-            
+
             return redirect()->route('banking.accounts.index')
                 ->with('success', 'Compte bancaire créé avec succès.');
-                
+
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Erreur lors de la création du compte: ' . $e->getMessage());
+            Log::error('Erreur lors de la création du compte bancaire: ' . $e->getMessage(), ['exception' => $e]);
+            return back()->with('error', 'Erreur lors de la création du compte.')->withInput();
         }
     }
 
-    public function show($id)
+    public function show(BankAccount $bankAccount)
     {
-        $account = BankAccount::with(['deposits' => function($query) {
+        $bankAccount->load(['deposits' => function($query) {
             $query->orderBy('deposit_date', 'desc');
-        }])->findOrFail($id);
-        
-        $recentDeposits = $account->deposits()->take(10)->get();
-        $depositStats = $account->deposits()
+        }]);
+
+        $recentDeposits = $bankAccount->deposits->take(10);
+        $depositStats = $bankAccount->deposits()
             ->selectRaw('COUNT(*) as total_deposits, SUM(amount) as total_amount, AVG(amount) as average_amount')
             ->where('status', 'verified')
             ->first();
-            
-        return view('banking.accounts.show', compact('account', 'recentDeposits', 'depositStats'));
+
+        return view('banking.accounts.show', compact('bankAccount', 'recentDeposits', 'depositStats'));
     }
 
-    public function edit($id)
+    public function edit(BankAccount $bankAccount)
     {
-        $account = BankAccount::findOrFail($id);
-        return view('banking.accounts.edit', compact('account'));
+        return view('banking.accounts.edit', compact('bankAccount'));
     }
 
-    public function update(Request $request, $id)
+    public function update(UpdateBankAccountRequest $request, BankAccount $bankAccount)
     {
-        $account = BankAccount::findOrFail($id);
-        
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-            'bank_name' => 'required|string|max:100',
-            'account_number' => 'required|string|max:50|unique:bank_accounts,account_number,' . $id,
-            'account_type' => 'required|in:checking,savings,business',
-            'currency' => 'required|string|size:3',
-            'contact_number' => 'nullable|string|max:20',
-            'bank_address' => 'nullable|string|max:500',
-            'is_active' => 'boolean'
-        ]);
-
         try {
             DB::beginTransaction();
-            
-            $account->update($validated);
-            
+
+            $bankAccount->update($request->validated());
+
             DB::commit();
-            
+
             return redirect()->route('banking.accounts.index')
                 ->with('success', 'Compte bancaire mis à jour avec succès.');
-                
+
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Erreur lors de la mise à jour: ' . $e->getMessage());
+            Log::error("Erreur lors de la mise à jour du compte #{$bankAccount->id}: " . $e->getMessage(), ['exception' => $e]);
+            return back()->with('error', 'Erreur lors de la mise à jour.')->withInput();
         }
     }
 
-    public function destroy($id)
+    public function destroy(BankAccount $bankAccount)
     {
-        $account = BankAccount::findOrFail($id);
-        
         // Vérifier s'il y a des versements associés
-        if ($account->deposits()->count() > 0) {
+        if ($bankAccount->deposits()->exists()) {
             return redirect()->route('banking.accounts.index')
                 ->with('error', 'Impossible de supprimer ce compte car il a des versements associés.');
         }
-        
+
         try {
             DB::beginTransaction();
-            
-            $account->delete();
-            
+
+            $bankAccount->delete();
+
             DB::commit();
-            
+
             return redirect()->route('banking.accounts.index')
                 ->with('success', 'Compte bancaire supprimé avec succès.');
-                
+
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Erreur lors de la suppression: ' . $e->getMessage());
+            Log::error("Erreur lors de la suppression du compte #{$bankAccount->id}: " . $e->getMessage(), ['exception' => $e]);
+            return back()->with('error', 'Erreur lors de la suppression.');
         }
     }
 
-    public function toggleStatus($id)
+    public function toggleStatus(BankAccount $bankAccount)
     {
-        $account = BankAccount::findOrFail($id);
-        
         try {
             DB::beginTransaction();
-            
-            $account->is_active = !$account->is_active;
-            $account->save();
-            
+
+            $bankAccount->is_active = !$bankAccount->is_active;
+            $bankAccount->save();
+
             DB::commit();
-            
+
             return redirect()->route('banking.accounts.index')
                 ->with('success', 'Statut du compte mis à jour avec succès.');
-                
+
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Erreur lors du changement de statut: ' . $e->getMessage());
+            Log::error("Erreur lors du changement de statut du compte #{$bankAccount->id}: " . $e->getMessage(), ['exception' => $e]);
+            return back()->with('error', 'Erreur lors du changement de statut.');
         }
     }
 }
