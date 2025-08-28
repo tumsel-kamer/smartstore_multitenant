@@ -224,10 +224,94 @@
                                 </table>
                             </div>
 
-                            <!-- Pagination -->
+                            <!-- Pagination améliorée -->
                             @if($categories->hasPages())
-                                <div class="card-footer">
-                                    {{ $categories->links() }}
+                                <div class="card-footer bg-light">
+                                    <div class="row align-items-center">
+                                        <div class="col-md-6">
+                                            <small class="text-muted">
+                                                <i class="fas fa-info-circle me-1"></i>
+                                                Affichage de {{ $categories->firstItem() }} à {{ $categories->lastItem() }} 
+                                                sur {{ $categories->total() }} catégories
+                                            </small>
+                                        </div>
+                                        <div class="col-md-6 d-flex justify-content-end">
+                                            <nav aria-label="Page navigation">
+                                                <ul class="pagination pagination-sm mb-0">
+                                                    {{-- Bouton Précédent --}}
+                                                    @if ($categories->onFirstPage())
+                                                        <li class="page-item disabled">
+                                                            <span class="page-link">
+                                                                <i class="fas fa-chevron-left"></i>
+                                                            </span>
+                                                        </li>
+                                                    @else
+                                                        <li class="page-item">
+                                                            <a class="page-link" href="{{ $categories->previousPageUrl() }}" 
+                                                               title="Page précédente">
+                                                                <i class="fas fa-chevron-left"></i>
+                                                            </a>
+                                                        </li>
+                                                    @endif
+
+                                                    {{-- Première page --}}
+                                                    @if($categories->currentPage() > 3)
+                                                        <li class="page-item">
+                                                            <a class="page-link" href="{{ $categories->url(1) }}">1</a>
+                                                        </li>
+                                                        @if($categories->currentPage() > 4)
+                                                            <li class="page-item disabled">
+                                                                <span class="page-link">...</span>
+                                                            </li>
+                                                        @endif
+                                                    @endif
+
+                                                    {{-- Pages autour de la page courante --}}
+                                                    @for($i = max(1, $categories->currentPage() - 2); $i <= min($categories->lastPage(), $categories->currentPage() + 2); $i++)
+                                                        @if ($i == $categories->currentPage())
+                                                            <li class="page-item active">
+                                                                <span class="page-link bg-primary border-primary">{{ $i }}</span>
+                                                            </li>
+                                                        @else
+                                                            <li class="page-item">
+                                                                <a class="page-link" href="{{ $categories->url($i) }}">{{ $i }}</a>
+                                                            </li>
+                                                        @endif
+                                                    @endfor
+
+                                                    {{-- Dernière page --}}
+                                                    @if($categories->currentPage() < $categories->lastPage() - 2)
+                                                        @if($categories->currentPage() < $categories->lastPage() - 3)
+                                                            <li class="page-item disabled">
+                                                                <span class="page-link">...</span>
+                                                            </li>
+                                                        @endif
+                                                        <li class="page-item">
+                                                            <a class="page-link" href="{{ $categories->url($categories->lastPage()) }}">
+                                                                {{ $categories->lastPage() }}
+                                                            </a>
+                                                        </li>
+                                                    @endif
+
+                                                    {{-- Bouton Suivant --}}
+                                                    @if ($categories->hasMorePages())
+                                                        <li class="page-item">
+                                                            <a class="page-link" href="{{ $categories->nextPageUrl() }}" 
+                                                               title="Page suivante">
+                                                                <i class="fas fa-chevron-right"></i>
+                                                            </a>
+                                                        </li>
+                                                    @else
+                                                        <li class="page-item disabled">
+                                                            <span class="page-link">
+                                                                <i class="fas fa-chevron-right"></i>
+                                                            </span>
+                                                        </li>
+                                                    @endif
+                                                </ul>
+                                            </nav>
+                                        </div>
+                                    </div>
                                 </div>
                             @endif
                         @else
@@ -308,6 +392,92 @@
         @csrf
         @method('DELETE')
     </form>
+
+    <style>
+        /* Styles améliorés pour la pagination */
+        .pagination-sm .page-link {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+            border-radius: 0.25rem;
+        }
+        
+        .pagination .page-item .page-link {
+            border: 1px solid #dee2e6;
+            color: #6c757d;
+            transition: all 0.2s ease-in-out;
+        }
+        
+        .pagination .page-item .page-link:hover {
+            background-color: #e9ecef;
+            border-color: #adb5bd;
+            color: #495057;
+            transform: translateY(-1px);
+        }
+        
+        .pagination .page-item.active .page-link {
+            background-color: #007bff;
+            border-color: #007bff;
+            color: white;
+            box-shadow: 0 2px 4px rgba(0,123,255,0.3);
+        }
+        
+        .pagination .page-item.disabled .page-link {
+            color: #adb5bd;
+            background-color: #fff;
+            border-color: #dee2e6;
+        }
+        
+        /* Responsive design pour mobile */
+        @media (max-width: 576px) {
+            .pagination-sm .page-link {
+                padding: 0.2rem 0.4rem;
+                font-size: 0.8rem;
+            }
+            
+            .card-footer .row {
+                text-align: center;
+            }
+            
+            .card-footer .col-md-6:first-child {
+                margin-bottom: 10px;
+            }
+        }
+        
+        /* Animation pour les boutons de pagination */
+        .page-link i {
+            transition: transform 0.2s ease-in-out;
+        }
+        
+        .page-link:hover i {
+            transform: scale(1.1);
+        }
+
+        /* Styles pour améliorer l'affichage général */
+        .pagination {
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .pagination li {
+            margin: 2px;
+        }
+        
+        .page-link {
+            border-radius: 4px;
+            padding: 0.375rem 0.75rem;
+        }
+        
+        @media (max-width: 576px) {
+            .pagination {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .pagination li {
+                margin: 2px 0;
+            }
+        }
+    </style>
 
     <script>
         function toggleStatus(categoryId) {

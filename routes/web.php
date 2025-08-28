@@ -16,6 +16,10 @@ use App\Http\Controllers\{
     ExpenseController,
     ExpenseCategoryController,
     CategoryController,
+    BankReportController,
+    BankDepositController,
+    BankAccountController,
+    BankReconciliationController,
     Auth\AuthenticatedSessionController,
     Auth\RegisteredUserController
 };
@@ -154,6 +158,41 @@ Route::middleware(['auth'])->group(function () {
         Route::get('{expenseCategory}/edit', [ExpenseCategoryController::class, 'edit'])->name('edit');
         Route::put('{expenseCategory}', [ExpenseCategoryController::class, 'update'])->name('update');
         Route::delete('{expenseCategory}', [ExpenseCategoryController::class, 'destroy'])->name('destroy');
+    });
+
+    // Routes pour la gestion bancaire
+    Route::prefix('banking')->name('banking.')->group(function () {
+        // Versements
+        Route::prefix('deposits')->name('deposits.')->group(function () {
+            Route::get('/', [BankDepositController::class, 'index'])->name('index');
+            Route::get('/create', [BankDepositController::class, 'create'])->name('create');
+            Route::post('/', [BankDepositController::class, 'store'])->name('store');
+            Route::get('/{id}', [BankDepositController::class, 'show'])->name('show');
+            Route::get('/{id}/edit', [BankDepositController::class, 'edit'])->name('edit');
+            Route::put('/{id}', [BankDepositController::class, 'update'])->name('update');
+            Route::delete('/{id}', [BankDepositController::class, 'destroy'])->name('destroy');
+        });
+        
+        // Comptes bancaires
+        Route::prefix('accounts')->name('accounts.')->group(function () {
+            Route::get('/', [BankAccountController::class, 'index'])->name('index');
+            Route::get('/create', [BankAccountController::class, 'create'])->name('create');
+            Route::post('/', [BankAccountController::class, 'store'])->name('store');
+            Route::get('/{id}', [BankAccountController::class, 'show'])->name('show');
+            Route::get('/{id}/edit', [BankAccountController::class, 'edit'])->name('edit');
+            Route::put('/{id}', [BankAccountController::class, 'update'])->name('update');
+            Route::delete('/{id}', [BankAccountController::class, 'destroy'])->name('destroy');
+        });
+        
+        // Réconciliation
+        Route::get('/reconciliation', [BankReconciliationController::class, 'index'])->name('reconciliation');
+        Route::post('/reconciliation/process', [BankReconciliationController::class, 'process'])->name('reconciliation.process');
+        
+        // Rapports
+        Route::prefix('reports')->name('reports.')->group(function () {
+            Route::get('/cashflow', [BankReportController::class, 'cashflow'])->name('cashflow');
+            Route::get('/deposits', [BankReportController::class, 'deposits'])->name('deposits');
+        });
     });
 
     // GLOBAL Order Returns Routes (MOVED BEFORE orders routes to avoid conflicts)

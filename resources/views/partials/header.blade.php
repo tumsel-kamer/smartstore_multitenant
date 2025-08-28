@@ -14,11 +14,11 @@
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item">
+                <!-- <li class="nav-item">
                     <a class="nav-link {{ Route::is('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">
                         <i class="fas fa-tachometer-alt me-1"></i>Dashboard
                     </a>
-                </li>
+                </li> -->
                 <x-nav-dropdown title="Ventes" icon="fa-shopping-cart" :routes="['sales.*']">
                     <li><a class="dropdown-item" href="{{ route('sales.create') }}"><i class="fas fa-plus me-2"></i>Créer une vente</a></li>
                     <li><a class="dropdown-item" href="{{ route('sales.index') }}"><i class="fas fa-list me-2"></i>Historique des ventes</a></li>
@@ -63,6 +63,18 @@
                     </li>
                 </x-nav-dropdown>
 
+                <x-nav-dropdown title="Banque" icon="fa-university" :routes="['banking.*']">
+                    <li><a class="dropdown-item" href="{{ route('banking.deposits.create') }}"><i class="fas fa-plus me-2"></i>Nouveau versement</a></li>
+                    <li><a class="dropdown-item" href="{{ route('banking.deposits.index') }}"><i class="fas fa-list me-2"></i>Historique des versements</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{{ route('banking.accounts.index') }}"><i class="fas fa-piggy-bank me-2"></i>Comptes bancaires</a></li>
+                    <li><a class="dropdown-item" href="{{ route('banking.reconciliation') }}"><i class="fas fa-calculator me-2"></i>Réconciliation</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header"><i class="fas fa-chart-line me-2"></i>Rapports bancaires</h6></li>
+                    <li><a class="dropdown-item" href="{{ route('banking.reports.cashflow') }}"><i class="fas fa-money-bill-wave me-2"></i>Flux de trésorerie</a></li>
+                    <li><a class="dropdown-item" href="{{ route('banking.reports.deposits') }}"><i class="fas fa-file-invoice-dollar me-2"></i>Rapport des versements</a></li>
+                </x-nav-dropdown>
+
                 <x-nav-dropdown title="Dépenses" icon="fa-wallet" :routes="['expenses.*', 'expense-categories.*']">
                     <li><a class="dropdown-item" href="{{ route('expenses.create') }}"><i class="fas fa-plus me-2"></i>Ajouter une dépense</a></li>
                     <li><a class="dropdown-item" href="{{ route('expenses.index') }}"><i class="fas fa-list me-2"></i>Liste des dépenses</a></li>
@@ -78,11 +90,11 @@
                     <li><a class="dropdown-item" href="{{ route('expenses.export.pdf') }}"><i class="fas fa-file-pdf me-2"></i>Exporter PDF</a></li>
                 </x-nav-dropdown>
 
-                <li class="nav-item">
+                <!-- <li class="nav-item">
                     <a class="nav-link {{ Route::is('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">
                         <i class="fas fa-chart-bar me-1"></i>Rapports
                     </a>
-                </li>
+                </li> -->
             </ul>
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item dropdown">
