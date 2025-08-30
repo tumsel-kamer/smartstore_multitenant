@@ -13,7 +13,7 @@
         <div>
             <a href="{{ route('orders.index') }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left me-1"></i>
-                Retour aux commandes
+                Retour des commandes
             </a>
         </div>
     </div>

@@ -21,8 +21,14 @@ class Authenticate
      */
     public function handle(Request $request, Closure $next, ...$guards)
     {
-        if (Auth::guard($guards)->check()) {
-            return $next($request);
+        $guards = empty($guards) ? [null] : $guards;
+
+        foreach ($guards as $guard) {
+            if (Auth::guard($guard)->check()) {
+                Auth::shouldUse($guard);
+
+                return $next($request);
+            }
         }
 
         return $request->expectsJson()

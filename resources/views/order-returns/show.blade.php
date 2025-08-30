@@ -11,7 +11,7 @@
                     <i class="fas fa-eye me-2"></i>Détails du Retour #{{ $return->id }}
                 </h1>
                 <div>
-                    <a href="{{ route('order-returns.index') }}" class="btn btn-outline-secondary">
+                    <a href="{{ route('orders-returns.index') }}" class="btn btn-outline-secondary">
                         <i class="fas fa-arrow-left me-1"></i>Retour à la liste
                     </a>
                     <a href="{{ route('orders.show', $return->order) }}" class="btn btn-outline-primary">
@@ -223,7 +223,7 @@
                                 
                                 <div class="d-grid gap-2">
                                     <!-- Approve Button -->
-                                    <form method="POST" action="{{ route('order-returns.updateStatus', $return) }}">
+                                    <form method="POST" action="{{ route('orders-returns.updateStatus', $return) }}">
                                         @csrf
                                         @method('PATCH')
                                         <input type="hidden" name="status" value="approved">
@@ -234,7 +234,7 @@
                                     </form>
 
                                     <!-- Reject Button -->
-                                    <form method="POST" action="{{ route('order-returns.updateStatus', $return) }}">
+                                    <form method="POST" action="{{ route('orders-returns.updateStatus', $return) }}">
                                         @csrf
                                         @method('PATCH')
                                         <input type="hidden" name="status" value="rejected">

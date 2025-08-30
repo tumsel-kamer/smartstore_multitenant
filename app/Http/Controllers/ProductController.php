@@ -176,39 +176,53 @@ class ProductController extends Controller
     }
 
     /**
-     * Search for products for API usage (e.g., autocomplete).
+     * Recherche AJAX pour l’autocomplétion.
      */
-    public function searchApi(Request $request): JsonResponse
+    public function search(Request $request)
     {
-        $validated = $request->validate([
-            'q' => 'nullable|string|min:2',
-        ]);
+        $query = $request->get('q', '');
 
-        $term = $validated['q'] ?? null;
-
-        if (!$term) {
-            return response()->json([]);
-        }
-        
-        $products = Product::query()
-            ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
-            ->where(function ($query) use ($term) {
-                $query->where('products.name', 'LIKE', "%{$term}%")
-                      ->orWhere('categories.name', 'LIKE', "%{$term}%");
-            })
-            ->where('products.quantity', '>', 0) // Only search for products in stock
-            ->select(
-                'products.id',
-                'products.name',
-                'products.price as selling_price',
-                'products.quantity as stock_quantity',
-                'categories.name as category_name'
-            )
-            ->take(10)
-            ->get();
+        $products = Product::where('name', 'like', "%{$query}%")
+            ->limit(10)
+            ->get(['id', 'name', 'price']);
 
         return response()->json($products);
     }
+
+    /**
+     * Search for products for API usage (e.g., autocomplete).
+     */
+    // public function searchApi(Request $request): JsonResponse
+    // {
+    //     $validated = $request->validate([
+    //         'q' => 'nullable|string|min:2',
+    //     ]);
+
+    //     $term = $validated['q'] ?? null;
+
+    //     if (!$term) {
+    //         return response()->json([]);
+    //     }
+        
+    //     $products = Product::query()
+    //         ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
+    //         ->where(function ($query) use ($term) {
+    //             $query->where('products.name', 'LIKE', "%{$term}%")
+    //                   ->orWhere('categories.name', 'LIKE', "%{$term}%");
+    //         })
+    //         ->where('products.quantity', '>', 0) // Only search for products in stock
+    //         ->select(
+    //             'products.id',
+    //             'products.name',
+    //             'products.price as selling_price',
+    //             'products.quantity as stock_quantity',
+    //             'categories.name as category_name'
+    //         )
+    //         ->take(10)
+    //         ->get();
+
+    //     return response()->json($products);
+    // }
 
     /**
      * Display a listing of the trashed resources.

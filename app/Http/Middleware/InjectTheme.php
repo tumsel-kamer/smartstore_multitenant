@@ -18,7 +18,7 @@ class InjectTheme
         $user = Auth::user(); // façade Laravel → Intelephense comprend user()
 
         // Valeur courante du thème
-        $theme = $user->theme ?? 'default';
+        $theme = $user?->theme ?? 'default';
 
         // Si un utilisateur est connecté et a une boutique associée
         if ($user && method_exists($user, 'store') && $user->store) {

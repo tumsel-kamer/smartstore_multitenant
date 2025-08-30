@@ -77,16 +77,16 @@ Route::middleware(['auth'])->group(function () {
     });
     Route::resource('products', ProductController::class);
 
+    // =====================================================================
+
     // Category Routes
     Route::resource('categories', CategoryController::class);
 
     // Sales Routes
     Route::prefix('sales')->name('sales.')->group(function () {
-        // API routes first
-        Route::prefix('api')->name('api.')->group(function () {
-            Route::get('search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
-            Route::get('test', [SaleController::class, 'testApi'])->name('test');
-        });
+        // This route is used by the sales creation page for product search.
+        Route::get('search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
+        Route::get('test-api', [SaleController::class, 'testApi'])->name('testApi');
 
         // Export routes
         Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');
@@ -119,7 +119,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
     });
 
-    // Routes pour les dépenses (à ajouter dans la section AUTHENTICATED ROUTES)
+    // Routes pour les dépenses
     Route::prefix('expenses')->name('expenses.')->group(function () {
         // Routes spéciales d'abord
         Route::get('reports/monthly', [ExpenseController::class, 'monthlyReport'])->name('reports.monthly');
@@ -184,42 +184,33 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('/{id}', [BankAccountController::class, 'destroy'])->name('destroy');
         });
         
-        // Réconciliation
-        Route::get('/reconciliation', [BankReconciliationController::class, 'index'])->name('reconciliation');
-        Route::post('/reconciliation/process', [BankReconciliationController::class, 'process'])->name('reconciliation.process');
+        // Réconciliation bancaire
+        Route::prefix('reconciliation')->name('reconciliation.')->group(function () {
+            Route::get('/', [BankReconciliationController::class, 'index'])->name('index');
+            Route::get('/history', [BankReconciliationController::class, 'history'])->name('history');
+            Route::get('/{id}', [BankReconciliationController::class, 'show'])->name('show');
+            Route::post('/process', [BankReconciliationController::class, 'process'])->name('process');
+            Route::post('/import', [BankReconciliationController::class, 'importStatement'])->name('import');
+            Route::get('/export/{id}', [BankReconciliationController::class, 'export'])->name('export');
+            Route::delete('/{id}', [BankReconciliationController::class, 'destroy'])->name('destroy');
+            Route::post('/auto-match', [BankReconciliationController::class, 'autoMatch'])->name('auto-match');
+            Route::post('/', [BankReconciliationController::class, 'store'])->name('store');
+        });
         
         // Rapports
         Route::prefix('reports')->name('reports.')->group(function () {
             Route::get('/cashflow', [BankReportController::class, 'cashflow'])->name('cashflow');
             Route::get('/deposits', [BankReportController::class, 'deposits'])->name('deposits');
+            Route::get('/consolidated', [BankReportController::class, 'consolidatedReport'])->name('consolidated');
+            Route::get('/account/{account}', [BankReportController::class, 'showAccountReport'])->name('account');
+            Route::get('/export/pdf/{account?}', [BankReportController::class, 'exportPdf'])->name('export.pdf');
         });
     });
 
-    // GLOBAL Order Returns Routes (MOVED BEFORE orders routes to avoid conflicts)
-    Route::prefix('order-returns')->name('orders-returns.')->group(function () {
-        // Special routes first
-        Route::get('create', [OrderReturnController::class, 'createGlobal'])->name('create');
-        Route::get('pending', [OrderReturnController::class, 'pending'])->name('pending');
-        Route::get('reports', [OrderReturnController::class, 'reports'])->name('reports');
-        Route::post('bulk-action', [OrderReturnController::class, 'bulkAction'])->name('bulk-action');
-        
-        // API routes
-        Route::get('api/statistics', [OrderReturnController::class, 'getReturnStatistics'])->name('api.statistics');
-        
-        // CRUD routes
-        Route::get('/', [OrderReturnController::class, 'indexAll'])->name('index');
-        Route::post('/', [OrderReturnController::class, 'storeGlobal'])->name('store');
-        Route::get('{return}', [OrderReturnController::class, 'showGlobal'])->name('show-global');
-        Route::patch('{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('updateStatus-global');
-    });
-
-    // Order Routes
+    // Order Routes - MUST come before nested order returns to avoid conflicts
     Route::prefix('orders')->name('orders.')->group(function () {
         // Special routes first
         Route::get('export', [OrderController::class, 'export'])->name('export');
-
-        // Order details route (used by returns)
-        Route::get('{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('details');
 
         // Standard Order CRUD
         Route::get('/', [OrderController::class, 'index'])->name('index');
@@ -236,51 +227,47 @@ Route::middleware(['auth'])->group(function () {
         Route::get('{order}/print', [OrderController::class, 'print'])->name('print');
         Route::post('{order}/email', [OrderController::class, 'email'])->name('email');
 
+        // Order details route (used by returns) - fixed route name
+        Route::get('{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('details');
+
         // Order-specific return routes (nested under specific order)
         Route::prefix('{order}/returns')->name('returns.')->group(function() {
+            // Special routes first
+            Route::get('pending', [OrderReturnController::class, 'pending'])->name('pending');
+            
+            // CRUD routes
             Route::get('/', [OrderReturnController::class, 'index'])->name('index');
-            Route::get('{return}', [OrderReturnController::class, 'show'])->name('show');
+            Route::get('create', [OrderReturnController::class, 'create'])->name('create');
             Route::post('/', [OrderReturnController::class, 'store'])->name('store');
+            Route::get('{return}', [OrderReturnController::class, 'show'])->name('show');
+            Route::get('{return}/edit', [OrderReturnController::class, 'edit'])->name('edit');
+            Route::put('{return}', [OrderReturnController::class, 'update'])->name('update');
+            Route::delete('{return}', [OrderReturnController::class, 'destroy'])->name('destroy');
             Route::patch('{return}/status', [OrderReturnController::class, 'updateStatus'])->name('updateStatus');
         });
-
-        
-    // Add this temporarily to your web.php routes file for debugging
-
-    Route::get('/debug-routes', function() {
-        $routeCollection = Route::getRoutes();
-        
-        foreach ($routeCollection as $route) {
-            if (str_contains($route->getName() ?? '', 'orders.returns')) {
-                echo "Route Name: " . $route->getName() . "<br>";
-                echo "Route URI: " . $route->uri() . "<br>";
-                echo "Parameters: " . implode(', ', $route->parameterNames()) . "<br>";
-                echo "Required Parameters: " . count($route->parameterNames()) . "<br><br>";
-            }
-        }
-        
-        return response('Check output above');
     });
 
-    // Helper function to safely generate order return routes
-    if (!function_exists('safe_order_returns_route')) {
-        function safe_order_returns_route($order = null) {
-            if (!$order || !Route::has('orders.returns.index')) {
-                return '#'; // Return a safe fallback
-            }
-            
-            try {
-                return route('orders.returns.index', $order);
-            } catch (Exception $e) {
-                return '#'; // Return safe fallback on error
-            }
-        }
-    }
-});
+    // Global Order Returns Routes (separate from order-specific routes)
+    Route::prefix('orders-returns')->name('orders-returns.')->group(function () {
+        // Special routes first
+        Route::get('create', [OrderReturnController::class, 'createGlobal'])->name('create');
+        Route::get('reports', [OrderReturnController::class, 'reports'])->name('reports');
+        Route::get('pending', [OrderReturnController::class, 'showGlobalPending'])->name('pending');
+        Route::post('bulk-action', [OrderReturnController::class, 'bulkAction'])->name('bulk-action');
+        
+        // API routes
+        Route::get('api/statistics', [OrderReturnController::class, 'getReturnStatistics'])->name('api.statistics');
+        
+        // CRUD routes
+        Route::get('/', [OrderReturnController::class, 'indexAll'])->name('index');
+        Route::post('/', [OrderReturnController::class, 'storeGlobal'])->name('store');
+        Route::get('{return}', [OrderReturnController::class, 'showGlobal'])->name('show');
+        Route::patch('{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('updateStatus');
+    });
 
-// Inventory Adjustments
-Route::resource('inventory-adjustments', InventoryAdjustmentController::class)
-    ->only(['create', 'store']);
+    // Inventory Adjustments
+    Route::resource('inventory-adjustments', InventoryAdjustmentController::class)
+        ->only(['create', 'store']);
 
     // Customer Routes
     Route::prefix('customers')->name('customers.')->group(function () {
@@ -344,7 +331,11 @@ Route::resource('inventory-adjustments', InventoryAdjustmentController::class)
 
     // Consolidated API Routes (for AJAX calls)
     Route::prefix('api')->name('api.')->group(function () {
-        Route::get('products/search', [ProductController::class, 'searchApi'])->name('products.search');
+        // The 'search' route was defined in two places. Consolidating here.
+        Route::get('products/search', [ProductController::class, 'searchApi'])->name('products.search'); // General product search
+        Route::get('products/search/sales', [SaleController::class, 'searchProducts'])->name('products.search.sales'); // Search for sales page
+        // Assuming ProductController can handle suggestions. A 'getSuggestionsApi' method might be needed.
+        Route::get('products/suggestions', [ProductController::class, 'getSuggestionsApi'])->name('products.suggestions');
         Route::get('dashboard/stats', [DashboardController::class, 'getStats'])->name('dashboard.stats');
     });
 });

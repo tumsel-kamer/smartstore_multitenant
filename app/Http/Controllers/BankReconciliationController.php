@@ -3,187 +3,380 @@
 namespace App\Http\Controllers;
 
 use App\Models\BankAccount;
+use App\Models\BankReconciliation;
 use App\Models\BankDeposit;
+use App\Models\BankStatement;
 use Illuminate\Http\Request;
+use App\Services\BankStatementImportService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class BankReconciliationController extends Controller
 {
-    public function index()
+    /**
+     * Display the reconciliation interface
+     */
+    public function index(Request $request)
     {
-        $accounts = BankAccount::where('is_active', true)->get();
-        $selectedAccount = request('account_id') ? BankAccount::find(request('account_id')) : null;
-        
-        $unreconciledDeposits = [];
-        $statementRecords = [];
-        $discrepancies = [];
-        
-        if ($selectedAccount) {
-            // Récupérer les versements non reconciliés
-            $unreconciledDeposits = BankDeposit::where('bank_account_id', $selectedAccount->id)
-                ->where('status', 'verified')
-                ->whereNull('reconciled_at')
-                ->orderBy('deposit_date')
-                ->get();
-                
-            // Simuler des relevés bancaires (dans un cas réel, cela viendrait d'un import ou d'une API)
-            $statementRecords = $this->getMockStatementRecords($selectedAccount);
+        $bankAccounts = BankAccount::where('is_active', true)->get();
+        $selectedAccount = null;
+        $unreconciledDeposits = collect();
+        $bankStatements = collect();
+        $reconciliationSummary = null;
+
+        if ($request->has('account_id') && $request->account_id) {
+            $selectedAccount = BankAccount::findOrFail($request->account_id);
             
-            // Identifier les écarts
-            $discrepancies = $this->findDiscrepancies($unreconciledDeposits, $statementRecords);
+            // Récupérer les versements non réconciliés
+            $unreconciledDeposits = BankDeposit::where('bank_account_id', $selectedAccount->id)
+                ->whereDoesntHave('reconciliationDeposits')
+                ->with(['sale', 'customer'])
+                ->orderBy('deposit_date', 'desc')
+                ->get();
+
+            // Récupérer les relevés bancaires non rapprochés
+            $bankStatements = BankStatement::where('bank_account_id', $selectedAccount->id)
+                ->where('transaction_type', 'deposit')
+                ->orderBy('transaction_date', 'desc')
+                ->get();
+
+            // Calculer le résumé de réconciliation
+            $reconciliationSummary = [
+                'unreconciled_count' => $unreconciledDeposits->count(),
+                'unreconciled_amount' => $unreconciledDeposits->sum('amount'),
+                'discrepancies_count' => $this->detectDiscrepancies($unreconciledDeposits, $bankStatements)->count(),
+                'last_reconciliation' => $selectedAccount->reconciliations()
+                    ->latest('statement_date')
+                    ->first()
+            ];
         }
-        
+
         return view('banking.reconciliation.index', compact(
-            'accounts', 
-            'selectedAccount', 
+            'bankAccounts',
+            'selectedAccount',
             'unreconciledDeposits',
-            'statementRecords',
-            'discrepancies'
+            'bankStatements',
+            'reconciliationSummary'
         ));
     }
 
-    public function process(Request $request)
+    /**
+     * Store a new reconciliation
+     */
+    public function store(Request $request)
     {
-        $validated = $request->validate([
-            'account_id' => 'required|exists:bank_accounts,id',
-            'deposits' => 'required|array',
-            'deposits.*' => 'exists:bank_deposits,id',
+        $request->validate([
+            'bank_account_id' => 'required|exists:bank_accounts,id',
             'statement_date' => 'required|date',
-            'ending_balance' => 'required|numeric|min:0'
+            'ending_balance' => 'required|numeric|min:0',
+            'selected_deposits' => 'required|array|min:1',
+            'selected_deposits.*' => 'exists:banking_deposits,id',
         ]);
 
+        DB::beginTransaction();
+
         try {
-            DB::beginTransaction();
-            
-            $account = BankAccount::find($validated['account_id']);
-            
-            // Marquer les dépôts comme reconciliés
-            BankDeposit::whereIn('id', $validated['deposits'])
-                ->update([
-                    'reconciled_at' => now(),
-                    'reconciled_by' => auth()->id()
-                ]);
-            
-            // Enregistrer le processus de réconciliation
-            DB::table('bank_reconciliations')->insert([
-                'bank_account_id' => $account->id,
-                'statement_date' => $validated['statement_date'],
-                'ending_balance' => $validated['ending_balance'],
-                'reconciled_by' => auth()->id(),
-                'created_at' => now(),
-                'updated_at' => now()
+            // Récupérer les versements sélectionnés
+            $selectedDeposits = BankDeposit::whereIn('id', $request->selected_deposits)->get();
+            $reconciledAmount = $selectedDeposits->sum('amount');
+
+            // Détecter les écarts
+            $discrepancies = $this->detectDiscrepancies($selectedDeposits, collect());
+
+            // Créer la réconciliation
+            $reconciliation = BankReconciliation::create([
+                'bank_account_id' => $request->bank_account_id,
+                'statement_date' => $request->statement_date,
+                'ending_balance' => $request->ending_balance,
+                'reconciled_amount' => $reconciledAmount,
+                'reconciled_deposits_count' => $selectedDeposits->count(),
+                'discrepancies' => $discrepancies->toArray(),
+                'status' => abs($request->ending_balance - $reconciledAmount) < 0.01 ? 'completed' : 'in_progress',
+                'notes' => $request->notes,
+                'reconciled_by' => Auth::id(),
+                'reconciled_at' => now(),
             ]);
-            
+
+            // Associer les versements à la réconciliation
+            foreach ($selectedDeposits as $deposit) {
+                $reconciliation->reconciliationDeposits()->create([
+                    'banking_deposit_id' => $deposit->id,
+                    'reconciled_amount' => $deposit->amount,
+                ]);
+            }
+
+            // Mettre à jour le solde du compte bancaire si réconciliation complète
+            if ($reconciliation->status === 'completed') {
+                $bankAccount = BankAccount::find($request->bank_account_id);
+                $bankAccount->update(['current_balance' => $request->ending_balance]);
+            }
+
             DB::commit();
-            
-            return redirect()->route('banking.reconciliation', ['account_id' => $account->id])
-                ->with('success', 'Réconciliation effectuée avec succès.');
-                
+
+            return redirect()
+                ->route('banking.reconciliation.show', $reconciliation)
+                ->with('success', 'Réconciliation créée avec succès.');
+
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Erreur lors de la réconciliation: ' . $e->getMessage());
+            return back()
+                ->withInput()
+                ->with('error', 'Erreur lors de la création de la réconciliation : ' . $e->getMessage());
         }
     }
 
     /**
-     * Simule des relevés bancaires (à remplacer par une vraie source de données)
+     * Display a specific reconciliation
      */
-    private function getMockStatementRecords($account)
+    public function show(BankReconciliation $reconciliation)
     {
-        // Dans une application réelle, cela viendrait d'un import CSV/Excel ou d'une API bancaire
-        return [
-            [
-                'date' => Carbon::now()->subDays(5)->format('Y-m-d'),
-                'description' => 'Dépôt - Vente du ' . Carbon::now()->subDays(6)->format('d/m/Y'),
-                'amount' => 1250.00,
-                'reference' => 'DEP' . Carbon::now()->subDays(5)->format('Ymd') . '001'
-            ],
-            [
-                'date' => Carbon::now()->subDays(3)->format('Y-m-d'),
-                'description' => 'Dépôt - Paiement client',
-                'amount' => 850.50,
-                'reference' => 'DEP' . Carbon::now()->subDays(3)->format('Ymd') . '002'
-            ],
-            [
-                'date' => Carbon::now()->subDays(2)->format('Y-m-d'),
-                'description' => 'Frais bancaires',
-                'amount' => -15.00,
-                'reference' => 'FRAIS' . Carbon::now()->subDays(2)->format('Ymd')
-            ],
-            [
-                'date' => Carbon::now()->subDays(1)->format('Y-m-d'),
-                'description' => 'Dépôt - Vente en ligne',
-                'amount' => 420.75,
-                'reference' => 'DEP' . Carbon::now()->subDays(1)->format('Ymd') . '003'
-            ]
-        ];
+        $reconciliation->load([
+            'bankAccount',
+            'reconciledBy',
+            'reconciliationDeposits.deposit',
+        ]);
+
+        $statistics = $reconciliation->getStatistics();
+
+        return view('banking.reconciliation.show', compact('reconciliation', 'statistics'));
     }
 
     /**
-     * Identifie les écarts entre les versements et le relevé bancaire
+     * Show the reconciliation history
      */
-    private function findDiscrepancies($deposits, $statementRecords)
+    public function history(Request $request)
     {
-        $discrepancies = [];
-        
-        // Vérifier les versements manquants dans le relevé
-        foreach ($deposits as $deposit) {
-            $found = false;
-            foreach ($statementRecords as $record) {
-                if (abs($record['amount'] - $deposit->amount) < 0.01 && 
-                    $record['date'] == $deposit->deposit_date->format('Y-m-d')) {
-                    $found = true;
-                    break;
-                }
-            }
-            
-            if (!$found) {
-                $discrepancies[] = [
-                    'type' => 'missing_in_statement',
-                    'date' => $deposit->deposit_date,
-                    'amount' => $deposit->amount,
-                    'description' => $deposit->description,
-                    'reference' => $deposit->reference
+        $bankAccounts = BankAccount::where('is_active', true)->get();
+        $selectedAccount = null;
+
+        $query = BankReconciliation::with(['bankAccount', 'reconciledBy'])
+            ->orderBy('statement_date', 'desc');
+
+        // Filtrage par compte
+        if ($request->has('account_id') && $request->account_id) {
+            $selectedAccount = BankAccount::find($request->account_id);
+            $query->where('bank_account_id', $request->account_id);
+        }
+
+        // Filtrage par date
+        if ($request->has('date_from') && $request->date_from) {
+            $query->whereDate('statement_date', '>=', $request->date_from);
+        }
+
+        if ($request->has('date_to') && $request->date_to) {
+            $query->whereDate('statement_date', '<=', $request->date_to);
+        }
+
+        // Filtrage par montant minimum
+        if ($request->has('min_amount') && $request->min_amount) {
+            $query->where('reconciled_amount', '>=', $request->min_amount);
+        }
+
+        $reconciliations = $query->paginate(12);
+
+        // Statistiques globales
+        $stats = [
+            'total_reconciliations' => BankReconciliation::completed()->count(),
+            'total_amount' => BankReconciliation::completed()->sum('reconciled_amount'),
+            'last_reconciliation_date' => BankReconciliation::completed()
+                ->latest('statement_date')
+                ->value('statement_date'),
+            'average_match_rate' => $this->calculateAverageMatchRate(),
+        ];
+
+        return view('banking.reconciliation.history', compact(
+            'reconciliations',
+            'bankAccounts',
+            'selectedAccount',
+            'stats'
+        ));
+    }
+
+    /**
+     * Export reconciliation data
+     */
+    public function export(Request $request)
+    {
+        $reconciliations = BankReconciliation::with(['bankAccount', 'reconciledBy']);
+
+        if ($request->account_id) {
+            $reconciliations->where('bank_account_id', $request->account_id);
+        }
+
+        if ($request->date_from) {
+            $reconciliations->whereDate('statement_date', '>=', $request->date_from);
+        }
+
+        if ($request->date_to) {
+            $reconciliations->whereDate('statement_date', '<=', $request->date_to);
+        }
+
+        $data = $reconciliations->get();
+
+        // Ici vous pouvez implémenter l'export Excel/PDF
+        // Pour l'exemple, on retourne les données JSON
+        return response()->json($data);
+    }
+
+    /**
+     * Auto-match deposits with bank statements
+     */
+    public function autoMatch(Request $request)
+    {
+        $request->validate([
+            'bank_account_id' => 'required|exists:bank_accounts,id',
+        ]);
+
+        $matches = [];
+        $unreconciledDeposits = BankDeposit::where('bank_account_id', $request->bank_account_id)
+            ->whereDoesntHave('reconciliationDeposits')
+            ->get();
+
+        $unmatchedStatements = BankStatement::where('bank_account_id', $request->bank_account_id)
+            ->where('is_matched', false)
+            ->where('transaction_type', 'deposit')
+            ->get();
+
+        foreach ($unreconciledDeposits as $deposit) {
+            $potentialMatches = $unmatchedStatements->filter(function ($statement) use ($deposit) {
+                // Correspondance exacte du montant
+                $amountMatch = abs($statement->amount - $deposit->amount) < 0.01;
+                
+                // Correspondance de date (±3 jours)
+                $dateMatch = abs($statement->transaction_date->diffInDays($deposit->deposit_date)) <= 3;
+                
+                return $amountMatch && $dateMatch;
+            });
+
+            if ($potentialMatches->count() === 1) {
+                $statement = $potentialMatches->first();
+                $matches[] = [
+                    'deposit' => $deposit,
+                    'statement' => $statement,
+                    'confidence' => 'high'
                 ];
             }
         }
-        
-        // Vérifier les transactions du relevé sans versement correspondant
-        foreach ($statementRecords as $record) {
-            if ($record['amount'] > 0) { // On ne vérifie que les dépôts
-                $found = false;
-                foreach ($deposits as $deposit) {
-                    if (abs($record['amount'] - $deposit->amount) < 0.01 && 
-                        $record['date'] == $deposit->deposit_date->format('Y-m-d')) {
-                        $found = true;
-                        break;
-                    }
-                }
-                
-                if (!$found) {
-                    $discrepancies[] = [
-                        'type' => 'missing_in_deposits',
-                        'date' => $record['date'],
-                        'amount' => $record['amount'],
-                        'description' => $record['description'],
-                        'reference' => $record['reference']
-                    ];
-                }
+
+        return response()->json([
+            'matches' => $matches,
+            'total_matches' => count($matches)
+        ]);
+    }
+
+    /**
+     * Import bank statement
+     */
+    public function importStatement(Request $request)
+    {
+        $request->validate([
+            'bank_account_id' => 'required|exists:bank_accounts,id',
+            'statement_file' => 'required|file|mimes:csv,xlsx,txt|max:10240',
+            'date_format' => 'required|in:dd/mm/yyyy,mm/dd/yyyy,yyyy-mm-dd',
+            'separator' => 'required|in:;,comma,tab',
+            'has_header' => 'boolean',
+        ]);
+
+        try {
+            $importService = new BankStatementImportService();
+            $import = $importService->import(
+                $request->file('statement_file'),
+                $request->bank_account_id,
+                $request->only(['date_format', 'separator', 'has_header'])
+            );
+
+            return redirect()
+                ->route('banking.reconciliation.index', ['account_id' => $request->bank_account_id])
+                ->with('success', "Import terminé : {$import->imported_records} transactions importées.");
+
+        } catch (\Exception $e) {
+            return back()
+                ->withInput()
+                ->with('error', 'Erreur lors de l\'import : ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Delete a reconciliation
+     */
+    public function destroy(BankReconciliation $reconciliation)
+    {
+        if (!$reconciliation->is_editable) {
+            return back()->with('error', 'Cette réconciliation ne peut pas être supprimée.');
+        }
+
+        DB::beginTransaction();
+
+        try {
+            // Supprimer les associations avec les versements
+            $reconciliation->reconciliationDeposits()->delete();
+            
+            // Supprimer la réconciliation
+            $reconciliation->delete();
+
+            DB::commit();
+
+            return redirect()
+                ->route('banking.reconciliation.history')
+                ->with('success', 'Réconciliation supprimée avec succès.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Erreur lors de la suppression : ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Detect discrepancies between deposits and statements
+     */
+    private function detectDiscrepancies($deposits, $statements)
+    {
+        $discrepancies = collect();
+
+        foreach ($deposits as $deposit) {
+            $matchingStatements = $statements->filter(function ($statement) use ($deposit) {
+                return abs($statement->amount - $deposit->amount) < 0.01 &&
+                       abs($statement->transaction_date->diffInDays($deposit->deposit_date)) <= 3;
+            });
+
+            if ($matchingStatements->isEmpty()) {
+                $discrepancies->push([
+                    'type' => 'missing_in_statement',
+                    'deposit_id' => $deposit->id,
+                    'amount' => $deposit->amount,
+                    'date' => $deposit->deposit_date->format('Y-m-d'),
+                    'description' => $deposit->description ?? 'Versement #' . $deposit->id,
+                ]);
+            } elseif ($matchingStatements->count() > 1) {
+                $discrepancies->push([
+                    'type' => 'multiple_matches',
+                    'deposit_id' => $deposit->id,
+                    'matches_count' => $matchingStatements->count(),
+                ]);
             }
         }
-        
+
         return $discrepancies;
     }
 
-    public function history($accountId)
+    /**
+     * Calculate average match rate
+     */
+    private function calculateAverageMatchRate(): float
     {
-        $account = BankAccount::findOrFail($accountId);
-        $reconciliations = DB::table('bank_reconciliations')
-            ->where('bank_account_id', $accountId)
-            ->orderBy('statement_date', 'desc')
-            ->paginate(10);
-            
-        return view('banking.reconciliation.history', compact('account', 'reconciliations'));
+        $reconciliations = BankReconciliation::completed()->get();
+        
+        if ($reconciliations->isEmpty()) {
+            return 0;
+        }
+
+        $totalRate = $reconciliations->sum(function ($reconciliation) {
+            return $reconciliation->reconciled_deposits_count > 0 
+                ? ($reconciliation->reconciled_amount / $reconciliation->ending_balance) * 100 
+                : 0;
+        });
+
+        return round($totalRate / $reconciliations->count(), 1);
     }
 }

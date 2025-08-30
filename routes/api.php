@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\ProductSearchController;
 use App\Http\Controllers\Api\Banking\BankAccountApiController;
 
 /*
@@ -40,4 +41,38 @@ Route::middleware(['auth:sanctum'])->group(function () {
         
     });
     
+});
+
+/*
+|--------------------------------------------------------------------------
+| Product Search API Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('products')->name('api.products.')->group(function () {
+    
+    // Recherche générale
+    Route::get('search', [ProductSearchController::class, 'search'])
+         ->name('search');
+    
+    // Recherche spécialisée pour les ventes
+    Route::get('search/sales', [ProductSearchController::class, 'searchForSales'])
+         ->name('search.sales');
+    
+    // Recherche par code-barres
+    Route::get('search/barcode', [ProductSearchController::class, 'searchByBarcode'])
+         ->name('search.barcode');
+    
+    // Suggestions de produits
+    Route::get('suggestions', [ProductSearchController::class, 'getSuggestions'])
+         ->name('suggestions');
+    
+    // Vérification de disponibilité
+    Route::get('{product}/availability', [ProductSearchController::class, 'checkAvailability'])
+         ->name('availability');
+    
+    // Administration - Clear cache (protégé par middleware admin)
+    Route::delete('search/cache', [ProductSearchController::class, 'clearCache'])
+         ->name('search.cache.clear')
+         ->middleware('auth', 'can:admin');
 });

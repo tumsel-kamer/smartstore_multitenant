@@ -68,7 +68,8 @@
                     <li><a class="dropdown-item" href="{{ route('banking.deposits.index') }}"><i class="fas fa-list me-2"></i>Historique des versements</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="{{ route('banking.accounts.index') }}"><i class="fas fa-piggy-bank me-2"></i>Comptes bancaires</a></li>
-                    <li><a class="dropdown-item" href="{{ route('banking.reconciliation') }}"><i class="fas fa-calculator me-2"></i>Réconciliation</a></li>
+                    <li><a class="dropdown-item" href="{{ route('banking.reconciliation.index') }}"><i class="fas fa-calculator me-2"></i>Réconciliation</a></li>
+                    <li><a class="dropdown-item" href="{{ route('banking.reconciliation.history') }}"><i class="fas fa-history me-2"></i>Historique des réconciliations</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li><h6 class="dropdown-header"><i class="fas fa-chart-line me-2"></i>Rapports bancaires</h6></li>
                     <li><a class="dropdown-item" href="{{ route('banking.reports.cashflow') }}"><i class="fas fa-money-bill-wave me-2"></i>Flux de trésorerie</a></li>

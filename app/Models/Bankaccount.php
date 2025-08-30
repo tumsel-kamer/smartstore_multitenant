@@ -11,7 +11,7 @@ class BankAccount extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'name',
+        'account_name',
         'bank_name',
         'account_number',
         'account_type',
@@ -29,11 +29,17 @@ class BankAccount extends Model
         'is_active' => 'boolean'
     ];
 
+    // Add this scope method
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
     public function deposits()
     {
         return $this->hasMany(BankDeposit::class);
     }
-
+    
     public function updateBalance($amount, $type = 'deposit')
     {
         if ($type === 'deposit') {

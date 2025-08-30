@@ -10,7 +10,7 @@
                 <h1 class="h3 mb-0">
                     <i class="fas fa-plus me-2"></i>Créer un Retour de Commande
                 </h1>
-                <a href="{{ route('order-returns.index') }}" class="btn btn-outline-secondary">
+                <a href="{{ route('orders-returns.index') }}" class="btn btn-outline-secondary">
                     <i class="fas fa-arrow-left me-1"></i>Retour à la liste
                 </a>
             </div>
@@ -32,7 +32,7 @@
                 <div class="col-md-8">
                     <div class="card">
                         <div class="card-body">
-                            <form method="POST" action="{{ route('order-returns.store') }}" id="returnForm">
+                            <form method="POST" action="{{ route('orders-returns.store') }}" id="returnForm">
                                 @csrf
                                 
                                 <!-- Order Selection -->

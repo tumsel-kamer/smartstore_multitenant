@@ -28,18 +28,22 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Enregistrer le middleware API
+        $this->app['router']->aliasMiddleware('api.response', \App\Http\Middleware\ApiResponseMiddleware::class);
+        
         // Pour éviter les erreurs de longueur de clé avec MySQL
         Schema::defaultStringLength(191);
         
-        // Partager les données communes avec toutes les vues
+        // Partager les données communes avec toutes les vues.
+        // Les deux appels `view()->composer('*', ...)` ont été fusionnés ici.
         view()->composer('*', function ($view) {
-            // Variables globales pour les vues si nécessaire
             $view->with([
                 'storeName' => config('app.store_name', 'SmartStore'),
                 'storeLogo' => config('app.store_logo', null),
+                'currencySymbol' => config('app_settings.currency_symbol', 'FCFA'),
             ]);
         });
-    
+
         Product::observe(ProductObserver::class);
 
         // Use a View Composer to share data with specific views.
@@ -67,13 +71,6 @@ class AppServiceProvider extends ServiceProvider
         // Directive pour afficher juste le symbole de devise
         Blade::directive('currencySymbol', function () {
             return "<?php echo config('app_settings.currency_symbol', 'FCFA'); ?>";
-        });
-
-        // Partage global de variables dans toutes les vues
-        View::composer('*', function ($view) {
-            $view->with([
-                'currencySymbol' => config('app_settings.currency_symbol', 'FCFA')
-            ]);
         });
     }
 }

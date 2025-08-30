@@ -20,7 +20,8 @@ class BankDeposit extends Model
         'description',
         'deposited_by',
         'verified_by',
-        'verified_at'
+        'verified_at',
+        'proof_document'
     ];
 
     protected $casts = [
