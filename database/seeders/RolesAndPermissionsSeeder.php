@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use App\Models\User;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
@@ -13,36 +14,51 @@ class RolesAndPermissionsSeeder extends Seeder
      */
     public function run(): void
     {
-        // Réinitialiser les permissions et rôles cachés
+        // Réinitialiser le cache des rôles et permissions
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
         // Créer les permissions
-        Permission::create(['name' => 'gerer-produits']);
-        Permission::create(['name' => 'gerer-ventes']);
-        Permission::create(['name' => 'gerer-depenses']);
-        Permission::create(['name' => 'gerer-clients']);
-        Permission::create(['name' => 'voir-rapports-financiers']);
-        Permission::create(['name' => 'gerer-utilisateurs']);
+        $permissions = [
+            'gerer-utilisateurs',
+            'gerer-roles-permissions',
+            'gerer-produits',
+            'gerer-ventes',
+            'gerer-depenses',
+            'gerer-clients',
+            'voir-rapports-financiers',
+            'acceder-dashboard'
+        ];
 
-        // Créer les rôles et assigner les permissions
+        foreach ($permissions as $permission) {
+            Permission::updateOrCreate(['name' => $permission]);
+        }
 
-        // Rôle Vendeur
-        $vendeurRole = Role::create(['name' => 'Vendeur']);
+        // Créer le rôle Administrateur et lui donner toutes les permissions
+        $adminRole = Role::updateOrCreate(['name' => 'Administrateur']);
+        $adminRole->givePermissionTo(Permission::all());
+
+        // Créer d'autres rôles
+        $managerRole = Role::updateOrCreate(['name' => 'Gérant']);
+        $managerRole->givePermissionTo([
+            'gerer-produits',
+            'gerer-ventes',
+            'gerer-depenses',
+            'gerer-clients',
+            'voir-rapports-financiers',
+            'acceder-dashboard'
+        ]);
+
+        $vendeurRole = Role::updateOrCreate(['name' => 'Vendeur']);
         $vendeurRole->givePermissionTo([
             'gerer-ventes',
             'gerer-clients',
+            'acceder-dashboard'
         ]);
 
-        // Rôle Comptable
-        $comptableRole = Role::create(['name' => 'Comptable']);
-        $comptableRole->givePermissionTo([
-            'gerer-depenses',
-            'voir-rapports-financiers',
-        ]);
-
-        // Rôle Admin
-        // L'admin a toutes les permissions
-        $adminRole = Role::create(['name' => 'Admin']);
-        $adminRole->givePermissionTo(Permission::all());
+        // Assigner le rôle Administrateur au premier utilisateur (ou à un utilisateur spécifique)
+        $user = User::find(1);
+        if ($user) {
+            $user->assignRole('Administrateur');
+        }
     }
 }

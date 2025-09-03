@@ -63,6 +63,7 @@
                     </li>
                 </x-nav-dropdown>
 
+                @can('voir-rapports-financiers')
                 <x-nav-dropdown title="Banque" icon="fa-university" :routes="['banking.*']">
                     <li><a class="dropdown-item" href="{{ route('banking.deposits.create') }}"><i class="fas fa-plus me-2"></i>Nouveau versement</a></li>
                     <li><a class="dropdown-item" href="{{ route('banking.deposits.index') }}"><i class="fas fa-list me-2"></i>Historique des versements</a></li>
@@ -75,7 +76,8 @@
                     <li><a class="dropdown-item" href="{{ route('banking.reports.cashflow') }}"><i class="fas fa-money-bill-wave me-2"></i>Flux de trésorerie</a></li>
                     <li><a class="dropdown-item" href="{{ route('banking.reports.deposits') }}"><i class="fas fa-file-invoice-dollar me-2"></i>Rapport des versements</a></li>
                 </x-nav-dropdown>
-
+                @endcan
+                
                 <x-nav-dropdown title="Dépenses" icon="fa-wallet" :routes="['expenses.*', 'expense-categories.*']">
                     <li><a class="dropdown-item" href="{{ route('expenses.create') }}"><i class="fas fa-plus me-2"></i>Ajouter une dépense</a></li>
                     <li><a class="dropdown-item" href="{{ route('expenses.index') }}"><i class="fas fa-list me-2"></i>Liste des dépenses</a></li>
@@ -90,6 +92,13 @@
                     <li><a class="dropdown-item" href="{{ route('expenses.export.excel') }}"><i class="fas fa-file-excel me-2"></i>Exporter Excel</a></li>
                     <li><a class="dropdown-item" href="{{ route('expenses.export.pdf') }}"><i class="fas fa-file-pdf me-2"></i>Exporter PDF</a></li>
                 </x-nav-dropdown>
+
+                @can('gerer-utilisateurs')
+                <x-nav-dropdown title="Administration" icon="fa-cogs" :routes="['admin.*']">
+                    <li><a class="dropdown-item" href="#"><i class="fas fa-users me-2"></i>Liste des utilisateurs</a></li>
+                    <li><a class="dropdown-item" href="{{ route('admin.roles.index') }}"><i class="fas fa-user-shield me-2"></i>Rôles & Permissions</a></li>
+                </x-nav-dropdown>
+                @endcan
 
                 <!-- <li class="nav-item">
                     <a class="nav-link {{ Route::is('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">
