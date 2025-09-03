@@ -1,13 +1,13 @@
 /**
- * Gestionnaire unifié pour les ventes - Remplace tous les autres gestionnaires
- * À utiliser dans create.blade.php et edit.blade.php
+ * Gestionnaire unifié pour les ventes - Version corrigée
+ * Corrige les problèmes de cohérence identifiés
  */
 class UnifiedSalesManager {
     constructor() {
         this.saleItems = new Map();
         this.searchTimeout = null;
-        this.itemIndex = 0;
-        this.taxRate = 0.20; // 20% TVA par défaut
+        this.nextRowIndex = 0; // Index pour les nouveaux éléments DOM
+        this.taxRate = 0.20;
         this.isEditMode = false;
         
         this.init();
@@ -16,10 +16,8 @@ class UnifiedSalesManager {
     init() {
         console.log('Initialisation du gestionnaire de vente unifié');
         
-        // Détecter le mode (création ou édition)
         this.isEditMode = document.querySelector('input[name="_method"][value="PUT"]') !== null;
         
-        // Charger les éléments existants en mode édition
         if (this.isEditMode) {
             this.loadExistingItems();
         }
@@ -34,24 +32,52 @@ class UnifiedSalesManager {
     }
 
     loadExistingItems() {
-        // Charger les items existants depuis le DOM en mode édition
-        document.querySelectorAll('.sale-item-row').forEach(row => {
+        document.querySelectorAll('.sale-item-row').forEach((row, index) => {
             const productSelect = row.querySelector('.product-select');
-            const quantityInput = row.querySelector('.quantity');
+            const quantityInput = row.querySelector('.quantity, .quantity-input');
             const priceInput = row.querySelector('.sale-price, .price-input');
             
             if (productSelect && productSelect.value) {
+                const productId = parseInt(productSelect.value);
                 const selectedOption = productSelect.selectedOptions[0];
+                
                 const productData = {
-                    id: parseInt(productSelect.value),
-                    name: selectedOption.textContent.trim(),
+                    id: productId,
+                    name: selectedOption.textContent.split('(')[0].trim(),
+                    code: selectedOption.textContent.match(/\(([^)]+)\)/)?.[1] || '',
                     price: parseFloat(priceInput?.value || selectedOption.dataset.price || 0),
                     stock_quantity: parseInt(selectedOption.dataset.stock || 0),
-                    quantity: parseInt(quantityInput?.value || 1)
+                    quantity: parseInt(quantityInput?.value || 1),
+                    rowIndex: index // Associer l'index DOM
                 };
                 
-                this.saleItems.set(productData.id, productData);
-                this.itemIndex = Math.max(this.itemIndex, productData.id + 1);
+                this.saleItems.set(productId, productData);
+                
+                // Assurer la cohérence des attributs data-product-id
+                this.syncRowAttributes(row, productId, index);
+                
+                // Mettre à jour le prochain index
+                this.nextRowIndex = Math.max(this.nextRowIndex, index + 1);
+            }
+        });
+    }
+
+    /**
+     * Synchronise tous les attributs data-product-id d'une ligne
+     */
+    syncRowAttributes(row, productId, rowIndex) {
+        // Mettre à jour tous les éléments avec data-product-id
+        const elementsToUpdate = [
+            row.querySelector('.quantity, .quantity-input'),
+            row.querySelector('.sale-price, .price-input'),
+            row.querySelector('.remove-item'),
+            ...row.querySelectorAll('.qty-increase, .qty-decrease')
+        ];
+
+        elementsToUpdate.forEach(element => {
+            if (element) {
+                element.dataset.productId = productId.toString();
+                element.dataset.rowIndex = rowIndex.toString();
             }
         });
     }
@@ -74,62 +100,17 @@ class UnifiedSalesManager {
             });
         }
 
-        // Délégation d'événements pour les éléments dynamiques
+        // Délégation d'événements consolidée
         document.addEventListener('click', (e) => {
-            // Sélection d'un produit dans les résultats de recherche
-            if (e.target.closest('.product-search-result')) {
-                const resultItem = e.target.closest('.product-search-result');
-                this.addProductFromSearch(resultItem);
-            }
-            
-            // Boutons d'ajustement de quantité
-            if (e.target.closest('.qty-increase')) {
-                const button = e.target.closest('.qty-increase');
-                this.adjustQuantity(button.dataset.productId, 1);
-            }
-            
-            if (e.target.closest('.qty-decrease')) {
-                const button = e.target.closest('.qty-decrease');
-                this.adjustQuantity(button.dataset.productId, -1);
-            }
-            
-            // Suppression d'item
-            if (e.target.closest('.remove-item')) {
-                const button = e.target.closest('.remove-item');
-                this.removeItem(parseInt(button.dataset.productId));
-            }
-            
-            // Ajout d'une nouvelle ligne
-            if (e.target.closest('#add-sale-item')) {
-                this.addNewRow();
-            }
-            
-            // Cacher les résultats de recherche
-            if (!e.target.closest('#product-search-container')) {
-                this.hideSearchResults();
-            }
+            this.handleClick(e);
         });
 
-        // Changements dans les champs
         document.addEventListener('input', (e) => {
-            if (e.target.matches('.quantity-input, .quantity')) {
-                const productId = parseInt(e.target.dataset.productId);
-                const newQuantity = parseInt(e.target.value) || 1;
-                this.updateItemQuantity(productId, newQuantity);
-            }
-            
-            if (e.target.matches('.price-input, .sale-price')) {
-                const productId = parseInt(e.target.dataset.productId);
-                const newPrice = parseFloat(e.target.value) || 0;
-                this.updateItemPrice(productId, newPrice);
-            }
+            this.handleInput(e);
         });
 
-        // Changement de sélection de produit
         document.addEventListener('change', (e) => {
-            if (e.target.matches('.product-select')) {
-                this.handleProductSelect(e.target);
-            }
+            this.handleChange(e);
         });
 
         // Validation avant soumission
@@ -143,11 +124,93 @@ class UnifiedSalesManager {
         }
     }
 
+    handleClick(e) {
+        // Sélection d'un produit dans les résultats de recherche
+        if (e.target.closest('.product-search-result')) {
+            const resultItem = e.target.closest('.product-search-result');
+            this.addProductFromSearch(resultItem);
+            return;
+        }
+        
+        // Boutons d'ajustement de quantité
+        if (e.target.closest('.qty-increase')) {
+            const button = e.target.closest('.qty-increase');
+            const productId = parseInt(button.dataset.productId);
+            if (productId) {
+                this.adjustQuantity(productId, 1);
+            }
+            return;
+        }
+        
+        if (e.target.closest('.qty-decrease')) {
+            const button = e.target.closest('.qty-decrease');
+            const productId = parseInt(button.dataset.productId);
+            if (productId) {
+                this.adjustQuantity(productId, -1);
+            }
+            return;
+        }
+        
+        // Suppression d'item
+        if (e.target.closest('.remove-item')) {
+            const button = e.target.closest('.remove-item');
+            const productId = parseInt(button.dataset.productId);
+            if (productId) {
+                this.removeItem(productId);
+            }
+            return;
+        }
+        
+        // Ajout d'une nouvelle ligne
+        if (e.target.closest('#add-sale-item')) {
+            this.addNewRow();
+            return;
+        }
+        
+        // Cacher les résultats de recherche
+        if (!e.target.closest('#product-search-container')) {
+            this.hideSearchResults();
+        }
+    }
+
+    handleInput(e) {
+        if (e.target.matches('.quantity-input, .quantity')) {
+            const productId = parseInt(e.target.dataset.productId);
+            const newQuantity = parseInt(e.target.value) || 1;
+            
+            if (productId && this.saleItems.has(productId)) {
+                this.updateItemQuantity(productId, newQuantity);
+            }
+            return;
+        }
+        
+        if (e.target.matches('.price-input, .sale-price')) {
+            const productId = parseInt(e.target.dataset.productId);
+            const newPrice = parseFloat(e.target.value) || 0;
+            
+            if (productId && this.saleItems.has(productId)) {
+                this.updateItemPrice(productId, newPrice);
+            }
+            return;
+        }
+
+        if (e.target.matches('.discount')) {
+            // Recalculer les totaux lors du changement de remise
+            this.updateGrandTotal();
+            return;
+        }
+    }
+
+    handleChange(e) {
+        if (e.target.matches('.product-select')) {
+            this.handleProductSelect(e.target);
+        }
+    }
+
     async searchProducts(query) {
         const resultsContainer = document.getElementById('product-search-results');
         if (!resultsContainer) return;
 
-        // Afficher le chargement
         resultsContainer.innerHTML = `
             <div class="list-group">
                 <div class="list-group-item text-center p-3">
@@ -234,22 +297,7 @@ class UnifiedSalesManager {
             quantity: 1
         };
 
-        // Vérifier si le produit est déjà dans la vente
-        if (this.saleItems.has(productData.id)) {
-            const existingItem = this.saleItems.get(productData.id);
-            this.updateItemQuantity(productData.id, existingItem.quantity + 1);
-            this.showNotification(`Quantité mise à jour pour ${productData.name}`, 'info');
-        } else {
-            // Vérifier le stock
-            if (productData.stock_quantity <= 0) {
-                this.showNotification('Produit en rupture de stock', 'error');
-                return;
-            }
-
-            this.saleItems.set(productData.id, productData);
-            this.renderSaleItems();
-            this.showNotification(`${productData.name} ajouté à la vente`, 'success');
-        }
+        this.addOrUpdateProduct(productData);
 
         // Nettoyer la recherche
         const searchInput = document.getElementById('product-search');
@@ -257,15 +305,126 @@ class UnifiedSalesManager {
             searchInput.value = '';
         }
         this.hideSearchResults();
-        this.updateDisplay();
+    }
+
+    /**
+     * Ajoute un produit ou met à jour la quantité s'il existe déjà
+     */
+    addOrUpdateProduct(productData) {
+        if (this.saleItems.has(productData.id)) {
+            // Produit déjà présent, augmenter la quantité
+            const existingItem = this.saleItems.get(productData.id);
+            const newQuantity = existingItem.quantity + productData.quantity;
+            
+            if (newQuantity <= productData.stock_quantity) {
+                this.updateItemQuantity(productData.id, newQuantity);
+                this.showNotification(`Quantité mise à jour pour ${productData.name}`, 'info');
+            } else {
+                this.showNotification('Stock insuffisant pour augmenter la quantité', 'error');
+            }
+        } else {
+            // Nouveau produit
+            if (productData.stock_quantity <= 0) {
+                this.showNotification('Produit en rupture de stock', 'error');
+                return;
+            }
+
+            // Créer une nouvelle ligne ou utiliser une ligne vide
+            const emptyRow = this.findEmptyRow();
+            if (emptyRow) {
+                this.fillEmptyRow(emptyRow, productData);
+            } else {
+                this.createNewRowForProduct(productData);
+            }
+
+            this.saleItems.set(productData.id, productData);
+            this.updateDisplay();
+            this.showNotification(`${productData.name} ajouté à la vente`, 'success');
+        }
+    }
+
+    /**
+     * Trouve une ligne vide (sans produit sélectionné)
+     */
+    findEmptyRow() {
+        const rows = document.querySelectorAll('.sale-item-row');
+        for (const row of rows) {
+            const productSelect = row.querySelector('.product-select');
+            if (productSelect && !productSelect.value) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Remplit une ligne vide avec un produit
+     */
+    fillEmptyRow(row, productData) {
+        const productSelect = row.querySelector('.product-select');
+        const unitPriceInput = row.querySelector('.unit-price');
+        const salePriceInput = row.querySelector('.sale-price, .price-input');
+        const quantityInput = row.querySelector('.quantity, .quantity-input');
+        const stockBadge = row.querySelector('.stock-badge');
+
+        if (productSelect) {
+            productSelect.value = productData.id;
+        }
+        if (unitPriceInput) {
+            unitPriceInput.value = productData.price.toFixed(2);
+        }
+        if (salePriceInput) {
+            salePriceInput.value = productData.price.toFixed(2);
+        }
+        if (quantityInput) {
+            quantityInput.value = productData.quantity;
+        }
+        if (stockBadge) {
+            stockBadge.textContent = productData.stock_quantity;
+            stockBadge.className = `badge ${this.getStockBadgeClass(productData.stock_quantity)}`;
+        }
+
+        // Synchroniser les attributs
+        const rowIndex = Array.from(row.parentElement.children).indexOf(row);
+        productData.rowIndex = rowIndex;
+        this.syncRowAttributes(row, productData.id, rowIndex);
+
+        this.updateRowTotal(row);
+    }
+
+    /**
+     * Crée une nouvelle ligne pour un produit spécifique
+     */
+    createNewRowForProduct(productData) {
+        const tbody = document.querySelector('.sale-items-tbody, #sale-items-table tbody');
+        if (!tbody) return;
+
+        const newRow = document.createElement('tr');
+        newRow.className = 'sale-item-row';
+        
+        const rowIndex = this.nextRowIndex;
+        productData.rowIndex = rowIndex;
+        
+        newRow.innerHTML = this.generateRowHTML(rowIndex, productData);
+        
+        // Insérer avant la ligne "no-items" si elle existe
+        const noItemsRow = document.getElementById('no-items-row');
+        if (noItemsRow) {
+            tbody.insertBefore(newRow, noItemsRow);
+        } else {
+            tbody.appendChild(newRow);
+        }
+
+        this.nextRowIndex++;
     }
 
     handleProductSelect(selectElement) {
         const row = selectElement.closest('tr');
         const productId = parseInt(selectElement.value);
+        const rowIndex = parseInt(selectElement.dataset.index);
         
         if (!productId) {
-            this.clearRowData(row);
+            this.clearRowData(row, rowIndex);
             return;
         }
 
@@ -276,12 +435,33 @@ class UnifiedSalesManager {
             code: selectedOption.textContent.match(/\(([^)]+)\)/)?.[1] || '',
             price: parseFloat(selectedOption.dataset.price || 0),
             stock_quantity: parseInt(selectedOption.dataset.stock || 0),
-            quantity: 1
+            quantity: 1,
+            rowIndex: rowIndex
         };
 
+        // Vérifier si le produit est déjà présent dans une autre ligne
+        if (this.saleItems.has(productId)) {
+            const existingItem = this.saleItems.get(productId);
+            this.showNotification(`Ce produit est déjà dans la ligne ${existingItem.rowIndex + 1}`, 'warning');
+            selectElement.value = '';
+            return;
+        }
+
         // Mettre à jour les champs de la ligne
+        this.updateRowFields(row, productData);
+        
+        // Synchroniser les attributs
+        this.syncRowAttributes(row, productId, rowIndex);
+
+        // Ajouter aux items de vente
+        this.saleItems.set(productId, productData);
+        this.updateRowTotal(row);
+        this.updateDisplay();
+    }
+
+    updateRowFields(row, productData) {
         const unitPriceInput = row.querySelector('.unit-price');
-        const salePriceInput = row.querySelector('.sale-price');
+        const salePriceInput = row.querySelector('.sale-price, .price-input');
         const stockBadge = row.querySelector('.stock-badge');
 
         if (unitPriceInput) {
@@ -289,33 +469,11 @@ class UnifiedSalesManager {
         }
         if (salePriceInput) {
             salePriceInput.value = productData.price.toFixed(2);
-            salePriceInput.dataset.productId = productId;
         }
         if (stockBadge) {
             stockBadge.textContent = productData.stock_quantity;
             stockBadge.className = `badge ${this.getStockBadgeClass(productData.stock_quantity)}`;
         }
-
-        // Mettre à jour les attributs data-product-id
-        const quantityInput = row.querySelector('.quantity, .quantity-input');
-        if (quantityInput) {
-            quantityInput.dataset.productId = productId;
-        }
-
-        const removeButton = row.querySelector('.remove-item');
-        if (removeButton) {
-            removeButton.dataset.productId = productId;
-        }
-
-        const qtyButtons = row.querySelectorAll('.qty-increase, .qty-decrease');
-        qtyButtons.forEach(btn => {
-            btn.dataset.productId = productId;
-        });
-
-        // Ajouter aux items de vente
-        this.saleItems.set(productId, productData);
-        this.updateRowTotal(row);
-        this.updateDisplay();
     }
 
     updateItemQuantity(productId, newQuantity) {
@@ -333,14 +491,17 @@ class UnifiedSalesManager {
         item.quantity = newQuantity;
         this.saleItems.set(productId, item);
 
-        // Mettre à jour l'affichage
-        const quantityInput = document.querySelector(`[data-product-id="${productId}"].quantity-input, [data-product-id="${productId}"].quantity`);
-        if (quantityInput) {
-            quantityInput.value = newQuantity;
-        }
-
+        // Mettre à jour l'affichage DOM
+        this.syncQuantityToDOM(productId, newQuantity);
         this.updateRowTotalByProductId(productId);
         this.updateDisplay();
+    }
+
+    syncQuantityToDOM(productId, quantity) {
+        const quantityInput = document.querySelector(`[data-product-id="${productId}"].quantity-input, [data-product-id="${productId}"].quantity`);
+        if (quantityInput) {
+            quantityInput.value = quantity;
+        }
     }
 
     updateItemPrice(productId, newPrice) {
@@ -358,8 +519,7 @@ class UnifiedSalesManager {
         this.updateDisplay();
     }
 
-    adjustQuantity(productIdStr, change) {
-        const productId = parseInt(productIdStr);
+    adjustQuantity(productId, change) {
         const item = this.saleItems.get(productId);
         if (!item) return;
 
@@ -368,17 +528,63 @@ class UnifiedSalesManager {
     }
 
     removeItem(productId) {
+        const item = this.saleItems.get(productId);
+        if (!item) return;
+
+        // Supprimer de l'état
         this.saleItems.delete(productId);
         
-        // Supprimer la ligne du DOM
-        const row = document.getElementById(`item-row-${productId}`) || 
-                   document.querySelector(`[data-product-id="${productId}"]`)?.closest('tr');
+        // Réinitialiser la ligne DOM au lieu de la supprimer
+        const row = this.findRowByProductId(productId);
         if (row) {
-            row.remove();
+            this.clearRowData(row, item.rowIndex);
         }
 
         this.updateDisplay();
         this.showNotification('Article supprimé', 'info');
+    }
+
+    findRowByProductId(productId) {
+        return document.querySelector(`[data-product-id="${productId}"]`)?.closest('tr');
+    }
+
+    clearRowData(row, rowIndex) {
+        // Réinitialiser le select
+        const productSelect = row.querySelector('.product-select');
+        if (productSelect) {
+            productSelect.value = '';
+        }
+
+        // Réinitialiser les inputs
+        const inputs = row.querySelectorAll('input[type="number"]');
+        inputs.forEach(input => {
+            if (input.classList.contains('quantity') || input.classList.contains('quantity-input')) {
+                input.value = '1';
+            } else {
+                input.value = '0';
+            }
+        });
+
+        // Réinitialiser les attributs data-product-id
+        this.syncRowAttributes(row, 0, rowIndex);
+
+        // Réinitialiser le badge de stock
+        const stockBadge = row.querySelector('.stock-badge');
+        if (stockBadge) {
+            stockBadge.textContent = '-';
+            stockBadge.className = 'badge bg-info';
+        }
+
+        // Réinitialiser le total
+        const totalSpan = row.querySelector('.total-amount, .row-total');
+        if (totalSpan) {
+            totalSpan.textContent = '0 FCFA';
+            if (totalSpan.dataset) {
+                totalSpan.dataset.total = '0';
+            }
+        }
+
+        this.updateGrandTotal();
     }
 
     addNewRow() {
@@ -390,7 +596,7 @@ class UnifiedSalesManager {
 
         const newRow = document.createElement('tr');
         newRow.className = 'sale-item-row';
-        newRow.innerHTML = this.generateRowHTML(this.itemIndex);
+        newRow.innerHTML = this.generateRowHTML(this.nextRowIndex);
         
         // Insérer avant la ligne "no-items" si elle existe
         const noItemsRow = document.getElementById('no-items-row');
@@ -400,12 +606,20 @@ class UnifiedSalesManager {
             tbody.appendChild(newRow);
         }
 
-        this.itemIndex++;
+        this.nextRowIndex++;
         this.updateNoItemsDisplay();
     }
 
-    generateRowHTML(index) {
+    generateRowHTML(index, productData = null) {
         const productsOptions = this.generateProductOptions();
+        const selectedValue = productData ? productData.id : '';
+        const unitPrice = productData ? productData.price.toFixed(2) : '0';
+        const salePrice = productData ? productData.price.toFixed(2) : '0';
+        const quantity = productData ? productData.quantity : '1';
+        const stock = productData ? productData.stock_quantity : 0;
+        const stockBadgeClass = productData ? this.getStockBadgeClass(productData.stock_quantity) : 'bg-info';
+        const stockText = productData ? productData.stock_quantity : '-';
+        const productIdAttr = productData ? productData.id : '0';
         
         return `
             <td>
@@ -413,23 +627,24 @@ class UnifiedSalesManager {
                     <option value="">Sélectionner un produit</option>
                     ${productsOptions}
                 </select>
+                <script>document.currentScript.parentElement.querySelector('select').value = '${selectedValue}';</script>
             </td>
             <td>
                 <input type="number" name="items[${index}][unit_price]" class="form-control unit-price" 
-                       step="0.01" min="0" readonly value="0" data-index="${index}" data-product-id="0">
+                       step="0.01" min="0" readonly value="${unitPrice}" data-index="${index}" data-product-id="${productIdAttr}">
             </td>
             <td>
                 <input type="number" name="items[${index}][sale_price]" class="form-control sale-price price-input" 
-                       step="0.01" min="0" value="0" data-index="${index}" data-product-id="0">
+                       step="0.01" min="0" value="${salePrice}" data-index="${index}" data-product-id="${productIdAttr}">
             </td>
             <td>
                 <div class="input-group">
-                    <button type="button" class="btn btn-outline-secondary btn-sm qty-decrease" data-product-id="0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm qty-decrease" data-product-id="${productIdAttr}" data-row-index="${index}">
                         <i class="bi bi-dash"></i>
                     </button>
                     <input type="number" name="items[${index}][quantity]" class="form-control quantity quantity-input text-center" 
-                           min="1" value="1" data-index="${index}" data-product-id="0">
-                    <button type="button" class="btn btn-outline-secondary btn-sm qty-increase" data-product-id="0">
+                           min="1" value="${quantity}" data-index="${index}" data-product-id="${productIdAttr}">
+                    <button type="button" class="btn btn-outline-secondary btn-sm qty-increase" data-product-id="${productIdAttr}" data-row-index="${index}">
                         <i class="bi bi-plus"></i>
                     </button>
                 </div>
@@ -439,13 +654,13 @@ class UnifiedSalesManager {
                        step="0.01" min="0" max="100" value="0" data-index="${index}">
             </td>
             <td>
-                <span class="badge bg-info stock-badge">-</span>
+                <span class="badge ${stockBadgeClass} stock-badge">${stockText}</span>
             </td>
             <td>
                 <span class="total-amount fw-bold" data-total="0">0 FCFA</span>
             </td>
             <td>
-                <button type="button" class="btn btn-outline-danger btn-sm remove-item" data-product-id="0" title="Supprimer">
+                <button type="button" class="btn btn-outline-danger btn-sm remove-item" data-product-id="${productIdAttr}" data-row-index="${index}" title="Supprimer">
                     <i class="bi bi-trash"></i>
                 </button>
             </td>
@@ -470,67 +685,6 @@ class UnifiedSalesManager {
                         ${this.escapeHtml(product.name)} (${this.escapeHtml(product.code || product.sku || '')})
                     </option>`;
         }).join('');
-    }
-
-    renderSaleItems() {
-        const tbody = document.querySelector('#sale-items-table tbody');
-        if (!tbody) return;
-
-        // Supprimer les lignes existantes sauf no-items-row
-        tbody.querySelectorAll('tr:not(#no-items-row)').forEach(row => row.remove());
-
-        this.saleItems.forEach(item => {
-            const row = document.createElement('tr');
-            row.id = `item-row-${item.id}`;
-            row.className = 'sale-item-row';
-            
-            const total = this.formatPrice(item.price * item.quantity);
-            
-            row.innerHTML = `
-                <td>
-                    <strong>${this.escapeHtml(item.name)}</strong>
-                    <br><small class="text-muted">Code: ${this.escapeHtml(item.code)}</small>
-                    <br><small class="text-muted">Stock: ${item.stock_quantity}</small>
-                </td>
-                <td>${this.escapeHtml(item.code)}</td>
-                <td>
-                    <input type="number" class="form-control price-input"
-                           data-product-id="${item.id}"
-                           value="${item.price.toFixed(2)}"
-                           min="0" step="0.01" style="width: 100px;">
-                </td>
-                <td>
-                    <div class="input-group">
-                        <button type="button" class="btn btn-outline-secondary btn-sm qty-decrease" 
-                                data-product-id="${item.id}">
-                            <i class="bi bi-dash"></i>
-                        </button>
-                        <input type="number" class="form-control quantity-input text-center"
-                               data-product-id="${item.id}"
-                               value="${item.quantity}"
-                               min="1" max="${item.stock_quantity}"
-                               style="width: 80px;">
-                        <button type="button" class="btn btn-outline-secondary btn-sm qty-increase" 
-                                data-product-id="${item.id}">
-                            <i class="bi bi-plus"></i>
-                        </button>
-                    </div>
-                    <small class="text-danger d-block mt-1 quantity-feedback"></small>
-                </td>
-                <td class="row-total">${total}</td>
-                <td>
-                    <button type="button" class="btn btn-danger btn-sm remove-item" 
-                            data-product-id="${item.id}">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </td>
-            `;
-            
-            tbody.appendChild(row);
-        });
-
-        this.updateNoItemsDisplay();
-        this.updateHiddenInputs();
     }
 
     updateRowTotal(row) {
@@ -558,8 +712,7 @@ class UnifiedSalesManager {
     }
 
     updateRowTotalByProductId(productId) {
-        const row = document.getElementById(`item-row-${productId}`) || 
-                   document.querySelector(`[data-product-id="${productId}"]`)?.closest('tr');
+        const row = this.findRowByProductId(productId);
         if (row) {
             this.updateRowTotal(row);
         }
@@ -569,25 +722,22 @@ class UnifiedSalesManager {
         let subtotal = 0;
         let totalDiscount = 0;
 
-        // Calculer à partir des items en mémoire
-        this.saleItems.forEach(item => {
-            const itemSubtotal = item.price * item.quantity;
-            subtotal += itemSubtotal;
-        });
-
-        // Calculer à partir du DOM pour les remises
+        // Calcul unifié depuis l'état JavaScript ET le DOM
         document.querySelectorAll('.sale-item-row').forEach(row => {
+            const productSelect = row.querySelector('.product-select');
             const salePriceInput = row.querySelector('.sale-price, .price-input');
             const quantityInput = row.querySelector('.quantity, .quantity-input');
             const discountInput = row.querySelector('.discount');
 
-            if (salePriceInput && quantityInput && discountInput) {
+            if (productSelect?.value && salePriceInput && quantityInput) {
                 const salePrice = parseFloat(salePriceInput.value) || 0;
                 const quantity = parseInt(quantityInput.value) || 0;
-                const discount = parseFloat(discountInput.value) || 0;
+                const discount = parseFloat(discountInput?.value) || 0;
                 
                 const itemSubtotal = salePrice * quantity;
                 const itemDiscountAmount = itemSubtotal * (discount / 100);
+                
+                subtotal += itemSubtotal;
                 totalDiscount += itemDiscountAmount;
             }
         });
@@ -600,7 +750,6 @@ class UnifiedSalesManager {
     }
 
     updateSummaryDisplay(subtotal, discount, tax, total) {
-        // Mettre à jour l'affichage des totaux
         const elements = {
             subtotal: document.getElementById('subtotal-display') || document.getElementById('grand-total'),
             discount: document.getElementById('discount-display'),
@@ -635,25 +784,9 @@ class UnifiedSalesManager {
         if (hiddenInputs.total) hiddenInputs.total.value = total.toFixed(2);
     }
 
-    updateHiddenInputs() {
-        const container = document.getElementById('sale-items-inputs');
-        if (!container) return;
-
-        container.innerHTML = '';
-        
-        Array.from(this.saleItems.values()).forEach((item, index) => {
-            container.innerHTML += `
-                <input type="hidden" name="items[${index}][product_id]" value="${item.id}">
-                <input type="hidden" name="items[${index}][quantity]" value="${item.quantity}">
-                <input type="hidden" name="items[${index}][unit_price]" value="${item.price}">
-            `;
-        });
-    }
-
     updateDisplay() {
         this.updateNoItemsDisplay();
         this.updateGrandTotal();
-        this.updateHiddenInputs();
     }
 
     updateNoItemsDisplay() {
@@ -661,31 +794,6 @@ class UnifiedSalesManager {
         if (noItemsRow) {
             noItemsRow.style.display = this.saleItems.size === 0 ? '' : 'none';
         }
-    }
-
-    clearRowData(row) {
-        const inputs = row.querySelectorAll('input[type="number"]');
-        inputs.forEach(input => {
-            if (!input.classList.contains('quantity')) {
-                input.value = 0;
-            }
-        });
-
-        const stockBadge = row.querySelector('.stock-badge');
-        if (stockBadge) {
-            stockBadge.textContent = '-';
-            stockBadge.className = 'badge bg-info';
-        }
-
-        const totalSpan = row.querySelector('.total-amount');
-        if (totalSpan) {
-            totalSpan.textContent = '0 FCFA';
-            if (totalSpan.dataset) {
-                totalSpan.dataset.total = '0';
-            }
-        }
-
-        this.updateGrandTotal();
     }
 
     getStockBadgeClass(stock) {
@@ -702,21 +810,33 @@ class UnifiedSalesManager {
     }
 
     validateForm() {
-        if (this.saleItems.size === 0) {
+        // Valider depuis l'état JS et le DOM
+        let hasValidItems = false;
+        
+        document.querySelectorAll('.sale-item-row').forEach(row => {
+            const productSelect = row.querySelector('.product-select');
+            const quantityInput = row.querySelector('.quantity, .quantity-input');
+            
+            if (productSelect?.value && quantityInput?.value) {
+                const productId = parseInt(productSelect.value);
+                const quantity = parseInt(quantityInput.value);
+                const item = this.saleItems.get(productId);
+                
+                if (item && quantity > 0) {
+                    hasValidItems = true;
+                    
+                    // Vérifier le stock
+                    if (quantity > item.stock_quantity) {
+                        this.showNotification(`Stock insuffisant pour ${item.name}`, 'error');
+                        return false;
+                    }
+                }
+            }
+        });
+
+        if (!hasValidItems) {
             this.showNotification('Veuillez ajouter au moins un produit à la vente', 'error');
             return false;
-        }
-
-        // Vérifier que tous les items ont des quantités valides
-        for (const item of this.saleItems.values()) {
-            if (item.quantity <= 0) {
-                this.showNotification(`Quantité invalide pour ${item.name}`, 'error');
-                return false;
-            }
-            if (item.quantity > item.stock_quantity) {
-                this.showNotification(`Stock insuffisant pour ${item.name}`, 'error');
-                return false;
-            }
         }
 
         return true;
@@ -737,7 +857,6 @@ class UnifiedSalesManager {
     }
 
     showNotification(message, type = 'info') {
-        // Créer une notification toast simple
         const notification = document.createElement('div');
         notification.className = `alert alert-${this.getBootstrapAlertClass(type)} position-fixed`;
         notification.style.cssText = `
@@ -757,12 +876,10 @@ class UnifiedSalesManager {
 
         document.body.appendChild(notification);
 
-        // Animation d'apparition
         setTimeout(() => {
             notification.style.opacity = '1';
         }, 10);
 
-        // Suppression automatique après 4 secondes
         setTimeout(() => {
             if (notification.parentNode) {
                 notification.style.opacity = '0';
@@ -785,50 +902,8 @@ class UnifiedSalesManager {
         return mapping[type] || 'info';
     }
 
-    // ===== MÉTHODES UTILITAIRES SUPPLÉMENTAIRES =====
+    // ===== MÉTHODES UTILITAIRES =====
     
-    /**
-     * Appliquer une marge standard à un produit
-     */
-    applyStandardMargin(productId, marginPercent = 20) {
-        const item = this.saleItems.get(productId);
-        if (!item) return;
-
-        const newPrice = item.price * (1 + marginPercent / 100);
-        this.updateItemPrice(productId, newPrice);
-        
-        // Mettre à jour l'input correspondant
-        const priceInput = document.querySelector(`[data-product-id="${productId}"].price-input, [data-product-id="${productId}"].sale-price`);
-        if (priceInput) {
-            priceInput.value = newPrice.toFixed(2);
-        }
-        
-        this.showNotification(`Marge de ${marginPercent}% appliquée`, 'success');
-    }
-
-    /**
-     * Dupliquer un item
-     */
-    duplicateItem(productId) {
-        const item = this.saleItems.get(productId);
-        if (!item) return;
-
-        // Créer un nouvel ID temporaire pour éviter les conflits
-        const newId = Date.now();
-        const duplicatedItem = {
-            ...item,
-            id: newId,
-            name: item.name + ' (copie)'
-        };
-
-        this.saleItems.set(newId, duplicatedItem);
-        this.renderSaleItems();
-        this.showNotification(`Article ${item.name} dupliqué`, 'success');
-    }
-
-    /**
-     * Vider le panier
-     */
     clearAllItems() {
         if (this.saleItems.size === 0) {
             this.showNotification('Le panier est déjà vide', 'info');
@@ -838,17 +913,16 @@ class UnifiedSalesManager {
         if (confirm('Êtes-vous sûr de vouloir vider le panier ?')) {
             this.saleItems.clear();
             
-            // Supprimer toutes les lignes sauf la ligne "aucun item"
-            document.querySelectorAll('.sale-item-row').forEach(row => row.remove());
+            // Réinitialiser toutes les lignes au lieu de les supprimer
+            document.querySelectorAll('.sale-item-row').forEach((row, index) => {
+                this.clearRowData(row, index);
+            });
             
             this.updateDisplay();
             this.showNotification('Panier vidé', 'info');
         }
     }
 
-    /**
-     * Sauvegarder en tant que brouillon
-     */
     saveDraft() {
         if (this.saleItems.size === 0) {
             this.showNotification('Aucun article à sauvegarder', 'warning');
@@ -863,7 +937,6 @@ class UnifiedSalesManager {
             created_at: new Date().toISOString()
         };
 
-        // Utiliser sessionStorage pour les brouillons temporaires
         try {
             const drafts = JSON.parse(sessionStorage.getItem('salesDrafts') || '[]');
             drafts.push({
@@ -880,121 +953,6 @@ class UnifiedSalesManager {
         }
     }
 
-    /**
-     * Charger un brouillon
-     */
-    loadDraft(draftId) {
-        try {
-            const drafts = JSON.parse(sessionStorage.getItem('salesDrafts') || '[]');
-            const draft = drafts.find(d => d.id === draftId);
-            
-            if (!draft) {
-                this.showNotification('Brouillon non trouvé', 'error');
-                return;
-            }
-
-            // Vider le panier actuel
-            this.saleItems.clear();
-
-            // Charger les items du brouillon
-            draft.data.items.forEach(item => {
-                this.saleItems.set(item.id, item);
-            });
-
-            // Charger les autres données
-            if (draft.data.customer_id) {
-                const customerSelect = document.querySelector('[name="customer_id"]');
-                if (customerSelect) customerSelect.value = draft.data.customer_id;
-            }
-
-            if (draft.data.notes) {
-                const notesInput = document.querySelector('[name="notes"]');
-                if (notesInput) notesInput.value = draft.data.notes;
-            }
-
-            this.renderSaleItems();
-            this.updateDisplay();
-            this.showNotification('Brouillon chargé', 'success');
-
-        } catch (error) {
-            console.error('Erreur chargement brouillon:', error);
-            this.showNotification('Erreur lors du chargement', 'error');
-        }
-    }
-
-    /**
-     * Obtenir les statistiques du panier actuel
-     */
-    getCartStats() {
-        const totalItems = Array.from(this.saleItems.values()).reduce((sum, item) => sum + item.quantity, 0);
-        const totalValue = Array.from(this.saleItems.values()).reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        const averagePrice = totalItems > 0 ? totalValue / totalItems : 0;
-
-        return {
-            itemCount: this.saleItems.size,
-            totalQuantity: totalItems,
-            totalValue: totalValue,
-            averagePrice: averagePrice
-        };
-    }
-
-    /**
-     * Rechercher un produit par code-barres
-     */
-    async searchByBarcode(barcode) {
-        try {
-            const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl || '/sales/search-products';
-            const response = await fetch(`${searchUrl}?q=${encodeURIComponent(barcode)}`, {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-
-            const products = await response.json();
-            
-            // Chercher une correspondance exacte sur le code-barres
-            const exactMatch = products.find(p => p.barcode === barcode);
-            
-            if (exactMatch) {
-                this.addProductFromData(exactMatch);
-                this.showNotification(`Produit ${exactMatch.name} ajouté par code-barres`, 'success');
-            } else {
-                this.showNotification('Aucun produit trouvé pour ce code-barres', 'warning');
-            }
-
-        } catch (error) {
-            console.error('Erreur recherche code-barres:', error);
-            this.showNotification('Erreur lors de la recherche', 'error');
-        }
-    }
-
-    addProductFromData(productData) {
-        const item = {
-            id: productData.id,
-            name: productData.name,
-            code: productData.code || productData.sku,
-            price: productData.selling_price || productData.unit_price,
-            stock_quantity: productData.stock_quantity || productData.quantity,
-            quantity: 1
-        };
-
-        if (this.saleItems.has(item.id)) {
-            this.updateItemQuantity(item.id, this.saleItems.get(item.id).quantity + 1);
-        } else {
-            this.saleItems.set(item.id, item);
-            this.renderSaleItems();
-            this.updateDisplay();
-        }
-    }
-
-    /**
-     * Exporter la vente actuelle en JSON
-     */
     exportCurrentSale() {
         const saleData = {
             items: Array.from(this.saleItems.values()),
@@ -1017,27 +975,36 @@ class UnifiedSalesManager {
         this.showNotification('Vente exportée en JSON', 'success');
     }
 
-    /**
-     * Méthodes de debug pour le développement
-     */
+    getCartStats() {
+        const totalItems = Array.from(this.saleItems.values()).reduce((sum, item) => sum + item.quantity, 0);
+        const totalValue = Array.from(this.saleItems.values()).reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        const averagePrice = totalItems > 0 ? totalValue / totalItems : 0;
+
+        return {
+            itemCount: this.saleItems.size,
+            totalQuantity: totalItems,
+            totalValue: totalValue,
+            averagePrice: averagePrice
+        };
+    }
+
     debug() {
         console.group('État du gestionnaire de vente');
         console.log('Mode:', this.isEditMode ? 'Édition' : 'Création');
         console.log('Nombre d\'items:', this.saleItems.size);
         console.log('Items:', Array.from(this.saleItems.values()));
         console.log('Statistiques:', this.getCartStats());
+        console.log('Prochaine ligne index:', this.nextRowIndex);
         console.groupEnd();
     }
 
-    /**
-     * Réinitialiser complètement le gestionnaire
-     */
     reset() {
         this.saleItems.clear();
-        this.itemIndex = 0;
+        this.nextRowIndex = 0;
         
-        // Nettoyer le DOM
-        document.querySelectorAll('.sale-item-row').forEach(row => row.remove());
+        document.querySelectorAll('.sale-item-row').forEach((row, index) => {
+            this.clearRowData(row, index);
+        });
         
         const form = document.getElementById('sale-form');
         if (form) {
@@ -1051,10 +1018,9 @@ class UnifiedSalesManager {
 
 // ===== FONCTIONS GLOBALES POUR COMPATIBILITÉ =====
 
-// Pour les événements onclick dans le HTML
 window.adjustQuantity = function(productId, change) {
     if (window.unifiedSalesManager) {
-        window.unifiedSalesManager.adjustQuantity(productId, change);
+        window.unifiedSalesManager.adjustQuantity(parseInt(productId), change);
     }
 };
 
@@ -1070,9 +1036,8 @@ window.addNewRow = function() {
     }
 };
 
-// Raccourcis clavier utiles
+// Raccourcis clavier
 document.addEventListener('keydown', function(e) {
-    // Éviter les conflits avec les champs de saisie
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
         return;
     }
@@ -1109,11 +1074,8 @@ document.addEventListener('keydown', function(e) {
 document.addEventListener('DOMContentLoaded', function() {
     console.log('DOM chargé, initialisation du gestionnaire de vente...');
     
-    // S'assurer qu'il n'y a qu'une seule instance
     if (!window.unifiedSalesManager) {
         window.unifiedSalesManager = new UnifiedSalesManager();
-        
-        // Exposer les méthodes pour compatibilité
         window.salesManager = window.unifiedSalesManager;
         window.saleItemManager = window.unifiedSalesManager;
     }
@@ -1122,4 +1084,4 @@ document.addEventListener('DOMContentLoaded', function() {
 // Export pour compatibilité
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = UnifiedSalesManager;
-}
+} 
