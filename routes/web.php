@@ -87,8 +87,8 @@ Route::middleware(['auth'])->group(function () {
     // Sales Routes
     Route::prefix('sales')->name('sales.')->group(function () {
         // API routes
-        Route::get('search-products', [SaleController::class, 'searchProducts'])->name('searchProducts');
-        Route::get('test-api', [SaleController::class, 'testApi'])->name('testApi');
+        Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
+        Route::get('test-api', [SaleController::class, 'testApi'])->name('test-api');
 
         // Export routes
         Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');
