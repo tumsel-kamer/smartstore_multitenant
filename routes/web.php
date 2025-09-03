@@ -59,7 +59,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/settings', fn() => view('settings.index'))->name('settings.index');
 
     // Product Routes
-    Route::prefix('products')->name('products.')->group(function () {
+    Route::prefix('products')->name('products.')->middleware('can:gerer-produits')->group(function () {
         Route::get('trashed', [ProductController::class, 'trashed'])->name('trashed');
         Route::post('{product}/restore', [ProductController::class, 'restore'])
             ->name('restore')
@@ -72,10 +72,10 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('products', ProductController::class);
 
     // Category Routes
-    Route::resource('categories', CategoryController::class);
+    Route::resource('categories', CategoryController::class)->middleware('can:gerer-produits');
 
     // Sales Routes
-    Route::prefix('sales')->name('sales.')->group(function () {
+    Route::prefix('sales')->name('sales.')->middleware('can:gerer-ventes')->group(function () {
         // API routes
         Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
         Route::get('test-api', [SaleController::class, 'testApi'])->name('test-api');
@@ -115,7 +115,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Expense Routes
-    Route::prefix('expenses')->name('expenses.')->group(function () {
+    Route::prefix('expenses')->name('expenses.')->middleware('can:gerer-depenses')->group(function () {
         // Special routes
         Route::get('{expense}/download-proof', [ExpenseController::class, 'downloadProof'])
             ->name('download-proof');
@@ -147,7 +147,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Expense Categories Routes
-    Route::prefix('expense-categories')->name('expense-categories.')->group(function () {
+    Route::prefix('expense-categories')->name('expense-categories.')->middleware('can:gerer-depenses')->group(function () {
         // Special routes
         Route::patch('{expenseCategory}/toggle-status', [ExpenseCategoryController::class, 'toggleStatus'])
             ->name('toggle-status');
@@ -168,7 +168,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Banking Routes
-    Route::prefix('banking')->name('banking.')->group(function () {
+    Route::prefix('banking')->name('banking.')->middleware('can:voir-rapports-financiers')->group(function () {
         // Bank Deposits
         Route::resource('deposits', BankDepositController::class, [
             'parameters' => ['deposits' => 'id']
@@ -266,7 +266,7 @@ Route::middleware(['auth'])->group(function () {
         ->only(['create', 'store']);
 
     // Customer Routes
-    Route::prefix('customers')->name('customers.')->group(function () {
+    Route::prefix('customers')->name('customers.')->middleware('can:gerer-clients')->group(function () {
         // Special routes
         Route::get('import', [CustomerController::class, 'import'])->name('import');
         Route::post('import', [CustomerController::class, 'handleImport'])->name('handleImport');
