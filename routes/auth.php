@@ -26,7 +26,16 @@ Route::middleware('guest')->group(function () {
                 ->name('password.update');
 });
 
+Route::middleware('guest')->group(function () {
+    Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('login', [AuthenticatedSessionController::class, 'login']);
+    Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
+});
+
 Route::middleware('auth')->group(function () {
+
+    Route::post('login', [AuthenticatedSessionController::class, 'login']);
+
     Route::get('verify-email', EmailVerificationPromptController::class)
                 ->name('verification.notice');
 
