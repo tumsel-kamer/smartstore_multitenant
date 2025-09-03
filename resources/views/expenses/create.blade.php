@@ -34,7 +34,8 @@
                         </div>
                         @endif
 
-                        <form action="{{ route('expenses.store') }}" method="POST" id="expenseForm">
+                        <!-- CORRECTION: Ajout de enctype pour l'upload de fichier -->
+                        <form action="{{ route('expenses.store') }}" method="POST" id="expenseForm" enctype="multipart/form-data">
                             @csrf
                             
                             <div class="row">
@@ -147,6 +148,20 @@
                                         @enderror
                                     </div>
                                 </div>
+                            </div>
+
+                            <!-- CORRECTION: Déplacement et amélioration du champ de document -->
+                            <div class="mb-3">
+                                <label for="proof_document" class="form-label">Preuve de la dépense</label>
+                                <input type="file" 
+                                       class="form-control @error('proof_document') is-invalid @enderror" 
+                                       id="proof_document" 
+                                       name="proof_document" 
+                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                                <div class="form-text">Formats acceptés: PDF, JPG, JPEG, PNG, DOC, DOCX. Taille max: 5MB</div>
+                                @error('proof_document')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="mb-3">
@@ -264,5 +279,58 @@
             });
         }
     });
+
+    // Validation côté client améliorée
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.querySelector('form');
+        const amountInput = document.getElementById('amount');
+        const fileInput = document.getElementById('proof_document');
+        
+        form.addEventListener('submit', function(e) {
+            const amount = parseFloat(amountInput.value);
+            if (amount <= 0) {
+                e.preventDefault();
+                alert('Le montant doit être supérieur à 0');
+                amountInput.focus();
+                return;
+            }
+            
+            // Validation du fichier
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const validTypes = [
+                    'application/pdf', 
+                    'image/jpeg', 
+                    'image/jpg', 
+                    'image/png', 
+                    'application/msword', 
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                ];
+                const maxSize = 5 * 1024 * 1024; // 5MB
+                
+                if (!validTypes.includes(file.type)) {
+                    e.preventDefault();
+                    alert('Type de fichier non supporté. Veuillez choisir un fichier PDF, JPG, PNG, DOC ou DOCX.');
+                    fileInput.focus();
+                    return;
+                }
+                
+                if (file.size > maxSize) {
+                    e.preventDefault();
+                    alert('Le fichier est trop volumineux. La taille maximale est de 5MB.');
+                    fileInput.focus();
+                    return;
+                }
+            }
+        });
+        
+        // Prévisualisation du fichier (optionnel)
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                console.log('Fichier sélectionné:', file.name, 'Taille:', file.size, 'Type:', file.type);
+            }
+        });
+    });
 </script>
-@endpush
+@endpush 

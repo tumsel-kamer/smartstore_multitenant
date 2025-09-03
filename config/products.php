@@ -1,9 +1,7 @@
+<?php
 // =====================================================================
 
 // config/products.php - Configuration spécifique aux produits
-
-<?php
-
 return [
     
     'search' => [

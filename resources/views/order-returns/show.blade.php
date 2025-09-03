@@ -11,7 +11,7 @@
                     <i class="fas fa-eye me-2"></i>Détails du Retour #{{ $return->id }}
                 </h1>
                 <div>
-                    <a href="{{ route('orders-returns.index') }}" class="btn btn-outline-secondary">
+                    <a href="{{ route('order-returns.index') }}" class="btn btn-outline-secondary">
                         <i class="fas fa-arrow-left me-1"></i>Retour à la liste
                     </a>
                     <a href="{{ route('orders.show', $return->order) }}" class="btn btn-outline-primary">

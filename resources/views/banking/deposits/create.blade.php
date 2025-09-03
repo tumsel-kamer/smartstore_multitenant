@@ -44,9 +44,9 @@
                             </div>
                             
                             <div class="mb-3">
-                                <label for="payment_method" class="form-label">Méthode de paiement <span class="text-danger">*</span></label>
+                                <label for="payment_method" class="form-label">Nature du Versement/Dépôt <span class="text-danger">*</span></label>
                                 <select class="form-control @error('payment_method') is-invalid @enderror" id="payment_method" name="payment_method" required>
-                                    <option value="">Sélectionner une méthode</option>
+                                    <option value="">Sélectionner une nature</option>
                                     <option value="cash" {{ old('payment_method') == 'cash' ? 'selected' : '' }}>Espèces</option>
                                     <option value="check" {{ old('payment_method') == 'check' ? 'selected' : '' }}>Chèque</option>
                                     <option value="transfer" {{ old('payment_method') == 'transfer' ? 'selected' : '' }}>Virement</option>

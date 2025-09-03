@@ -72,5 +72,15 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('currencySymbol', function () {
             return "<?php echo config('app_settings.currency_symbol', 'FCFA'); ?>";
         });
+
+        // Register custom Blade directive for currency formatting
+        Blade::directive('fcfa', function ($expression) {
+            return "<?php echo number_format((float)($expression), 0, '.', ' ') . ' FCFA'; ?>";
+        });
+        
+        // Alternative directive for amounts without currency symbol
+        Blade::directive('amount', function ($expression) {
+            return "<?php echo number_format((float)($expression), 0, '.', ' '); ?>";
+        });
     }
 }

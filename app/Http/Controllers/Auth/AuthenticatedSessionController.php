@@ -26,22 +26,6 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * Traite la tentative de connexion
-     */
-    public function store(Request $request)
-    {
-        $this->validateLogin($request);
-
-        if ($this->attemptLogin($request)) {
-            return $this->sendLoginResponse($request);
-        }
-
-        throw ValidationException::withMessages([
-            $this->username() => [trans('auth.failed')],
-        ]);
-    }
-
-    /**
      * Déconnecte l'utilisateur
      */
     public function destroy(Request $request)
@@ -115,5 +99,20 @@ class AuthenticatedSessionController extends Controller
         }
 
         return property_exists($this, 'redirectTo') ? $this->redirectTo : '/dashboard';
+    }
+
+    /**
+     * Gère une tentative de connexion échouée.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Symfony\Component\HttpFoundation\Response
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    protected function sendFailedLoginResponse(Request $request)
+    {
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            $this->username() => [trans('auth.failed')],
+        ]);
     }
 }

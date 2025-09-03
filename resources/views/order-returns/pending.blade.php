@@ -45,7 +45,7 @@
             </h5>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('orders-returns.pending') }}" class="row g-3">
+            <form method="GET" action="{{ route('order-returns.pending') }}" class="row g-3">
                 <div class="col-md-3">
                     <label for="search" class="form-label">Rechercher</label>
                     <input type="text" class="form-control" id="search" name="search" 

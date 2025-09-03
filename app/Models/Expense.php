@@ -12,7 +12,7 @@ class Expense extends Model
 {
     use HasFactory, SoftDeletes;
 
-    // Expense.php
+    // CORRECTION: Ajout du champ proof_document
     protected $fillable = [
         'user_id', 
         'expense_category_id',
@@ -26,6 +26,7 @@ class Expense extends Model
         'recurring_frequency',
         'tags',
         'notes',
+        'proof_document', // NOUVEAU: Champ pour le document de preuve
     ];
 
     protected $casts = [
@@ -73,6 +74,67 @@ class Expense extends Model
     public function category()
     {
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
+    }
+
+    /**
+     * NOUVEAU: Accessor pour obtenir l'URL du document de preuve
+     */
+    public function getProofDocumentUrlAttribute()
+    {
+        if (!$this->proof_document) {
+            return null;
+        }
+        
+        return asset('storage/' . $this->proof_document);
+    }
+
+    /**
+     * NOUVEAU: Vérifier si un document de preuve existe
+     */
+    public function hasProofDocument()
+    {
+        return !empty($this->proof_document);
+    }
+
+    /**
+     * NOUVEAU: Obtenir le nom du fichier de preuve
+     */
+    public function getProofDocumentNameAttribute()
+    {
+        if (!$this->proof_document) {
+            return null;
+        }
+        
+        return basename($this->proof_document);
+    }
+
+    /**
+     * NOUVEAU: Obtenir l'extension du fichier de preuve
+     */
+    public function getProofDocumentExtensionAttribute()
+    {
+        if (!$this->proof_document) {
+            return null;
+        }
+        
+        return strtolower(pathinfo($this->proof_document, PATHINFO_EXTENSION));
+    }
+
+    /**
+     * NOUVEAU: Vérifier si le document de preuve est une image
+     */
+    public function isProofDocumentImage()
+    {
+        $imageExtensions = ['jpg', 'jpeg', 'png'];
+        return in_array($this->proof_document_extension, $imageExtensions);
+    }
+
+    /**
+     * NOUVEAU: Vérifier si le document de preuve est un PDF
+     */
+    public function isProofDocumentPdf()
+    {
+        return $this->proof_document_extension === 'pdf';
     }
 
     /**
@@ -144,14 +206,19 @@ class Expense extends Model
     /**
      * Obtient les statistiques pour une période donnée
      */
-    public static function getStatsForPeriod($startDate, $endDate)
+    public static function getStatsForPeriod($startDate, $endDate, $userId = null)
     {
+        $query = self::inPeriod($startDate, $endDate);
+        
+        if ($userId) {
+            $query->where('user_id', $userId);
+        }
+        
         return [
-            'total' => self::inPeriod($startDate, $endDate)->sum('amount'),
-            'count' => self::inPeriod($startDate, $endDate)->count(),
-            'average' => self::inPeriod($startDate, $endDate)->avg('amount'),
-            'by_category' => self::inPeriod($startDate, $endDate)
-                ->with('expenseCategory')
+            'total' => $query->sum('amount'),
+            'count' => $query->count(),
+            'average' => $query->avg('amount'),
+            'by_category' => $query->with('expenseCategory')
                 ->get()
                 ->groupBy('expense_category_id')
                 ->map(function ($expenses) {

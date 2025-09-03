@@ -19,7 +19,8 @@
                         </div>
                     </div>
                     <div class="card-body">
-                        <form action="{{ route('expenses.update', $expense) }}" method="POST" id="expenseForm">
+                        <!-- CORRECTION: Ajout de enctype pour l'upload de fichier -->
+                        <form action="{{ route('expenses.update', $expense) }}" method="POST" id="expenseForm" enctype="multipart/form-data">
                             @csrf
                             @method('PUT')
                             
@@ -135,6 +136,50 @@
                                 </div>
                             </div>
 
+                            <!-- NOUVEAU: Ajout du champ pour l'upload de document -->
+                            <div class="mb-3">
+                                <label for="proof_document" class="form-label">Preuve de la dépense</label>
+                                
+                                <!-- Affichage du document existant s'il y en a un -->
+                                @if(isset($expense->proof_document) && $expense->proof_document)
+                                <div class="mb-2">
+                                    <div class="alert alert-info d-flex justify-content-between align-items-center">
+                                        <span>
+                                            <i class="fas fa-paperclip me-1"></i>
+                                            Document actuel: <strong>{{ basename($expense->proof_document) }}</strong>
+                                        </span>
+                                        <div>
+                                            <a href="{{ asset('storage/' . $expense->proof_document) }}" 
+                                               target="_blank" 
+                                               class="btn btn-sm btn-outline-primary me-2">
+                                                <i class="fas fa-eye me-1"></i>Voir
+                                            </a>
+                                            <a href="{{ asset('storage/' . $expense->proof_document) }}" 
+                                               download 
+                                               class="btn btn-sm btn-outline-secondary">
+                                                <i class="fas fa-download me-1"></i>Télécharger
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                                @endif
+                                
+                                <input type="file" 
+                                       class="form-control @error('proof_document') is-invalid @enderror" 
+                                       id="proof_document" 
+                                       name="proof_document" 
+                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                                <div class="form-text">
+                                    Formats acceptés: PDF, JPG, JPEG, PNG, DOC, DOCX. Taille max: 5MB
+                                    @if(isset($expense->proof_document) && $expense->proof_document)
+                                        <br><small class="text-muted">Laisser vide pour conserver le document actuel</small>
+                                    @endif
+                                </div>
+                                @error('proof_document')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
                             <div class="mb-3">
                                 <label for="description" class="form-label">Description <span class="text-danger">*</span></label>
                                 <textarea class="form-control @error('description') is-invalid @enderror" 
@@ -223,6 +268,9 @@
         document.addEventListener('DOMContentLoaded', function() {
             const isRecurringCheckbox = document.getElementById('is_recurring');
             const recurringFrequencyGroup = document.getElementById('recurring_frequency_group');
+            const form = document.querySelector('form');
+            const amountInput = document.getElementById('amount');
+            const fileInput = document.getElementById('proof_document');
             
             function toggleRecurringFrequency() {
                 if (isRecurringCheckbox.checked) {
@@ -234,6 +282,53 @@
             }
             
             isRecurringCheckbox.addEventListener('change', toggleRecurringFrequency);
+            
+            // Validation côté client
+            form.addEventListener('submit', function(e) {
+                const amount = parseFloat(amountInput.value);
+                if (amount <= 0) {
+                    e.preventDefault();
+                    alert('Le montant doit être supérieur à 0');
+                    amountInput.focus();
+                    return;
+                }
+                
+                // Validation du fichier si un nouveau fichier est sélectionné
+                if (fileInput.files.length > 0) {
+                    const file = fileInput.files[0];
+                    const validTypes = [
+                        'application/pdf', 
+                        'image/jpeg', 
+                        'image/jpg', 
+                        'image/png', 
+                        'application/msword', 
+                        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                    ];
+                    const maxSize = 5 * 1024 * 1024; // 5MB
+                    
+                    if (!validTypes.includes(file.type)) {
+                        e.preventDefault();
+                        alert('Type de fichier non supporté. Veuillez choisir un fichier PDF, JPG, PNG, DOC ou DOCX.');
+                        fileInput.focus();
+                        return;
+                    }
+                    
+                    if (file.size > maxSize) {
+                        e.preventDefault();
+                        alert('Le fichier est trop volumineux. La taille maximale est de 5MB.');
+                        fileInput.focus();
+                        return;
+                    }
+                }
+            });
+            
+            // Prévisualisation du fichier (optionnel)
+            fileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    console.log('Nouveau fichier sélectionné:', file.name, 'Taille:', file.size, 'Type:', file.type);
+                }
+            });
         });
     </script>
     @endpush

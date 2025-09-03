@@ -14,7 +14,7 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
     <div id="app">
-        {{-- Navigation --}}
+        {{-- Navigation --}} 
         @include('partials.header')
 
         {{-- Contenu principal --}}

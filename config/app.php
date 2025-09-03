@@ -14,7 +14,7 @@ return [
          */
         App\Providers\AppServiceProvider::class,
         App\Providers\ViewComposerServiceProvider::class,
-        // AuthServiceProvider, EventServiceProvider, and RouteServiceProvider are included in defaultProviders().
+        //AuthServiceProvider, EventServiceProvider, and RouteServiceProvider are included in defaultProviders().
         // The Spatie PermissionServiceProvider is auto-discovered.
     ])->toArray(),
 

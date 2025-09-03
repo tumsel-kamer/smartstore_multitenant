@@ -57,20 +57,58 @@ class SaleController extends Controller
      * @param Request $request
      * @return \Illuminate\View\View
      */
-    public function create(Request $request)
-    {
-        $customers = Customer::all();
-        $products = Product::where('quantity', '>', 0)->get();
-        $statuses = SaleStatus::cases();
-        $returns = collect(); // Initialize empty returns collection
-        
-        if ($request->filled('sale_id')) {
-            $sale = Sale::with('returns')->find($request->sale_id);
-            $returns = $sale->returns ?? collect();
-        }
+    /**
+ * Show the form for creating a new sale.
+ * @param Request $request
+ * @return \Illuminate\View\View
+ */
+public function create(Request $request)
+{
+    $customers = Customer::all();
+    
+    // Correction: Assurer la cohérence des noms de champs
+    $products = Product::select(
+        'id', 
+        'name', 
+        'code', 
+        'barcode', 
+        'selling_price', 
+        'unit_price', 
+        'quantity'
+    )->orderBy('name')->get();
 
-        return view('sales.create', compact('customers', 'products', 'returns', 'statuses'));
+    // Transformation pour assurer la cohérence avec le JavaScript
+    $products = $products->map(function($product) {
+        return (object) [
+            'id' => $product->id,
+            'name' => $product->name,
+            'code' => $product->code,
+            'barcode' => $product->barcode,
+            'selling_price' => $product->selling_price ?? $product->unit_price,
+            'unit_price' => $product->unit_price ?? $product->selling_price,
+            'stock_quantity' => $product->quantity,
+            'quantity' => $product->quantity
+        ];
+    });
+    
+    $statuses = SaleStatus::cases();
+    $returns = collect(); // Initialize empty returns collection
+    
+    if ($request->filled('sale_id')) {
+        $sale = Sale::with('returns')->find($request->sale_id);
+        $returns = $sale->returns ?? collect();
     }
+
+    // Debug en développement
+    if (config('app.debug')) {
+        \Log::info('Produits dans create:', [
+            'count' => $products->count(),
+            'first_product' => $products->first()
+        ]);
+    }
+
+    return view('sales.create', compact('customers', 'products', 'returns', 'statuses'));
+}
 
     /**
      * Store a newly created sale in storage.
@@ -130,7 +168,10 @@ class SaleController extends Controller
     {
         $sale->load('items.product', 'returns');
         $customers = Customer::all();
-        $products = Product::all();
+        // Fixed: Use consistent field naming
+        $products = Product::select('id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity as stock_quantity')
+                        ->orderBy('name')
+                        ->get();
         
         return view('sales.edit', compact('sale', 'customers', 'products'));
     }
@@ -238,6 +279,7 @@ class SaleController extends Controller
         }
     }
 
+    
     /**
      * Export sales to PDF
      * @param Request $request
@@ -323,7 +365,8 @@ class SaleController extends Controller
             'name' => $product->name,
             'unit_price' => $product->unit_price ?? $product->selling_price,
             'quantity' => $product->quantity,
-            'description' => $product->description
+            'description' => $product->description,
+            'formatted_price' => number_format($product->unit_price ?? $product->selling_price, 0, '.', ' ') . ' FCFA'
         ]);
     }
 
@@ -396,6 +439,7 @@ class SaleController extends Controller
                     'unit_price' => (float) $price,
                     'quantity' => (int) $stock,
                     'stock_quantity' => (int) $stock,
+                    'formatted_price' => number_format($price, 0, '.', ' ') . ' FCFA',
                     'is_available' => $stock > 0 && $price > 0
                 ];
             });
