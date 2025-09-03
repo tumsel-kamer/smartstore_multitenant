@@ -5,8 +5,6 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
-use Illuminate\Support\Facades\Hash;
-use App\Models\User;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
@@ -15,57 +13,36 @@ class RolesAndPermissionsSeeder extends Seeder
      */
     public function run(): void
     {
-        // Reset cached roles and permissions
+        // Réinitialiser les permissions et rôles cachés
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
-        // Create permissions based on your CustomerController
-        Permission::create(['name' => 'view-customers']);
-        Permission::create(['name' => 'create-customers']);
-        Permission::create(['name' => 'edit-customers']);
-        Permission::create(['name' => 'delete-customers']);
-        
-        // Add other permissions for your app
-        Permission::create(['name' => 'view-products']);
-        Permission::create(['name' => 'manage-settings']);
+        // Créer les permissions
+        Permission::create(['name' => 'gerer-produits']);
+        Permission::create(['name' => 'gerer-ventes']);
+        Permission::create(['name' => 'gerer-depenses']);
+        Permission::create(['name' => 'gerer-clients']);
+        Permission::create(['name' => 'voir-rapports-financiers']);
+        Permission::create(['name' => 'gerer-utilisateurs']);
 
-        // Create roles and assign existing permissions
-        $viewerRole = Role::create(['name' => 'viewer']);
-        $viewerRole->givePermissionTo(['view-customers', 'view-products']);
+        // Créer les rôles et assigner les permissions
 
-        $managerRole = Role::create(['name' => 'manager']);
-        $managerRole->givePermissionTo(['view-customers', 'create-customers', 'edit-customers', 'view-products']);
+        // Rôle Vendeur
+        $vendeurRole = Role::create(['name' => 'Vendeur']);
+        $vendeurRole->givePermissionTo([
+            'gerer-ventes',
+            'gerer-clients',
+        ]);
 
-        $adminRole = Role::create(['name' => 'admin']);
-        // An admin can do anything
+        // Rôle Comptable
+        $comptableRole = Role::create(['name' => 'Comptable']);
+        $comptableRole->givePermissionTo([
+            'gerer-depenses',
+            'voir-rapports-financiers',
+        ]);
+
+        // Rôle Admin
+        // L'admin a toutes les permissions
+        $adminRole = Role::create(['name' => 'Admin']);
         $adminRole->givePermissionTo(Permission::all());
-
-        // Create a super-admin role
-        // A super-admin has all permissions, present and future
-        $superAdminRole = Role::create(['name' => 'super-admin']);
-
-        // Create admin and test users, assigning roles
-        $adminUser = User::firstOrCreate(
-            ['email' => 'admin@example.com'],
-            [
-                'name' => 'Administrateur',
-                'username' => 'admin',
-                'password' => Hash::make('password123'),
-            ]
-        );
-        $adminUser->assignRole($superAdminRole);
-
-        $testUser = User::firstOrCreate(
-            ['email' => 'test@example.com'],
-            [
-                'name' => 'Utilisateur Test',
-                'username' => 'testuser',
-                'password' => Hash::make('password123'),
-            ]
-        );
-        $testUser->assignRole($viewerRole);
-
-        $this->command->info('Utilisateurs et rôles créés :');
-        $this->command->info('- admin@example.com (Rôle: super-admin) / Mot de passe: password123');
-        $this->command->info('- test@example.com (Rôle: viewer) / Mot de passe: password123');
     }
 }
