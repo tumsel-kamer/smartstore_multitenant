@@ -11,8 +11,17 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
+// Routes pour les utilisateurs non connectés
 Route::middleware('guest')->group(function () {
- 
+    // Page de connexion
+    Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    // Page d'inscription
+    Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
+    Route::post('register', [RegisteredUserController::class, 'store']);
+
+    // Réinitialisation de mot de passe
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
                 ->name('password.request');
 
@@ -26,26 +35,30 @@ Route::middleware('guest')->group(function () {
                 ->name('password.update');
 });
 
-Route::middleware('guest')->group(function () {
-    Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
-    Route::post('login', [AuthenticatedSessionController::class, 'login']);
-    Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
-});
-
+// Routes pour les utilisateurs connectés
 Route::middleware('auth')->group(function () {
+    // Déconnexion
+    Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
+                ->name('logout');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'login']);
-
+    // Vérification d'email
     Route::get('verify-email', EmailVerificationPromptController::class)
                 ->name('verification.notice');
 
-    //             ->middleware(['signed', 'throttle:6,1'])
-    //             ->name('verification.verify');
+    Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
+                ->middleware(['signed', 'throttle:6,1'])
+                ->name('verification.verify');
 
-    // Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
-    //             ->middleware('throttle:6,1')
-    //             ->name('verification.send');
+    Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
+                ->middleware('throttle:6,1')
+                ->name('verification.send');
 
-    Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
-                ->name('logout');
+    // Confirmation de mot de passe
+    Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
+                ->name('password.confirm');
+
+    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
+
+    // Changement de mot de passe
+    Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 });

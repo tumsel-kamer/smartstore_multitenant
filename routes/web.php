@@ -18,10 +18,12 @@ use App\Http\Controllers\{
     OrderReturnController,
     ProductController,
     ProfileController,
+    RolePermissionController,
     SaleController,
     SaleReturnController,
     Auth\AuthenticatedSessionController,
-    Auth\RegisteredUserController
+    Auth\RegisteredUserController,
+    Admin\UserController
 };
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -169,39 +171,30 @@ Route::middleware(['auth'])->group(function () {
 
     // Banking Routes
     Route::prefix('banking')->name('banking.')->middleware('can:voir-rapports-financiers')->group(function () {
-        // Bank Deposits
-        Route::resource('deposits', BankDepositController::class, [
-            'parameters' => ['deposits' => 'id']
-        ]);
-
-        // Bank Accounts
-        Route::resource('accounts', BankAccountController::class, [
-            'parameters' => ['accounts' => 'id']
-        ]);
+        // Bank Deposits & Accounts
+        Route::resource('deposits', BankDepositController::class)->parameter('deposits', 'id');
+        Route::resource('accounts', BankAccountController::class)->parameter('accounts', 'id');
 
         // Bank Reconciliation
-        Route::prefix('reconciliation')->name('reconciliation.')->group(function () {
-            // Special routes
-            Route::get('history', [BankReconciliationController::class, 'history'])->name('history');
-            Route::post('process', [BankReconciliationController::class, 'process'])->name('process');
-            Route::post('import', [BankReconciliationController::class, 'importStatement'])->name('import');
-            Route::post('auto-match', [BankReconciliationController::class, 'autoMatch'])->name('auto-match');
-            Route::get('export/{id}', [BankReconciliationController::class, 'export'])->name('export');
-
-            // CRUD routes
-            Route::get('/', [BankReconciliationController::class, 'index'])->name('index');
-            Route::post('/', [BankReconciliationController::class, 'store'])->name('store');
-            Route::get('{id}', [BankReconciliationController::class, 'show'])->name('show');
-            Route::delete('{id}', [BankReconciliationController::class, 'destroy'])->name('destroy');
+        Route::controller(BankReconciliationController::class)->prefix('reconciliation')->name('reconciliation.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('history', 'history')->name('history');
+            Route::post('process', 'process')->name('process');
+            Route::post('import', 'importStatement')->name('import');
+            Route::post('auto-match', 'autoMatch')->name('auto-match');
+            Route::get('export/{id}', 'export')->name('export');
+            Route::get('{id}', 'show')->name('show');
+            Route::delete('{id}', 'destroy')->name('destroy');
         });
 
         // Bank Reports
-        Route::prefix('reports')->name('reports.')->group(function () {
-            Route::get('cashflow', [BankReportController::class, 'cashflow'])->name('cashflow');
-            Route::get('deposits', [BankReportController::class, 'deposits'])->name('deposits');
-            Route::get('consolidated', [BankReportController::class, 'consolidatedReport'])->name('consolidated');
-            Route::get('account/{account}', [BankReportController::class, 'showAccountReport'])->name('account');
-            Route::get('export/pdf/{account?}', [BankReportController::class, 'exportPdf'])->name('export.pdf');
+        Route::controller(BankReportController::class)->prefix('reports')->name('reports.')->group(function () {
+            Route::get('cashflow', 'cashflow')->name('cashflow');
+            Route::get('deposits', 'deposits')->name('deposits');
+            Route::get('consolidated', 'consolidatedReport')->name('consolidated');
+            Route::get('account/{account}', 'showAccountReport')->name('account');
+            Route::get('export/pdf/{account?}', 'exportPdf')->name('export.pdf');
         });
     });
 
@@ -326,6 +319,30 @@ Route::middleware(['auth'])->group(function () {
             'update' => 'customers.groups.update',
             'destroy' => 'customers.groups.destroy',
         ]);
+
+    // --- ADMINISTRATION ROUTES ---
+    Route::prefix('admin')->name('admin.')->middleware('can:gerer-utilisateurs')->group(function () {
+        // Roles & Permissions Routes (Refactored for clarity)
+        Route::controller(RolePermissionController::class)->group(function () {
+            Route::prefix('roles')->name('roles.')->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'storeRole')->name('store');
+                Route::put('{role}', 'updateRole')->name('update');
+                Route::delete('{role}', 'destroyRole')->name('destroy');
+            });
+            Route::prefix('permissions')->name('permissions.')->group(function () {
+                Route::post('/', 'storePermission')->name('store');
+                Route::delete('{permission}', 'destroyPermission')->name('destroy');
+            });
+        });
+        // ======= NOUVEAU : ROUTES DE GESTION DES UTILISATEURS =======
+    Route::resource('users', UserController::class)->names([
+        'index' => 'admin.users.index',
+    ]);
+            Route::patch('{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('toggle-status');
+        });
+        // ============================================================
+    });
 
     // Consolidated API Routes
     Route::prefix('api')->name('api.')->group(function () {

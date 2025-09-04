@@ -1,0 +1,211 @@
+@extends('layouts.app')
+
+@section('title', 'Gestion des Rôles et Permissions')
+
+@section('content')
+<div class="container-fluid py-4">
+    <header class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h2">Gestion des Rôles et Permissions</h1>
+    </header>
+
+    @include('partials.messages')
+
+    <div class="row">
+        <!-- Roles Management Column -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-user-shield me-2"></i>Rôles Existants</h5>
+                </div>
+                <div class="card-body p-0">
+                    @if($roles->isEmpty())
+                        <div class="alert alert-info m-3">Aucun rôle trouvé.</div>
+                    @else
+                        <div class="accordion accordion-flush" id="rolesAccordion">
+                            @foreach ($roles as $role)
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="heading-{{ $role->id }}">
+                                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-{{ $role->id }}" aria-expanded="false" aria-controls="collapse-{{ $role->id }}">
+                                            <strong class="me-2">{{ $role->name }}</strong>
+                                            <span class="badge bg-secondary">{{ $role->permissions->count() }} permission(s)</span>
+                                        </button>
+                                    </h2>
+                                    <div id="collapse-{{ $role->id }}" class="accordion-collapse collapse" aria-labelledby="heading-{{ $role->id }}" data-bs-parent="#rolesAccordion">
+                                        <div class="accordion-body bg-light">
+                                            <form action="{{ route('admin.roles.update', $role->id) }}" method="POST">
+                                                @csrf
+                                                @method('PUT')
+
+                                                <div class="mb-3">
+                                                    <label for="role-name-{{ $role->id }}" class="form-label">Nom du Rôle</label>
+                                                    <input type="text" id="role-name-{{ $role->id }}" name="name" class="form-control" value="{{ old('name', $role->name) }}" required>
+                                                </div>
+
+                                                <h6 class="mt-4">Permissions</h6>
+                                                <div class="permission-grid">
+                                                    @foreach ($permissions->chunk(ceil($permissions->count() / 3)) as $permissionChunk)
+                                                        <div class="permission-column">
+                                                            @foreach ($permissionChunk as $permission)
+                                                                <div class="form-check form-switch">
+                                                                    <input class="form-check-input" type="checkbox" name="permissions[]" value="{{ $permission->name }}" id="perm-{{ $role->id }}-{{ $permission->id }}"
+                                                                        {{ $role->hasPermissionTo($permission->name) ? 'checked' : '' }}>
+                                                                    <label class="form-check-label" for="perm-{{ $role->id }}-{{ $permission->id }}">
+                                                                        {{ $permission->name }}
+                                                                    </label>
+                                                                </div>
+                                                            @endforeach
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+
+                                                <div class="d-flex justify-content-end align-items-center mt-4">
+                                                    <button type="submit" class="btn btn-primary me-2"><i class="fas fa-save me-1"></i> Mettre à jour</button>
+                                            </form>
+                                            
+                                            @if(!in_array($role->name, ['Administrateur', 'Gérant', 'Vendeur', 'Comptable']))
+                                                <form action="{{ route('admin.roles.destroy', $role->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce rôle ? Cette action est irréversible.');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-danger"><i class="fas fa-trash me-1"></i> Supprimer</button>
+                                                </form>
+                                            @else
+                                                <button type="button" class="btn btn-danger" disabled data-bs-toggle="tooltip" title="Les rôles système ne peuvent pas être supprimés."><i class="fas fa-trash me-1"></i> Supprimer</button>
+                                            @endif
+                                                </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <!-- Side Column for Creation -->
+        <div class="col-lg-4">
+            <!-- Create Role Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Créer un Nouveau Rôle</h5>
+                </div>
+                <div class="card-body">
+                    <form action="{{ route('admin.roles.store') }}" method="POST">
+                        @csrf
+                        <div class="mb-3">
+                            <label for="new-role-name" class="form-label">Nom du Rôle</label>
+                            <input type="text" id="new-role-name" name="name" class="form-control" placeholder="Ex: Manager" required>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100"><i class="fas fa-plus me-1"></i> Créer le Rôle</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Permissions Management Card -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-key me-2"></i>Permissions Système</h5>
+                </div>
+                <div class="card-body">
+                    <form action="{{ route('admin.permissions.store') }}" method="POST" class="mb-3">
+                        @csrf
+                        <label for="new-permission-name" class="form-label">Créer une Nouvelle Permission</label>
+                        <div class="input-group">
+                            <input type="text" id="new-permission-name" name="name" class="form-control" placeholder="Ex: gerer-inventaire" required>
+                            <button type="submit" class="btn btn-info"><i class="fas fa-plus"></i></button>
+                        </div>
+                    </form>
+                    <hr>
+                    <h6 class="mb-3">Permissions Existantes</h6>
+                    <div class="list-group list-group-flush" style="max-height: 300px; overflow-y: auto;">
+                        @forelse ($permissions as $permission)
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <span>{{ $permission->name }}</span>
+                                <form action="{{ route('admin.permissions.destroy', $permission->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Attention ! Supprimer cette permission la retirera de tous les rôles. Continuer ?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger border-0" title="Supprimer la permission">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        @empty
+                            <p class="text-muted">Aucune permission définie.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('styles')
+<style>
+    .accordion-button:not(.collapsed) {
+        color: #fff;
+        background-color: #0d6efd;
+    }
+    .accordion-button:not(.collapsed)::after {
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+    }
+    .permission-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+    }
+    .permission-column {
+        display: flex;
+        flex-direction: column;
+    }
+    .form-check-label {
+        font-size: 0.9rem;
+    }
+</style>
+@endpush
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Initialize Bootstrap tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+
+    // Handle accordion state with local storage to remember which item was open
+    const accordion = document.getElementById('rolesAccordion');
+    if (accordion) {
+        const collapseElements = accordion.querySelectorAll('.accordion-collapse');
+        const STORAGE_KEY = 'smartstore_roles_accordion_open';
+
+        // On show, save the ID
+        collapseElements.forEach(el => {
+            el.addEventListener('show.bs.collapse', function (event) {
+                localStorage.setItem(STORAGE_KEY, event.target.id);
+            });
+        });
+
+        // On hide, clear the ID
+        collapseElements.forEach(el => {
+            el.addEventListener('hide.bs.collapse', function () {
+                if (localStorage.getItem(STORAGE_KEY) === this.id) {
+                    localStorage.removeItem(STORAGE_KEY);
+                }
+            });
+        });
+
+        // On page load, open the saved item
+        const openItemId = localStorage.getItem(STORAGE_KEY);
+        if (openItemId) {
+            const itemToOpen = document.getElementById(openItemId);
+            if (itemToOpen) {
+                new bootstrap.Collapse(itemToOpen, {
+                    toggle: true
+                });
+            }
+        }
+    }
+});
+</script>
+@endpush

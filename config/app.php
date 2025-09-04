@@ -14,6 +14,7 @@ return [
          */
         App\Providers\AppServiceProvider::class,
         App\Providers\ViewComposerServiceProvider::class,
+        App\Providers\ViewServiceProvider::class,
         //AuthServiceProvider, EventServiceProvider, and RouteServiceProvider are included in defaultProviders().
         // The Spatie PermissionServiceProvider is auto-discovered.
     ])->toArray(),
@@ -25,9 +26,12 @@ return [
     |
     | Configuration for active store information
     */
+
     'store' => [
         'name' => env('ACTIVE_STORE_NAME', 'SmartStore'),
         'logo' => env('ACTIVE_STORE_LOGO', null),
+        'address' => env('ACTIVE_STORE_ADDRESS', '123 Avenue Kennedy, Yaoundé, Cameroun'),
+        'phone' => env('ACTIVE_STORE_PHONE', '+1234567890'),
     ],
 
     /*

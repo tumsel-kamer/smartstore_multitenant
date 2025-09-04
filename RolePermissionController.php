@@ -6,12 +6,14 @@ use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
 use Illuminate\Validation\Rule;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class RolePermissionController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('can:gerer-utilisateurs');
+        $this->middleware('can:gerer-roles-permissions');
     }
 
     /**
@@ -19,7 +21,7 @@ class RolePermissionController extends Controller
      *
      * @return \Illuminate\View\View
      */
-    public function index()
+    public function index(): View
     {
         $roles = Role::with('permissions')->get();
         $permissions = Permission::all();
@@ -32,7 +34,7 @@ class RolePermissionController extends Controller
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function storeRole(Request $request)
+    public function storeRole(Request $request): RedirectResponse
     {
         $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:roles,name'],
@@ -50,11 +52,11 @@ class RolePermissionController extends Controller
      * @param  \Spatie\Permission\Models\Role  $role
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function updateRole(Request $request, Role $role)
+    public function updateRole(Request $request, Role $role): RedirectResponse
     {
         $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('roles')->ignore($role->id)],
-            'permissions' => ['array'],
+            'permissions' => ['nullable', 'array'],
             'permissions.*' => ['exists:permissions,name'],
         ]);
 
@@ -62,4 +64,60 @@ class RolePermissionController extends Controller
         $role->syncPermissions($request->permissions ?? []);
 
         return redirect()->route('admin.roles.index')->with('success', 'Rôle mis à jour avec succès.');
-        
+    }
+
+    /**
+     * Remove the specified role from storage.
+     *
+     * @param  \Spatie\Permission\Models\Role  $role
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function destroyRole(Role $role): RedirectResponse
+    {
+        // It's good practice to protect core roles from deletion.
+        // A better approach might be a 'protected' flag in the database.
+        if (in_array($role->name, ['Administrateur', 'Gérant', 'Vendeur', 'Comptable'])) {
+            return redirect()->route('admin.roles.index')
+                ->with('error', 'Impossible de supprimer un rôle système.');
+        }
+
+        if ($role->users()->count() > 0) {
+            return redirect()->route('admin.roles.index')
+                ->with('error', 'Impossible de supprimer ce rôle car il est assigné à des utilisateurs.');
+        }
+
+        $role->delete();
+
+        return redirect()->route('admin.roles.index')->with('success', 'Rôle supprimé avec succès.');
+    }
+
+    /**
+     * Store a newly created permission in storage.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function storePermission(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'name' => ['required', 'string', 'max:255', 'unique:permissions,name'],
+        ]);
+
+        Permission::create(['name' => $request->name]);
+
+        return redirect()->route('admin.roles.index')->with('success', 'Permission créée avec succès.');
+    }
+
+    /**
+     * Remove the specified permission from storage.
+     *
+     * @param  \Spatie\Permission\Models\Permission  $permission
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function destroyPermission(Permission $permission): RedirectResponse
+    {
+        $permission->delete();
+
+        return redirect()->route('admin.roles.index')->with('success', 'Permission supprimée avec succès.');
+    }
+}
