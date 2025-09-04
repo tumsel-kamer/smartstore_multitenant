@@ -17,8 +17,9 @@
                     <i class="fas fa-download me-1"></i>Exporter
                 </button>
                 <ul class="dropdown-menu">
-                    <li><a class="dropdown-item" href="{{ route('admin.users.export', ['format' => 'excel']) }}"><i class="fas fa-file-excel me-2"></i>Excel</a></li>
-                    <li><a class="dropdown-item" href="{{ route('admin.users.export', ['format' => 'pdf']) }}"><i class="fas fa-file-pdf me-2"></i>PDF</a></li>
+                    <li><a class="dropdown-item" href="{{ route('admin.users.export', array_merge(request()->query(), ['format' => 'csv'])) }}"><i class="fas fa-file-csv me-2"></i>CSV</a></li>
+                    <li><a class="dropdown-item" href="{{ route('admin.users.export', array_merge(request()->query(), ['format' => 'excel'])) }}"><i class="fas fa-file-excel me-2"></i>Excel</a></li>
+                    <li><a class="dropdown-item" href="{{ route('admin.users.export', array_merge(request()->query(), ['format' => 'pdf'])) }}"><i class="fas fa-file-pdf me-2"></i>PDF</a></li>
                 </ul>
             </div>
         </div>

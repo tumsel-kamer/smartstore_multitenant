@@ -308,7 +308,7 @@ class UnifiedSalesManager {
     }
 
     /**
-     * Ajoute un produit ou met à jour la quantité s'il existe déjà
+     * Ajoute un produit ou met à jour la quantité s'il existe déjà 
      */
     addOrUpdateProduct(productData) {
         if (this.saleItems.has(productData.id)) {
@@ -1084,4 +1084,4 @@ document.addEventListener('DOMContentLoaded', function() {
 // Export pour compatibilité
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = UnifiedSalesManager;
-} 
+}

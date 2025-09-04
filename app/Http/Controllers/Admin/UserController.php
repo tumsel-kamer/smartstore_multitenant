@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
+use PDF; // Import pour DomPDF
 
 class UserController extends Controller
 {
@@ -180,15 +181,115 @@ class UserController extends Controller
     }
 
     /**
+     * Toggle the user's email verification status.
+     */
+    public function toggleEmailVerification(User $user): RedirectResponse
+    {
+        if ($user->email_verified_at) {
+            $user->email_verified_at = null;
+            $message = "L'email de l'utilisateur a été marqué comme non vérifié.";
+        } else {
+            $user->email_verified_at = now();
+            $message = "L'email de l'utilisateur a été marqué comme vérifié.";
+        }
+        
+        $user->save();
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
      * Export users data
      */
     public function export(Request $request)
     {
-        $format = $request->get('format', 'excel');
+        $format = $request->get('format', 'csv');
         
-        // Cette méthode nécessiterait une implémentation avec une librairie comme 
-        // Laravel Excel ou DomPDF selon le format demandé
+        // Get users with their roles
+        $query = User::with('roles');
         
-        return redirect()->route('admin.users.index')->with('info', 'Fonctionnalité d\'export en cours de développement.');
+        // Apply same filters as index method
+        if ($request->filled('search')) {
+            $searchTerm = $request->search;
+            $query->where(function ($q) use ($searchTerm) {
+                $q->where('name', 'LIKE', "%{$searchTerm}%")
+                  ->orWhere('email', 'LIKE', "%{$searchTerm}%")
+                  ->orWhere('phone', 'LIKE', "%{$searchTerm}%");
+            });
+        }
+
+        if ($request->filled('role')) {
+            $query->role($request->role);
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('is_active', true);
+            } elseif ($request->status === 'inactive') {
+                $query->where('is_active', false);
+            }
+        }
+        
+        $users = $query->get();
+        
+        switch ($format) {
+            case 'pdf':
+                // PDF Export avec DomPDF
+                try {
+                    $pdf = PDF::loadView('admin.users.export-pdf', compact('users'));
+                    $pdf->setPaper('A4', 'landscape');
+                    
+                    return $pdf->download('utilisateurs-export-' . now()->format('Y-m-d') . '.pdf');
+                } catch (\Exception $e) {
+                    return redirect()->back()->with('error', 'Erreur lors de la génération du PDF : ' . $e->getMessage());
+                }
+                
+            case 'excel':
+                // Excel Export avec Laravel Excel
+                try {
+                    return Excel::download(
+                        new UsersExport($users), 
+                        'utilisateurs-export-' . now()->format('Y-m-d') . '.xlsx'
+                    );
+                } catch (\Exception $e) {
+                    return redirect()->back()->with('error', 'Erreur lors de la génération du fichier Excel : ' . $e->getMessage());
+                }
+                
+            case 'csv':
+            default:
+                // CSV export (format par défaut)
+                $filename = 'utilisateurs-export-' . now()->format('Y-m-d') . '.csv';
+                
+                $headers = [
+                    'Content-Type' => 'text/csv; charset=utf-8',
+                    'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+                ];
+
+                $callback = function() use ($users) {
+                    $file = fopen('php://output', 'w');
+                    
+                    // Add BOM for proper UTF-8 encoding in Excel
+                    fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
+                    
+                    // Add CSV headers
+                    fputcsv($file, ['Nom', 'Email', 'Téléphone', 'Statut', 'Rôles', 'Créé le'], ';');
+
+                    // Add user data
+                    foreach ($users as $user) {
+                        fputcsv($file, [
+                            $user->name,
+                            $user->email,
+                            $user->phone ?? '',
+                            $user->is_active ? 'Actif' : 'Inactif',
+                            $user->roles->pluck('name')->join(', '),
+                            $user->created_at->format('d/m/Y H:i:s'),
+                        ], ';');
+                    }
+                    
+                    fclose($file);
+                };
+
+                return response()->stream($callback, 200, $headers);
+        }
     }
 }

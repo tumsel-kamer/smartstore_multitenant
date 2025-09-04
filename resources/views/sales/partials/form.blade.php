@@ -325,18 +325,23 @@ document.addEventListener('DOMContentLoaded', function() {
         saleForm.dataset.currencySymbol = 'FCFA';
     }
 
-    // Données des produits pour le JavaScript
-    window.productsData = @json($products->map(function($product) {
-        return [
-            'id' => $product->id,
-            'name' => $product->name,
-            'code' => $product->code ?? $product->sku ?? '',
-            'selling_price' => $product->selling_price ?? $product->unit_price ?? 0,
-            'unit_price' => $product->unit_price ?? $product->selling_price ?? 0,
-            'stock_quantity' => $product->stock_quantity ?? $product->quantity ?? 0,
-            'barcode' => $product->barcode ?? ''
-        ];
-    }));
+    // Données des produits pour le JavaScript - Version sécurisée
+    try {
+        window.productsData = {!! json_encode($products->map(function($product) {
+            return [
+                'id' => $product->id,
+                'name' => $product->name,
+                'code' => $product->code ?? $product->sku ?? '',
+                'selling_price' => $product->selling_price ?? $product->unit_price ?? 0,
+                'unit_price' => $product->unit_price ?? $product->selling_price ?? 0,
+                'stock_quantity' => $product->stock_quantity ?? $product->quantity ?? 0,
+                'barcode' => $product->barcode ?? ''
+            ];
+        })) !!};
+    } catch (e) {
+        console.error('Erreur lors du chargement des données produits:', e);
+        window.productsData = [];
+    }
 
     // Écouter les changements de TVA
     const taxInput = document.getElementById('tax_percentage');

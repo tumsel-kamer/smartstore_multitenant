@@ -343,8 +343,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('permissions', [RolePermissionController::class, 'storePermission'])->name('permissions.store');
         Route::delete('permissions/{permission}', [RolePermissionController::class, 'destroyPermission'])->name('permissions.destroy');
 
-        // ======= NOUVEAU : ROUTES DE GESTION DES UTILISATEURS =======
+        // ======= USER MANAGEMENT ROUTES =======
         Route::prefix('users')->name('users.')->group(function () {
+            // Export route - ADD THIS ROUTE
+            Route::get('export', [UserController::class, 'export'])->name('export');
+            
+            // Standard CRUD routes
             Route::get('/', [UserController::class, 'index'])->name('index');
             Route::get('create', [UserController::class, 'create'])->name('create');
             Route::post('/', [UserController::class, 'store'])->name('store');
@@ -353,8 +357,9 @@ Route::middleware(['auth'])->group(function () {
             Route::put('{user}', [UserController::class, 'update'])->name('update');
             Route::delete('{user}', [UserController::class, 'destroy'])->name('destroy');
             Route::patch('{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('toggle-status');
+            Route::patch('{user}/toggle-email-verification', [UserController::class, 'toggleEmailVerification'])->name('toggle-email-verification');
         });
-        // ============================================================
+        // ==========================================
     });
 
     // Consolidated API Routes

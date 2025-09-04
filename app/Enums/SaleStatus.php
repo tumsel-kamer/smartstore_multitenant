@@ -21,6 +21,14 @@ enum SaleStatus: string
     }
 
     /**
+     * Alias for label() method to maintain compatibility.
+     */
+    public function getLabel(): string
+    {
+        return $this->label();
+    }
+
+    /**
      * Get the Bootstrap badge class for the status.
      */
     public function badgeClass(): string

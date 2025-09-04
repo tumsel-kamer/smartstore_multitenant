@@ -95,7 +95,7 @@
 
                 @can('gerer-utilisateurs')
                 <x-nav-dropdown title="Administration" icon="fa-cogs" :routes="['admin.*']">
-                    <li><a class="dropdown-item" href="#"><i class="fas fa-users me-2"></i>Liste des utilisateurs</a></li>
+                    <li><a class="dropdown-item" href="{{ route('admin.users.index') }}"><i class="fas fa-users me-2"></i>Liste des utilisateurs</a></li>
                     <li><a class="dropdown-item" href="{{ route('admin.roles.index') }}"><i class="fas fa-user-shield me-2"></i>Rôles & Permissions</a></li>
                 </x-nav-dropdown>
                 @endcan
