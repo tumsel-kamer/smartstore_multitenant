@@ -171,30 +171,39 @@ Route::middleware(['auth'])->group(function () {
 
     // Banking Routes
     Route::prefix('banking')->name('banking.')->middleware('can:voir-rapports-financiers')->group(function () {
-        // Bank Deposits & Accounts
-        Route::resource('deposits', BankDepositController::class)->parameter('deposits', 'id');
-        Route::resource('accounts', BankAccountController::class)->parameter('accounts', 'id');
+        // Bank Deposits
+        Route::resource('deposits', BankDepositController::class, [
+            'parameters' => ['deposits' => 'id']
+        ]);
+
+        // Bank Accounts
+        Route::resource('accounts', BankAccountController::class, [
+            'parameters' => ['accounts' => 'id']
+        ]);
 
         // Bank Reconciliation
-        Route::controller(BankReconciliationController::class)->prefix('reconciliation')->name('reconciliation.')->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::post('/', 'store')->name('store');
-            Route::get('history', 'history')->name('history');
-            Route::post('process', 'process')->name('process');
-            Route::post('import', 'importStatement')->name('import');
-            Route::post('auto-match', 'autoMatch')->name('auto-match');
-            Route::get('export/{id}', 'export')->name('export');
-            Route::get('{id}', 'show')->name('show');
-            Route::delete('{id}', 'destroy')->name('destroy');
+        Route::prefix('reconciliation')->name('reconciliation.')->group(function () {
+            // Special routes
+            Route::get('history', [BankReconciliationController::class, 'history'])->name('history');
+            Route::post('process', [BankReconciliationController::class, 'process'])->name('process');
+            Route::post('import', [BankReconciliationController::class, 'importStatement'])->name('import');
+            Route::post('auto-match', [BankReconciliationController::class, 'autoMatch'])->name('auto-match');
+            Route::get('export/{id}', [BankReconciliationController::class, 'export'])->name('export');
+
+            // CRUD routes
+            Route::get('/', [BankReconciliationController::class, 'index'])->name('index');
+            Route::post('/', [BankReconciliationController::class, 'store'])->name('store');
+            Route::get('{id}', [BankReconciliationController::class, 'show'])->name('show');
+            Route::delete('{id}', [BankReconciliationController::class, 'destroy'])->name('destroy');
         });
 
         // Bank Reports
-        Route::controller(BankReportController::class)->prefix('reports')->name('reports.')->group(function () {
-            Route::get('cashflow', 'cashflow')->name('cashflow');
-            Route::get('deposits', 'deposits')->name('deposits');
-            Route::get('consolidated', 'consolidatedReport')->name('consolidated');
-            Route::get('account/{account}', 'showAccountReport')->name('account');
-            Route::get('export/pdf/{account?}', 'exportPdf')->name('export.pdf');
+        Route::prefix('reports')->name('reports.')->group(function () {
+            Route::get('cashflow', [BankReportController::class, 'cashflow'])->name('cashflow');
+            Route::get('deposits', [BankReportController::class, 'deposits'])->name('deposits');
+            Route::get('consolidated', [BankReportController::class, 'consolidatedReport'])->name('consolidated');
+            Route::get('account/{account}', [BankReportController::class, 'showAccountReport'])->name('account');
+            Route::get('export/pdf/{account?}', [BankReportController::class, 'exportPdf'])->name('export.pdf');
         });
     });
 
@@ -322,23 +331,27 @@ Route::middleware(['auth'])->group(function () {
 
     // --- ADMINISTRATION ROUTES ---
     Route::prefix('admin')->name('admin.')->middleware('can:gerer-utilisateurs')->group(function () {
-        // Roles & Permissions Routes (Refactored for clarity)
-        Route::controller(RolePermissionController::class)->group(function () {
-            Route::prefix('roles')->name('roles.')->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::post('/', 'storeRole')->name('store');
-                Route::put('{role}', 'updateRole')->name('update');
-                Route::delete('{role}', 'destroyRole')->name('destroy');
-            });
-            Route::prefix('permissions')->name('permissions.')->group(function () {
-                Route::post('/', 'storePermission')->name('store');
-                Route::delete('{permission}', 'destroyPermission')->name('destroy');
-            });
-        });
+        // Roles & Permissions Routes
+        Route::get('roles', [RolePermissionController::class, 'index'])->name('roles.index');
+
+        // Role-specific routes
+        Route::post('roles', [RolePermissionController::class, 'storeRole'])->name('roles.store');
+        Route::put('roles/{role}', [RolePermissionController::class, 'update'])->name('roles.update');
+        Route::delete('roles/{role}', [RolePermissionController::class, 'destroyRole'])->name('roles.destroy');
+
+        // Permission-specific routes
+        Route::post('permissions', [RolePermissionController::class, 'storePermission'])->name('permissions.store');
+        Route::delete('permissions/{permission}', [RolePermissionController::class, 'destroyPermission'])->name('permissions.destroy');
+
         // ======= NOUVEAU : ROUTES DE GESTION DES UTILISATEURS =======
-    Route::resource('users', UserController::class)->names([
-        'index' => 'admin.users.index',
-    ]);
+        Route::prefix('users')->name('users.')->group(function () {
+            Route::get('/', [UserController::class, 'index'])->name('index');
+            Route::get('create', [UserController::class, 'create'])->name('create');
+            Route::post('/', [UserController::class, 'store'])->name('store');
+            Route::get('{user}', [UserController::class, 'show'])->name('show');
+            Route::get('{user}/edit', [UserController::class, 'edit'])->name('edit');
+            Route::put('{user}', [UserController::class, 'update'])->name('update');
+            Route::delete('{user}', [UserController::class, 'destroy'])->name('destroy');
             Route::patch('{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('toggle-status');
         });
         // ============================================================

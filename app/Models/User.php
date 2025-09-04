@@ -23,10 +23,17 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
-        'username', // Nouveau champ pour connexion flexible
+        'username', 
         'email',
+        'phone',
         'password',
         'is_active',
+    ];
+
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'last_login_at' => 'datetime',
+        'is_active' => 'boolean',
     ];
 
     /**
