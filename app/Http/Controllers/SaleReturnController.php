@@ -37,7 +37,14 @@ class SaleReturnController extends Controller
 
         $returns = $query->orderBy('created_at', 'desc')->paginate(20);
 
-        return view('sales.returns.index', compact('returns'));
+        // Add these statistics
+        $stats = [
+            'pending_count' => SaleReturn::where('status', 'pending')->count(),
+            'completed_count' => SaleReturn::where('status', 'completed')->count(),
+            'total_refunded' => SaleReturn::where('status', 'completed')->sum('refund_amount'),
+        ];
+
+        return view('sales.returns.index', compact('returns', 'stats'));
     }
 
     public function pending(Request $request)

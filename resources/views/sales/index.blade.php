@@ -29,11 +29,23 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
+                    <label for="status" class="form-label">Statut</label>
+                    <select name="status" id="status" class="form-select">
+                        <option value="">Tous</option>
+                        {{-- Assuming $statuses is an associative array like ['pending' => 'En attente'] --}}
+                        @foreach($statuses as $statusValue => $statusLabel)
+                            <option value="{{ $statusValue }}" {{ request('status') == $statusValue ? 'selected' : '' }}>
+                                {{ $statusLabel }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-2">
                     <label for="date_from" class="form-label">Date de début</label>
                     <input type="date" name="date_from" id="date_from" class="form-control" value="{{ request('date_from') }}">
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label for="date_to" class="form-label">Date de fin</label>
                     <input type="date" name="date_to" id="date_to" class="form-control" value="{{ request('date_to') }}">
                 </div>
@@ -64,6 +76,7 @@
                                 <th>Sous-total</th>
                                 <th>Remise</th>
                                 <th>Total</th>
+                                <th>Statut</th>
                                 <th>Vendeur</th>
                                 <th>Actions</th>
                             </tr>
@@ -92,6 +105,11 @@
                                         @endif
                                     </td>
                                     <td><strong>{{ number_format($sale->total_amount, 2) }} FCFA</strong></td>
+                                    <td>
+                                        <span class="badge bg-{{ $sale->status === 'completed' ? 'success' : ($sale->status === 'pending' ? 'warning' : 'secondary') }}">
+                                            {{ ucfirst($sale->status) }}
+                                        </span>
+                                    </td>
                                     <td>{{ $sale->user->name ?? 'N/A' }}</td>
                                     <td>
                                         <div class="btn-group btn-group-sm" role="group">

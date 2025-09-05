@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ProductSearchController;
 use App\Http\Controllers\Api\Banking\BankAccountApiController;
+use App\Http\Controllers\SaleReturnController;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,6 +18,10 @@ use App\Http\Controllers\Api\Banking\BankAccountApiController;
 */
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+    Route::prefix('sales')->name('api.sales.')->group(function () {
+        Route::get('/{sale}/details', [SaleReturnController::class, 'getSaleDetails'])->name('details');
+    });
+
     return $request->user();
 });
 
@@ -34,11 +39,16 @@ Route::middleware(['auth:sanctum'])->group(function () {
             Route::put('/{account}', [BankAccountApiController::class, 'update'])->name('update');
             Route::delete('/{account}', [BankAccountApiController::class, 'destroy'])->name('destroy');
             
-            // Actions spécifiques
+            // Actions spÃ©cifiques
             Route::get('/{account}/balance', [BankAccountApiController::class, 'getBalance'])->name('balance');
             Route::patch('/{account}/toggle-status', [BankAccountApiController::class, 'toggleStatus'])->name('toggle-status');
         });
         
+    });
+    
+    // Sale Returns API
+    Route::prefix('sales')->name('api.sales.')->group(function () {
+        Route::get('/{sale}/details', [SaleReturnController::class, 'getSaleDetails'])->name('details');
     });
     
 });
@@ -55,7 +65,7 @@ Route::prefix('products')->name('api.products.')->group(function () {
     Route::get('search', [ProductSearchController::class, 'search'])
          ->name('search');
     
-    // Recherche spécialisée pour les ventes
+    // Recherche spÃ©cialisÃ©e pour les ventes
     Route::get('search/sales', [ProductSearchController::class, 'searchForSales'])
          ->name('search.sales');
     
@@ -67,11 +77,11 @@ Route::prefix('products')->name('api.products.')->group(function () {
     Route::get('suggestions', [ProductSearchController::class, 'getSuggestions'])
          ->name('suggestions');
     
-    // Vérification de disponibilité
+    // VÃ©rification de disponibilitÃ©
     Route::get('{product}/availability', [ProductSearchController::class, 'checkAvailability'])
          ->name('availability');
     
-    // Administration - Clear cache (protégé par middleware admin)
+    // Administration - Clear cache (protÃ©gÃ© par middleware admin)
     Route::delete('search/cache', [ProductSearchController::class, 'clearCache'])
          ->name('search.cache.clear')
          ->middleware('auth', 'can:admin');

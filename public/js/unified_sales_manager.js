@@ -1,6 +1,9 @@
 /**
- * Gestionnaire unifié pour les ventes - Version corrigée
- * Corrige les problèmes de cohérence identifiés
+ * Gestionnaire unifié pour les ventes (ajout et édition)
+ * Gère l'état des articles, la recherche de produits, 
+ * la validation et le calcul des totaux
+ * Utilise une approche basée sur l'état pour éviter les incohérences DOM
+ * Améliore la maintenabilité et la lisibilité du code
  */
 class UnifiedSalesManager {
     constructor() {
