@@ -59,7 +59,7 @@
                             <p><strong>Dernière modification:</strong> {{ $sale->updated_at->format('d/m/Y H:i') }}</p>
                             <p><strong>Statut actuel:</strong> 
                                 <span class="badge bg-{{ $sale->status === 'completed' ? 'success' : ($sale->status === 'pending' ? 'warning' : 'secondary') }}">
-                                    {{ ucfirst($sale->status) }}
+                                    {{ ucfirst($sale->status->value) }}
                                 </span>
                             </p>
                         </div>

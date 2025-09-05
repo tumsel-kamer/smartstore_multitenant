@@ -1,36 +1,61 @@
 @extends('layouts.app')
 
-@section('title', 'Nouvelle Commande - SmartStore')
+@section('title', 'Nouvelle commande - OMS')
 
 @section('content')
 <div class="container-fluid py-4">
-    <!-- En-tête -->
+    <!-- En-tête OMS -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">
-            <i class="fas fa-plus me-2"></i>
-            Nouvelle Commande
-        </h1>
+        <div>
+            <h1 class="h3 mb-0 text-gray-800">
+                <i class="fas fa-shopping-cart"></i> Système de Commandes (OMS)
+            </h1>
+            <small class="text-muted">Commandes avec livraison - Backorders autorisés</small>
+        </div>
         <div>
             <a href="{{ route('orders.index') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left me-1"></i>
-                Retour des commandes
+                <i class="fas fa-arrow-left"></i> Retour commandes
             </a>
         </div>
     </div>
 
-    <!-- Formulaire de création -->
+    <!-- Informations système OMS -->
+    <div class="alert alert-primary mb-4">
+        <div class="row">
+            <div class="col-md-8">
+                <h6 class="alert-heading">
+                    <i class="fas fa-info-circle"></i> Gestion avancée des commandes
+                </h6>
+                <p class="mb-0">
+                    Ce système permet les réservations de produits, même en rupture de stock, 
+                    avec calcul automatique des frais de livraison.
+                </p>
+            </div>
+            <div class="col-md-4 text-end">
+                <button type="button" class="btn btn-outline-primary btn-sm" 
+                        onclick="window.omsManager?.saveOrderDraft()">
+                    <i class="fas fa-save"></i> Sauvegarder brouillon
+                </button>
+                <button type="button" class="btn btn-outline-info btn-sm" 
+                        onclick="window.omsManager?.debugOrderState()">
+                    <i class="fas fa-bug"></i> Debug
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div class="card shadow mb-4">
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary">
-                <i class="fas fa-file-plus me-2"></i>Informations de la commande
+                <i class="fas fa-file-plus"></i> Informations de la commande
             </h6>
         </div>
         <div class="card-body">
             <form action="{{ route('orders.store') }}" method="POST" id="orderForm">
                 @csrf
                 
+                <!-- Informations client et livraison -->
                 <div class="row">
-                    <!-- Client -->
                     <div class="col-md-6 mb-3">
                         <label for="customer_id" class="form-label">Client *</label>
                         <select class="form-select @error('customer_id') is-invalid @enderror" 
@@ -50,324 +75,189 @@
                         @enderror
                     </div>
 
-                    <!-- Méthode de paiement -->
                     <div class="col-md-6 mb-3">
-                        <label for="payment_method" class="form-label">Méthode de paiement *</label>
-                        <select class="form-select @error('payment_method') is-invalid @enderror" 
-                                name="payment_method" id="payment_method" required>
-                            <option value="">Sélectionnez une méthode</option>
-                            <option value="cash" {{ old('payment_method') == 'cash' ? 'selected' : '' }}>Espèces</option>
-                            <option value="card" {{ old('payment_method') == 'card' ? 'selected' : '' }}>Carte bancaire</option>
-                            <option value="transfer" {{ old('payment_method') == 'transfer' ? 'selected' : '' }}>Virement</option>
-                            <option value="mobile_money" {{ old('payment_method') == 'mobile_money' ? 'selected' : '' }}>Mobile Money</option>
-                        </select>
-                        @error('payment_method')
+                        <label for="billing_address" class="form-label">Adresse de facturation</label>
+                        <textarea class="form-control @error('billing_address') is-invalid @enderror" 
+                                  name="billing_address" id="billing_address" rows="3"
+                                  placeholder="Adresse complète de facturation">{{ old('billing_address') }}</textarea>
+                        @error('billing_address')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label for="delivery_date" class="form-label">Date de livraison souhaitée</label>
+                        <input type="date" class="form-control @error('delivery_date') is-invalid @enderror" 
+                               name="delivery_date" id="delivery_date" 
+                               value="{{ old('delivery_date', date('Y-m-d', strtotime('+3 days'))) }}"
+                               min="{{ date('Y-m-d', strtotime('+1 day')) }}">
+                        @error('delivery_date')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
                 </div>
 
-                <!-- Adresse de livraison -->
-                <div class="mb-3">
-                    <label for="shipping_address" class="form-label">Adresse de livraison *</label>
-                    <textarea class="form-control @error('shipping_address') is-invalid @enderror" 
-                              name="shipping_address" id="shipping_address" rows="3" required>{{ old('shipping_address') }}</textarea>
-                    @error('shipping_address')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
-
-                <!-- Frais de livraison et TVA -->
                 <div class="row">
-                    <div class="col-md-4 mb-3">
-                        <label for="shipping_cost" class="form-label">Frais de livraison (XAF)</label>
-                        <input type="number" class="form-control" name="shipping_cost" id="shipping_cost" 
-                               value="{{ old('shipping_cost', 0) }}" min="0" step="0.01">
-                    </div>
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">TVA</label>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" value="1" id="apply_tax" name="apply_tax" 
-                                   {{ old('apply_tax', true) ? 'checked' : '' }}>
-                            <label class="form-check-label" for="apply_tax">
-                                Appliquer la TVA
-                            </label>
-                        </div>
-                    </div>
-                    <div class="col-md-4 mb-3">
-                        <label for="tax_rate" class="form-label">Taux TVA (%)</label>
-                        <input type="number" class="form-control" name="tax_rate" id="tax_rate" 
-                               value="{{ old('tax_rate', 19.25) }}" min="0" max="100" step="0.01">
+                    <div class="col-md-12 mb-3">
+                        <label for="delivery_address" class="form-label">Adresse de livraison</label>
+                        <textarea class="form-control @error('delivery_address') is-invalid @enderror" 
+                                  name="delivery_address" id="delivery_address" rows="3"
+                                  placeholder="Adresse complète de livraison">{{ old('delivery_address') }}</textarea>
+                        @error('delivery_address')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
                 </div>
 
-                <!-- Produits -->
-                <div class="card border-primary mb-3">
-                    <div class="card-header bg-primary text-white">
-                        <h6 class="mb-0">
-                            <i class="fas fa-shopping-bag me-2"></i>Produits commandés
-                        </h6>
+                <!-- Zone de produits avec recherche OMS -->
+                <div class="mb-4">
+                    <h6 class="mb-3">
+                        <i class="fas fa-boxes"></i> Produits de la commande
+                    </h6>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-8">
+                            <input type="text" id="product-search-oms" class="form-control" 
+                                   placeholder="Rechercher un produit (nom, référence, code-barres)..."
+                                   data-search-url="{{ route('orders.search-products') }}">
+                        </div>
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-info" 
+                                    onclick="window.omsManager?.showAdvancedSearch()">
+                                <i class="fas fa-filter"></i> Recherche avancée
+                            </button>
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <div id="orderItems">
-                            <div class="order-item border rounded p-3 mb-3">
-                                <div class="row align-items-center">
-                                    <div class="col-md-4">
-                                        <label class="form-label">Produit</label>
-                                        <select class="form-select product-select" name="items[0][product_id]" required>
-                                            <option value="">Sélectionnez un produit</option>
-                                            @foreach($products as $product)
-                                                <option value="{{ $product->id }}" 
-                                                        data-price="{{ $product->price }}"
-                                                        data-stock="{{ $product->quantity }}">
-                                                    {{ $product->name }} (Stock: {{ $product->quantity }})
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label">Quantité</label>
-                                        <input type="number" class="form-control quantity-input" 
-                                               name="items[0][quantity]" min="1" value="1" required>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label">Prix unitaire (XAF)</label>
-                                        <input type="number" class="form-control price-input" 
-                                               name="items[0][unit_price]" min="0" step="0.01" required readonly>
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label">Total</label>
-                                        <input type="text" class="form-control total-display" readonly>
-                                    </div>
-                                    <div class="col-md-1">
-                                        <label class="form-label">&nbsp;</label>
-                                        <button type="button" class="btn btn-danger btn-sm remove-item d-block" style="display: none;">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </div>
-                                </div>
+                    
+                    <div id="product-search-results-oms"></div>
+                    
+                    @include('orders.partials.oms-form')
+                </div>
+
+                <!-- Résumé et options de commande -->
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">Notes et instructions</h6>
                             </div>
-                        </div>
-                        
-                        <button type="button" class="btn btn-outline-primary" id="addItem">
-                            <i class="fas fa-plus me-1"></i>Ajouter un produit
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Récapitulatif -->
-                <div class="card border-success">
-                    <div class="card-header bg-success text-white">
-                        <h6 class="mb-0">
-                            <i class="fas fa-calculator me-2"></i>Récapitulatif
-                        </h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6">
+                            <div class="card-body">
                                 <div class="mb-3">
-                                    <label for="notes" class="form-label">Notes (optionnel)</label>
-                                    <textarea class="form-control" name="notes" id="notes" rows="3">{{ old('notes') }}</textarea>
+                                    <label for="notes" class="form-label">Notes internes</label>
+                                    <textarea class="form-control" name="notes" id="notes" rows="3"
+                                              placeholder="Notes pour l'équipe...">{{ old('notes') }}</textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="customer_notes" class="form-label">Instructions client</label>
+                                    <textarea class="form-control" name="customer_notes" id="customer_notes" rows="2"
+                                              placeholder="Instructions spéciales du client...">{{ old('customer_notes') }}</textarea>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="urgent" id="urgent" 
+                                           value="1" {{ old('urgent') ? 'checked' : '' }}>
+                                    <label class="form-check-label text-danger" for="urgent">
+                                        <i class="fas fa-exclamation-triangle"></i> Commande urgente
+                                    </label>
                                 </div>
                             </div>
-                            <div class="col-md-6">
-                                <table class="table table-sm">
-                                    <tr>
-                                        <td>Sous-total:</td>
-                                        <td class="text-end" id="subtotalDisplay">0 XAF</td>
-                                    </tr>
-                                    <tr id="taxRow">
-                                        <td>TVA (<span id="taxRateDisplay">19.25</span>%):</td>
-                                        <td class="text-end" id="taxDisplay">0 XAF</td>
-                                    </tr>
-                                    <tr>
-                                        <td>Livraison:</td>
-                                        <td class="text-end" id="shippingDisplay">0 XAF</td>
-                                    </tr>
-                                    <tr class="fw-bold border-top">
-                                        <td>Total:</td>
-                                        <td class="text-end text-primary" id="totalDisplay">0 XAF</td>
-                                    </tr>
-                                </table>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-calculator"></i> Résumé commande
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div id="order-summary-oms">
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span>Sous-total :</span>
+                                        <span id="subtotal-oms">0,00 €</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span>Frais de livraison :</span>
+                                        <span id="shipping-cost-oms">0,00 FCFA</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span>TVA :</span>
+                                        <span id="tax-amount-oms">0,00 FCFA</span>
+                                    </div>
+                                    <hr>
+                                    <div class="d-flex justify-content-between fw-bold">
+                                        <span>Total :</span>
+                                        <span id="total-amount-oms" class="text-primary">0,00 FCFA</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <small class="text-muted">
+                                        <i class="fas fa-info-circle"></i>
+                                        Les produits en rupture seront livrés dès réception
+                                    </small>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Boutons d'action -->
-                <div class="d-flex justify-content-end gap-2 mt-4">
-                    <a href="{{ route('orders.index') }}" class="btn btn-secondary">Annuler</a>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-save me-1"></i>Créer la commande
-                    </button>
+                <!-- Actions de la commande -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <button type="button" class="btn btn-outline-secondary me-2" 
+                                        onclick="window.omsManager?.saveOrderDraft()">
+                                    <i class="fas fa-save"></i> Sauvegarder brouillon
+                                </button>
+                                <button type="button" class="btn btn-outline-info" 
+                                        onclick="window.omsManager?.previewOrder()">
+                                    <i class="fas fa-eye"></i> Aperçu
+                                </button>
+                            </div>
+                            <div>
+                                <a href="{{ route('orders.index') }}" class="btn btn-secondary me-2">
+                                    <i class="fas fa-times"></i> Annuler
+                                </a>
+                                <button type="submit" class="btn btn-success btn-lg">
+                                    <i class="fas fa-paper-plane"></i> Créer la commande
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
+<!-- Scripts OMS -->
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    let itemCount = 1;
+// Configuration des produits pour OMS avec informations étendues
+window.productsDataOMS = @json($products->map(function($product) {
+    return [
+        'id' => $product->id,
+        'name' => $product->name,
+        'reference' => $product->reference,
+        'price' => $product->price,
+        'current_stock' => $product->current_stock,
+        'reserved_stock' => $product->reserved_stock,
+        'available_stock' => $product->available_stock,
+        'backorder_allowed' => $product->backorder_allowed,
+        'lead_time_days' => $product->lead_time_days,
+        'supplier_id' => $product->supplier_id,
+        'category' => $product->category->name ?? null
+    ];
+}));
 
-    // Gestion de l'affichage du champ TVA
-    function toggleTaxField() {
-        const applyTax = document.getElementById('apply_tax');
-        const taxRateField = document.getElementById('tax_rate');
-        const taxRow = document.getElementById('taxRow');
-        
-        if (applyTax.checked) {
-            taxRateField.disabled = false;
-            taxRow.style.display = 'table-row';
-        } else {
-            taxRateField.disabled = true;
-            taxRow.style.display = 'none';
-        }
-        calculateTotals();
-    }
-
-    // Event listeners pour la TVA
-    document.getElementById('apply_tax').addEventListener('change', toggleTaxField);
-    document.getElementById('tax_rate').addEventListener('input', function() {
-        document.getElementById('taxRateDisplay').textContent = this.value;
-        calculateTotals();
-    });
-
-    // Initialiser l'état de la TVA
-    toggleTaxField();
-
-    // Ajouter un nouvel item
-    document.getElementById('addItem').addEventListener('click', function() {
-        const orderItems = document.getElementById('orderItems');
-        const newItem = document.querySelector('.order-item').cloneNode(true);
-        
-        // Réinitialiser les valeurs
-        newItem.querySelectorAll('input, select').forEach(input => {
-            if (input.type === 'number') {
-                input.value = input.name.includes('quantity') ? '1' : '';
-            } else {
-                input.value = '';
-            }
-        });
-        
-        // Mettre à jour les noms des champs
-        newItem.querySelectorAll('[name^="items[0]"]').forEach(input => {
-            input.name = input.name.replace('items[0]', `items[${itemCount}]`);
-        });
-        
-        // Afficher le bouton supprimer
-        newItem.querySelector('.remove-item').style.display = 'block';
-        
-        orderItems.appendChild(newItem);
-        itemCount++;
-        
-        // Ajouter les event listeners
-        addEventListeners(newItem);
-        updateRemoveButtons();
-    });
-
-    // Supprimer un item
-    function removeItem(button) {
-        button.closest('.order-item').remove();
-        updateRemoveButtons();
-        calculateTotals();
-    }
-
-    // Mettre à jour l'affichage des boutons supprimer
-    function updateRemoveButtons() {
-        const items = document.querySelectorAll('.order-item');
-        items.forEach((item, index) => {
-            const removeBtn = item.querySelector('.remove-item');
-            if (items.length > 1) {
-                removeBtn.style.display = 'block';
-            } else {
-                removeBtn.style.display = 'none';
-            }
-        });
-    }
-
-    // Ajouter les event listeners à un item
-    function addEventListeners(item) {
-        const productSelect = item.querySelector('.product-select');
-        const quantityInput = item.querySelector('.quantity-input');
-        const priceInput = item.querySelector('.price-input');
-        const removeBtn = item.querySelector('.remove-item');
-
-        productSelect.addEventListener('change', function() {
-            const selectedOption = this.options[this.selectedIndex];
-            const price = selectedOption.dataset.price || 0;
-            priceInput.value = price;
-            calculateItemTotal(item);
-            calculateTotals();
-        });
-
-        quantityInput.addEventListener('input', function() {
-            calculateItemTotal(item);
-            calculateTotals();
-        });
-
-        priceInput.addEventListener('input', function() {
-            calculateItemTotal(item);
-            calculateTotals();
-        });
-
-        if (removeBtn) {
-            removeBtn.addEventListener('click', function() {
-                removeItem(this);
-            });
-        }
-    }
-
-    // Calculer le total d'un item
-    function calculateItemTotal(item) {
-        const quantity = parseFloat(item.querySelector('.quantity-input').value) || 0;
-        const price = parseFloat(item.querySelector('.price-input').value) || 0;
-        const total = quantity * price;
-        
-        item.querySelector('.total-display').value = formatCurrency(total);
-    }
-
-    // Calculer les totaux généraux
-    function calculateTotals() {
-        let subtotal = 0;
-        
-        document.querySelectorAll('.order-item').forEach(item => {
-            const quantity = parseFloat(item.querySelector('.quantity-input').value) || 0;
-            const price = parseFloat(item.querySelector('.price-input').value) || 0;
-            subtotal += quantity * price;
-        });
-
-        const shippingCost = parseFloat(document.getElementById('shipping_cost').value) || 0;
-        
-        // Calculer la TVA seulement si elle est activée
-        let taxAmount = 0;
-        const applyTax = document.getElementById('apply_tax').checked;
-        if (applyTax) {
-            const taxRate = parseFloat(document.getElementById('tax_rate').value) || 0;
-            taxAmount = (subtotal * taxRate) / 100;
-        }
-        
-        const total = subtotal + taxAmount + shippingCost;
-
-        document.getElementById('subtotalDisplay').textContent = formatCurrency(subtotal);
-        document.getElementById('taxDisplay').textContent = formatCurrency(taxAmount);
-        document.getElementById('shippingDisplay').textContent = formatCurrency(shippingCost);
-        document.getElementById('totalDisplay').textContent = formatCurrency(total);
-    }
-
-    // Formater la devise
-    function formatCurrency(amount) {
-        return new Intl.NumberFormat('fr-FR', {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0
-        }).format(amount) + ' XAF';
-    }
-
-    // Event listener pour les frais de livraison
-    document.getElementById('shipping_cost').addEventListener('input', calculateTotals);
-
-    // Initialiser les event listeners pour le premier item
-    addEventListeners(document.querySelector('.order-item'));
-});
+// Configuration des frais de livraison
+window.shippingConfig = @json($shippingConfig ?? []);
 </script>
 @endsection
+
+@push('scripts')
+<!-- Chargement des scripts OMS -->
+<script src="{{ asset('js/core/BaseManager.js') }}"></script>
+<script src="{{ asset('js/oms/OMSManager.js') }}"></script>
+@endpush

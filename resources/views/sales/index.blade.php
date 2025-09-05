@@ -1,28 +1,147 @@
-{{-- resources/views/sales/index.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'Historique des ventes')
+@section('title', 'Point de Vente - Historique')
 
 @section('content')
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0 text-gray-800">
-            <i class="fas fa-shopping-cart me-2"></i>Historique des ventes
-        </h1>
-        <a href="{{ route('sales.create') }}" class="btn btn-primary">
-            <i class="fas fa-plus me-2"></i>Nouvelle vente
-        </a>
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <div>
+            <h1 class="h3 mb-0 text-gray-800">
+                <i class="bi bi-shop"></i> Point de Vente (POS)
+            </h1>
+            <small class="text-muted">Historique des ventes directes</small>
+        </div>
+        <div>
+            <a href="{{ route('sales.create') }}" class="btn btn-success">
+                <i class="bi bi-plus-circle"></i> Nouvelle vente
+            </a>
+        </div>
     </div>
 
-    {{-- Filtres --}}
-    <div class="card mb-4">
+    <!-- Statistiques rapides POS -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Ventes aujourd'hui
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ number_format($todaySales ?? 0, 2) }} €
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-cash-coin fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Transactions du jour
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ $todayTransactions ?? 0 }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-receipt fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Panier moyen
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ number_format($averageBasket ?? 0, 2) }} €
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-basket fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                Ventes du mois
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ number_format($monthlySales ?? 0, 2) }} €
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-calendar-month fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtres rapides POS -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h6 class="m-0 font-weight-bold text-primary">Filtres rapides</h6>
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-sm btn-outline-primary" onclick="resetFilters()">
+                        <i class="bi bi-arrow-clockwise"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('sales.index') }}" class="row g-3">
+            <form method="GET" class="row g-3">
                 <div class="col-md-3">
-                    <label for="customer_id" class="form-label">Client</label>
-                    <select name="customer_id" id="customer_id" class="form-select">
-                        <option value="">Tous les clients</option>
-                        @foreach($customers as $customer)
+                    <label class="form-label">Période</label>
+                    <select name="period" class="form-select form-select-sm">
+                        <option value="">Toutes</option>
+                        <option value="today" {{ request('period') == 'today' ? 'selected' : '' }}>Aujourd'hui</option>
+                        <option value="yesterday" {{ request('period') == 'yesterday' ? 'selected' : '' }}>Hier</option>
+                        <option value="week" {{ request('period') == 'week' ? 'selected' : '' }}>Cette semaine</option>
+                        <option value="month" {{ request('period') == 'month' ? 'selected' : '' }}>Ce mois</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Paiement</label>
+                    <select name="payment_method" class="form-select form-select-sm">
+                        <option value="">Tous</option>
+                        <option value="cash" {{ request('payment_method') == 'cash' ? 'selected' : '' }}>Espèces</option>
+                        <option value="card" {{ request('payment_method') == 'card' ? 'selected' : '' }}>Carte</option>
+                        <option value="check" {{ request('payment_method') == 'check' ? 'selected' : '' }}>Chèque</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Client</label>
+                    <select name="customer_id" class="form-select form-select-sm">
+                        <option value="">Tous</option>
+                        <option value="anonymous" {{ request('customer_id') == 'anonymous' ? 'selected' : '' }}>Ventes anonymes</option>
+                        @foreach($customers ?? [] as $customer)
                             <option value="{{ $customer->id }}" {{ request('customer_id') == $customer->id ? 'selected' : '' }}>
                                 {{ $customer->name }}
                             </option>
@@ -30,120 +149,187 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label for="status" class="form-label">Statut</label>
-                    <select name="status" id="status" class="form-select">
-                        <option value="">Tous</option>
-                        {{-- Assuming $statuses is an associative array like ['pending' => 'En attente'] --}}
-                        @foreach($statuses as $statusValue => $statusLabel)
-                            <option value="{{ $statusValue }}" {{ request('status') == $statusValue ? 'selected' : '' }}>
-                                {{ $statusLabel }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label class="form-label">Montant min.</label>
+                    <input type="number" name="min_amount" class="form-control form-control-sm" 
+                           value="{{ request('min_amount') }}" step="0.01">
                 </div>
                 <div class="col-md-2">
-                    <label for="date_from" class="form-label">Date de début</label>
-                    <input type="date" name="date_from" id="date_from" class="form-control" value="{{ request('date_from') }}">
-                </div>
-                <div class="col-md-2">
-                    <label for="date_to" class="form-label">Date de fin</label>
-                    <input type="date" name="date_to" id="date_to" class="form-control" value="{{ request('date_to') }}">
-                </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-outline-primary me-2">
-                        <i class="fas fa-search me-1"></i>Filtrer
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary btn-sm d-block w-100">
+                        <i class="bi bi-funnel"></i> Filtrer
                     </button>
-                    <a href="{{ route('sales.index') }}" class="btn btn-outline-secondary">
-                        <i class="fas fa-times me-1"></i>Effacer
-                    </a>
                 </div>
             </form>
         </div>
     </div>
 
-    {{-- Tableau des ventes --}}
-    <div class="card">
+    <!-- Table des ventes POS -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="bi bi-list"></i> Historique des ventes ({{ $sales->total() }} résultats)
+            </h6>
+        </div>
         <div class="card-body">
-            @if($sales->count() > 0)
-                <div class="table-responsive">
-                    <table class="table table-striped table-hover">
-                        <thead class="table-dark">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover" id="dataTable" width="100%">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Date</th>
+                            <th>Client</th>
+                            <th>Articles</th>
+                            <th>Montant</th>
+                            <th>Paiement</th>
+                            <th>Statut</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($sales as $sale)
                             <tr>
-                                <th>ID</th>
-                                <th>Date</th>
-                                <th>Client</th>
-                                <th>Articles</th>
-                                <th>Sous-total</th>
-                                <th>Remise</th>
-                                <th>Total</th>
-                                <th>Statut</th>
-                                <th>Vendeur</th>
-                                <th>Actions</th>
+                                <td>
+                                    <strong>#{{ str_pad($sale->id, 6, '0', STR_PAD_LEFT) }}</strong>
+                                </td>
+                                <td>
+                                    {{ $sale->created_at->format('d/m/Y H:i') }}
+                                    <br>
+                                    <small class="text-muted">{{ $sale->created_at->diffForHumans() }}</small>
+                                </td>
+                                <td>
+                                    @if($sale->customer)
+                                        <strong>{{ $sale->customer->name }}</strong>
+                                        <br>
+                                        <small class="text-muted">{{ $sale->customer->email }}</small>
+                                    @else
+                                        <span class="badge bg-secondary">Vente anonyme</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">{{ $sale->items_count }} articles</span>
+                                    <br>
+                                    <small class="text-muted">{{ $sale->total_quantity }} unités</small>
+                                </td>
+                                <td class="text-end">
+                                    <strong class="text-success">{{ number_format($sale->total_amount, 2) }} €</strong>
+                                    @if($sale->tax_amount > 0)
+                                        <br>
+                                        <small class="text-muted">dont TVA: {{ number_format($sale->tax_amount, 2) }} €</small>
+                                    @endif
+                                </td>
+                                <td>
+                                    @switch($sale->payment_method)
+                                        @case('cash')
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-cash-coin"></i> Espèces
+                                            </span>
+                                            @break
+                                        @case('card')
+                                            <span class="badge bg-primary">
+                                                <i class="bi bi-credit-card"></i> Carte
+                                            </span>
+                                            @break
+                                        @case('check')
+                                            <span class="badge bg-warning">
+                                                <i class="bi bi-file-earmark-text"></i> Chèque
+                                            </span>
+                                            @break
+                                        @default
+                                            <span class="badge bg-secondary">{{ $sale->payment_method }}</span>
+                                    @endswitch
+                                </td>
+                                <td>
+                                    @switch($sale->status)
+                                        @case('completed')
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-check-circle"></i> Finalisée
+                                            </span>
+                                            @break
+                                        @case('cancelled')
+                                            <span class="badge bg-danger">
+                                                <i class="bi bi-x-circle"></i> Annulée
+                                            </span>
+                                            @break
+                                        @case('refunded')
+                                            <span class="badge bg-warning">
+                                                <i class="bi bi-arrow-return-left"></i> Remboursée
+                                            </span>
+                                            @break
+                                        @default
+                                            <span class="badge bg-secondary">{{ $sale->status }}</span>
+                                    @endswitch
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <a href="{{ route('sales.show', $sale) }}" class="btn btn-outline-info" title="Détails">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a href="{{ route('sales.receipt', $sale) }}" class="btn btn-outline-primary" 
+                                           title="Ticket" target="_blank">
+                                            <i class="bi bi-printer"></i>
+                                        </a>
+                                        @if($sale->status == 'completed' && $sale->can_be_refunded)
+                                            <button class="btn btn-outline-warning" title="Rembourser"
+                                                    onclick="confirmRefund({{ $sale->id }})">
+                                                <i class="bi bi-arrow-return-left"></i>
+                                            </button>
+                                        @endif
+                                    </div>
+                                </td>   
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($sales as $sale)
-                                <tr>
-                                    <td><strong>#{{ $sale->id }}</strong></td>
-                                    <td>{{ $sale->created_at->format('d/m/Y H:i') }}</td>
-                                    <td>
-                                        @if($sale->customer)
-                                            <span class="badge bg-info">{{ $sale->customer->name }}</span>
-                                        @else
-                                            <span class="text-muted">Client anonyme</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-secondary">{{ $sale->items->count() }} article(s)</span>
-                                    </td>
-                                    <td>{{ number_format($sale->subtotal, 2) }} FCFA</td>
-                                    <td>
-                                        @if($sale->discount_percentage > 0)
-                                            <span class="badge bg-success">{{ $sale->discount_percentage }}%</span>
-                                        @else
-                                            -
-                                        @endif
-                                    </td>
-                                    <td><strong>{{ number_format($sale->total_amount, 2) }} FCFA</strong></td>
-                                    <td>
-                                        <span class="badge bg-{{ $sale->status === 'completed' ? 'success' : ($sale->status === 'pending' ? 'warning' : 'secondary') }}">
-                                            {{ ucfirst($sale->status) }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $sale->user->name ?? 'N/A' }}</td>
-                                    <td>
-                                        <div class="btn-group btn-group-sm" role="group">
-                                            <a href="{{ route('sales.show', $sale) }}" class="btn btn-outline-info">
-                                                <i class="fas fa-eye"></i>
-                                            </a>
-                                            <a href="{{ route('sales.edit', $sale) }}" class="btn btn-outline-warning">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <a href="{{ route('sales.returns.create', ['sale_id' => $sale->id]) }}" class="btn btn-outline-secondary">
-                                                <i class="fas fa-undo"></i>
-                                            </a>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                
-                <div class="d-flex justify-content-center mt-4">
-                    {{ $sales->withQueryString()->links() }}
-                </div>
-            @else
-                <div class="text-center py-5">
-                    <i class="fas fa-shopping-cart fa-3x text-muted mb-3"></i>
-                    <h5 class="text-muted">Aucune vente trouvée</h5>
-                    <p class="text-muted">Commencez par créer votre première vente.</p>
-                    <a href="{{ route('sales.create') }}" class="btn btn-primary">
-                        <i class="fas fa-plus me-2"></i>Créer une vente
-                    </a>
+                        @empty
+                            <tr>
+                                <td colspan="8" class="text-center py-4">
+                                    <i class="bi bi-basket text-muted" style="font-size: 2rem;"></i>
+                                    <p class="text-muted mt-2">Aucune vente trouvée</p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            @if($sales->hasPages())
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <div>
+                        <small class="text-muted">
+                            Affichage de {{ $sales->firstItem() }} à {{ $sales->lastItem() }} sur {{ $sales->total() }} résultats
+                        </small>
+                    </div>
+                    <div>
+                        {{ $sales->links() }}
+                    </div>
                 </div>
             @endif
         </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function resetFilters() {
+    window.location.href = "{{ route('sales.index') }}";
+}
+
+function confirmRefund(saleId) {
+    if (confirm('Êtes-vous sûr de vouloir rembourser cette vente ?')) {
+        // Action de remboursement
+        fetch(`/sales/${saleId}/refund`, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'Accept': 'application/json'
+            }
+        }).then(response => {
+            if (response.ok) {
+                location.reload();
+            } else {
+                alert('Erreur lors du remboursement');
+            }
+        });
+    }
+}
+</script>
+@endpush
