@@ -214,8 +214,9 @@
 @push('scripts')
 <!-- Configuration JavaScript pour le POS -->
 <script>
-// Configuration des produits pour le POS - formatage correct des données
-window.productsData = @json($formData['productsData'] ?? []);
+// Exposer les données des clients et produits pour JavaScript
+window.customersData = @json($customers ?? []);
+window.productsData = @json($productsData ?? []); // Rétablir pour compatibilité
 
 // Configuration POS
 window.posConfig = {
@@ -230,6 +231,7 @@ window.posConfig = {
 };
 
 console.log('Configuration POS chargée:', {
+    customers: window.customersData?.length || 0,
     products: window.productsData?.length || 0,
     config: window.posConfig
 });
@@ -241,6 +243,9 @@ console.log('Configuration POS chargée:', {
 <!-- Script d'initialisation -->
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Indicateur pour éviter la sauvegarde auto lors de la soumission
+    let isSubmitting = false;
+
     console.log('DOM chargé, vérification initialisation POS...');
     
     // Vérifier si POSManager est disponible
@@ -256,6 +261,21 @@ document.addEventListener('DOMContentLoaded', function() {
             console.log('POSManager initialisé avec succès');
         } catch (error) {
             console.error('Erreur initialisation POSManager:', error);
+        }
+    }
+
+    // Vérifier s'il y a un devis à charger depuis localStorage
+    const pendingSaleData = localStorage.getItem('pendingSaleFromQuote');
+    if (pendingSaleData) {
+        try {
+            const data = JSON.parse(pendingSaleData);
+            if (window.posManager) {
+                window.posManager.loadCartFromData(data);
+            }
+        } catch (e) {
+            console.error("Erreur lors du parsing des données du devis:", e);
+        } finally {
+            localStorage.removeItem('pendingSaleFromQuote'); // Nettoyer après usage
         }
     }
     
@@ -281,13 +301,29 @@ document.addEventListener('DOMContentLoaded', function() {
                 return false;
             }
             
+            // Vérifier que la date de vente est bien présente
+            const saleDateInput = document.getElementById('sale_date');
+            if (!saleDateInput || !saleDateInput.value) {
+                alert('Erreur : La date de vente est obligatoire.');
+                e.preventDefault();
+                return false;
+            }
+            
+            console.log('Soumission du formulaire avec date de vente :', saleDateInput.value);
+            
             // Préparer les données avant soumission
             if (window.posManager) {
+                isSubmitting = true; // Empêcher la sauvegarde auto au déchargement
                 window.posManager.prepareSaleData();
-                // Nettoyer TOUS les brouillons après une soumission réussie
-                localStorage.removeItem('posDrafts');
-                // Retirer le listener pour éviter la sauvegarde auto au rechargement
-                window.removeEventListener('beforeunload', window.autoSaveDraft);
+                
+                // Vérification finale des données du formulaire
+                const formData = new FormData(form);
+                console.log('Données du formulaire avant soumission :');
+                for (let [key, value] of formData.entries()) {
+                    if (key.includes('sale_date') || key.includes('customer') || key.includes('payment')) {
+                        console.log(`${key}: ${value}`);
+                    }
+                }
             }
         });
     }
@@ -315,6 +351,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Mettre à jour l'affichage de la modale sans la fermer
                     loadAndShowDrafts();
                 }
+            } else if (target.classList.contains('btn-print-quote')) {
+                if (window.posManager) {
+                    printQuoteFromDraft(draftId);
+                }
             }
         });
     }
@@ -330,20 +370,47 @@ document.addEventListener('DOMContentLoaded', function() {
             if (drafts.length > 0) {
                 noDraftsMessage.style.display = 'none';
                 drafts.reverse().forEach(draft => { // Afficher le plus récent en premier
-                    const date = new Date(draft.timestamp).toLocaleString('fr-FR');
+                    const date = new Date(draft.timestamp).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
                     const itemCount = draft.items.reduce((sum, item) => sum + item.quantity, 0);
-                    const customerName = window.posManager.customers.get(parseInt(draft.customer_id))?.name || 'Vente anonyme';
+                    
+                    // Utiliser la méthode du posManager pour obtenir le nom du client
+                    const customerName = window.posManager ? 
+                        window.posManager.getCustomerName(draft.customer_id) : 
+                        'Vente anonyme';
+                    
+                    const totalAmount = draft.subtotal ? 
+                        parseFloat(draft.subtotal).toLocaleString('fr-FR', { 
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }) + ' FCFA' : 'N/A';
+
+                    // Prévisualisation des articles (3 premiers)
+                    const itemsPreview = draft.items.slice(0, 3).map(item => 
+                        `<li><small>${item.quantity} x ${item.name}</small></li>`
+                    ).join('');
+                    const moreItemsCount = draft.items.length > 3 ? 
+                        `<li><small>... et ${draft.items.length - 3} autre(s)</small></li>` : '';
 
                     const li = document.createElement('li');
-                    li.className = 'list-group-item d-flex justify-content-between align-items-center';
+                    li.className = 'list-group-item';
                     li.innerHTML = `
-                        <div>
-                            <strong>${date}</strong><br>
-                            <small class="text-muted">${itemCount} article(s) - ${customerName}</small>
-                        </div>
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary btn-restore-draft" data-draft-id="${draft.id}">Restaurer</button>
-                            <button class="btn btn-outline-danger btn-delete-draft" data-draft-id="${draft.id}">Supprimer</button>
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h6 class="mb-1">Brouillon du ${date}</h6>
+                                <p class="mb-1 text-muted">
+                                    <strong>Client:</strong> ${customerName} | 
+                                    <strong>Total:</strong> <span class="fw-bold text-success">${totalAmount}</span>
+                                </p>
+                                <ul class="list-unstyled mb-2" style="font-size: 0.85rem; color: #6c757d;">
+                                    ${itemsPreview}
+                                    ${moreItemsCount}
+                                </ul>
+                            </div>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-primary btn-restore-draft" data-draft-id="${draft.id}" title="Restaurer"><i class="bi bi-arrow-clockwise"></i></button>
+                                <button class="btn btn-outline-secondary btn-print-quote" data-draft-id="${draft.id}" title="Imprimer Devis"><i class="bi bi-printer"></i></button>
+                                <button class="btn btn-outline-danger btn-delete-draft" data-draft-id="${draft.id}" title="Supprimer"><i class="bi bi-trash"></i></button>
+                            </div>
                         </div>
                     `;
                     draftsList.appendChild(li);
@@ -358,11 +425,56 @@ document.addEventListener('DOMContentLoaded', function() {
             noDraftsMessage.style.display = 'block';
         }
     }
-});
 
+    async function printQuoteFromDraft(draftId) {
+        try {
+            const drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
+            const draftToPrint = drafts.find(d => d.id === draftId);
+
+            if (!draftToPrint) {
+                if (window.posManager) window.posManager.showNotification('Brouillon introuvable.', 'error');
+                return;
+            }
+
+            const response = await fetch('{{ route("sales.generateQuote") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'text/html'
+                },
+                body: JSON.stringify(draftToPrint)
+            });
+
+            if (response.ok) {
+                const quoteHtml = await response.text();
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(quoteHtml);
+                printWindow.document.close();
+            } else {
+                throw new Error('Erreur serveur lors de la génération du devis.');
+            }
+        } catch (error) {
+            console.error('Erreur impression devis:', error);
+            if (window.posManager) window.posManager.showNotification(error.message, 'error');
+        }
+    }
+
+    // Sauvegarde automatique périodique (toutes les 30 secondes)
+    setInterval(function() {
+        if (!isSubmitting && window.posManager && window.posManager.saleItems.size > 0) {
+            window.posManager.saveDraftPOS();
+        }
+    }, window.posConfig.autoSaveInterval);
+});
 
 // Nettoyage au déchargement de la page
 window.autoSaveDraft = function() {
+    // Ne pas sauvegarder si le formulaire est en cours de soumission volontaire
+    if (isSubmitting) {
+        return;
+    }
+
     // Sauvegarder automatiquement si des items sont présents
     if (window.posManager && window.posManager.saleItems.size > 0) {
         window.posManager.saveDraftPOS();

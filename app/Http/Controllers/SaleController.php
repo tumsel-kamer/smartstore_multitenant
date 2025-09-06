@@ -15,6 +15,7 @@ use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -62,9 +63,7 @@ class SaleController extends Controller
         // Ajouter des statistiques rapides pour le POS
         $formData['stats'] = $this->getPOSStats();
         
-        return view('sales.create', [
-            'formData' => $formData
-        ]);
+        return view('sales.create', $formData);
     }
 
     /**
@@ -79,18 +78,33 @@ class SaleController extends Controller
             
             $validatedData = $request->validated();
             
-            // Créer la vente
+            Log::info('Création de vente POS', [
+                'user_id' => Auth::id(),
+                'sale_date_received' => $validatedData['sale_date'] ?? 'non fournie',
+                'data_keys' => array_keys($validatedData)
+            ]);
+
+            // Gérer la date de vente
+            $saleDate = $validatedData['sale_date'] ?? now()->format('Y-m-d');
+            // Vérifier que la date n'est pas dans le futur
+            if (Carbon::parse($saleDate)->isAfter(now()->endOfDay())) {
+                throw new \Exception("La date de vente ne peut pas être dans le futur.");
+            }
+
+            // Créer la vente avec tous les champs du modèle
             $sale = Sale::create([
                 'customer_id' => $validatedData['customer_id'] ?? null,
                 'user_id' => Auth::id(),
-                'sale_date' => now(),
+                'sale_date' => Carbon::parse($saleDate),
                 'status' => SaleStatus::Completed,
-                'payment_method' => $validatedData['payment_method'] ?? 'cash',
-                'subtotal_amount' => $validatedData['subtotal_amount'] ?? 0,
+                'subtotal' => $validatedData['subtotal_amount'] ?? 0,
+                'discount_amount' => $validatedData['discount_amount'] ?? 0,
                 'tax_amount' => $validatedData['tax_amount'] ?? 0,
                 'total_amount' => $validatedData['total_amount'] ?? 0,
                 'notes' => $validatedData['notes'] ?? null,
             ]);
+
+            Log::info('Vente créée avec ID: ' . $sale->id);
 
             // Ajouter les articles
             if (isset($validatedData['items']) && is_array($validatedData['items'])) {
@@ -99,24 +113,38 @@ class SaleController extends Controller
                     
                     // Vérifier le stock
                     if ($product->quantity < $itemData['quantity']) {
-                        throw new \Exception("Stock insuffisant pour {$product->name}");
+                        throw new \Exception("Stock insuffisant pour {$product->name}. Stock disponible: {$product->quantity}, demandé: {$itemData['quantity']}");
                     }
                     
                     // Créer l'article de vente
-                    SaleItem::create([
+                    $saleItem = SaleItem::create([
                         'sale_id' => $sale->id,
                         'product_id' => $itemData['product_id'],
                         'quantity' => $itemData['quantity'],
                         'unit_price' => $itemData['unit_price'],
-                        'total_price' => $itemData['total_price'],
+                        'total_price' => $itemData['total_price'] ?? ($itemData['unit_price'] * $itemData['quantity']),
+                    ]);
+                    
+                    Log::info('Article de vente créé', [
+                        'sale_item_id' => $saleItem->id,
+                        'product_id' => $itemData['product_id'],
+                        'quantity' => $itemData['quantity']
                     ]);
                     
                     // Mettre à jour le stock
                     $product->decrement('quantity', $itemData['quantity']);
+                    
+                    Log::info('Stock mis à jour', [
+                        'product_id' => $product->id,
+                        'old_quantity' => $product->quantity + $itemData['quantity'],
+                        'new_quantity' => $product->quantity
+                    ]);
                 }
             }
 
             DB::commit();
+
+            Log::info('Vente finalisée avec succès', ['sale_id' => $sale->id]);
 
             // Imprimer le reçu si demandé
             if ($request->get('print_receipt')) {
@@ -134,7 +162,8 @@ class SaleController extends Controller
             
             Log::error('Erreur création vente POS: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
-                'request' => $request->all()
+                'request' => $request->all(),
+                'user_id' => Auth::id()
             ]);
             
             return back()
@@ -268,6 +297,63 @@ class SaleController extends Controller
     }
      
     /**
+     * Generate a quote from draft data sent via POST request.
+     * @param Request $request
+     * @return \Illuminate\View\View|\Illuminate\Http\Response
+     */
+    public function generateQuote(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'id' => 'required',
+                'items' => 'required|array|min:1',
+                'items.*.id' => 'required|integer',
+                'items.*.name' => 'required|string',
+                'items.*.code' => 'nullable|string',
+                'items.*.quantity' => 'required|integer|min:1',
+                'items.*.price' => 'required|numeric|min:0',
+                'customer_id' => 'nullable|integer|exists:customers,id',
+                'subtotal' => 'required|numeric',
+                'timestamp' => 'required|string',
+            ]);
+
+            $customer = null;
+            if (!empty($validated['customer_id'])) {
+                $customer = Customer::find($validated['customer_id']);
+            }
+
+            // Create a temporary object that mimics a Sale model for the view
+            $quote = (object) [
+                'id' => 'DEVIS-' . date('Ymd-His', strtotime($validated['timestamp'])),
+                'quote_date' => Carbon::parse($validated['timestamp']),
+                'customer' => $customer,
+                'user' => Auth::user(), // The user generating the quote
+                'items' => collect($validated['items'])->map(function ($item) {
+                    return (object) [
+                        'product' => (object) [
+                            'name' => $item['name'],
+                            'code' => $item['code'] ?? 'N/A',
+                        ],
+                        'quantity' => $item['quantity'],
+                        'unit_price' => $item['price'],
+                        'total_price' => $item['price'] * $item['quantity'],
+                    ];
+                }),
+                'subtotal_amount' => $validated['subtotal'],
+                'tax_amount' => $validated['subtotal'] * (config('app.tax_rate', 19.25) / 100),
+                'total_amount' => $validated['subtotal'] * (1 + (config('app.tax_rate', 19.25) / 100)),
+                'notes' => 'Ce devis est valable 30 jours à compter de sa date d\'émission.',
+            ];
+
+            return view('sales.quote_template', ['quote' => $quote, 'draftData' => $validated]);
+
+        } catch (\Exception $e) {
+            Log::error('Erreur génération devis: ' . $e->getMessage(), ['request' => $request->all()]);
+            return response('Erreur lors de la génération du devis: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
      * Enhanced product search for POS with real-time stock
      */
     public function searchProducts(Request $request)
@@ -275,36 +361,45 @@ class SaleController extends Controller
         try {
             $validated = $request->validate([
                 'q' => 'sometimes|string|min:1|max:255',
-                'barcode' => 'sometimes|string|max:255'
+                'barcode' => 'sometimes|string|max:255',
+                'product_id' => 'sometimes|integer|exists:products,id' // Nouveau: recherche par ID
             ]);
 
             $query = trim($validated['q'] ?? '');
             $barcode = trim($validated['barcode'] ?? '');
+            $productId = $validated['product_id'] ?? null;
 
             Log::info('Recherche de produits POS', [
                 'query' => $query,
                 'barcode' => $barcode,
+                'product_id' => $productId,
                 'user_id' => Auth::id()
             ]);
 
             $productsQuery = Product::query();
             
-            if ($barcode) {
+            if ($productId) {
+                // Recherche par ID spécifique (pour restaurer les brouillons)
+                $productsQuery->where('id', $productId);
+            } elseif ($barcode) {
                 // Recherche exacte pour un scan de code-barres
                 $productsQuery->where('barcode', $barcode)->orWhere('code', $barcode);
             } elseif ($query) {
                 // Recherche plus large pour la saisie manuelle
                 $productsQuery->where(function($q) use ($query) {
                     $q->where('name', 'LIKE', "%{$query}%")
-                    ->orWhere('code', 'LIKE', "%{$query}%")
-                    ->orWhere('barcode', 'LIKE', "%{$query}%");
+                      ->orWhere('code', 'LIKE', "%{$query}%")
+                      ->orWhere('barcode', 'LIKE', "%{$query}%")
+                      ->orWhere('description', 'LIKE', "%{$query}%");
                 });
+            } else {
+                // Aucun critère de recherche
+                return response()->json([]);
             }
 
             $results = $productsQuery
-                ->where('quantity', '>', 0) // Stock disponible uniquement
                 ->limit(20)
-                ->get(['id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity'])
+                ->get(['id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity', 'description'])
                 ->map(function ($product) {
                     $price = $product->selling_price ?? $product->unit_price ?? 0;
                     $stock = $product->quantity ?? 0;
@@ -316,8 +411,11 @@ class SaleController extends Controller
                         'barcode' => $product->barcode,
                         'selling_price' => (float) $price,
                         'unit_price' => (float) $price,
+                        'price' => (float) $price, // Alias pour compatibilité
                         'stock_quantity' => (int) $stock,
-                        'formatted_price' => number_format($price, 2, ',', ' ') . ' €',
+                        'quantity' => (int) $stock, // Alias pour compatibilité  
+                        'stock' => (int) $stock, // Alias pour compatibilité
+                        'formatted_price' => number_format($price, 2, ',', ' ') . ' FCFA',
                         'is_available' => $stock > 0,
                         'low_stock' => $stock <= 5 // Alerte stock faible
                     ];
@@ -350,7 +448,7 @@ class SaleController extends Controller
                 'products.id',
                 'products.name',
                 DB::raw('SUM(sale_items.quantity) as total_sold'),
-                DB::raw('SUM(sale_items.total_amount) as total_revenue')
+                DB::raw('SUM(sale_items.total_price) as total_revenue')
             )
             ->groupBy('products.id', 'products.name')
             ->orderByDesc('total_sold')
@@ -385,7 +483,7 @@ class SaleController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('invoice_number', 'LIKE', "%{$search}%")
+                $q->where('id', 'LIKE', "%{$search}%")
                   ->orWhereHas('customer', function ($q) use ($search) {
                       $q->where('name', 'LIKE', "%{$search}%");
                   });
@@ -447,7 +545,7 @@ class SaleController extends Controller
         return [
             'customers' => $customers,
             'products' => $products,
-            'productsData' => $productsData, // Add this line
+            'productsData' => $productsData,
             'statuses' => SaleStatus::cases(),
             'payment_methods' => [
                 'cash' => 'Espèces',

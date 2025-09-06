@@ -7,6 +7,7 @@ class POSManager {
     constructor() {
         this.saleItems = new Map(); // Articles dans le panier
         this.products = new Map(); // Cache des produits disponibles
+        this.customers = new Map(); // Cache des clients
         this.nextItemId = 1;
         this.taxRate = 0.20; // TVA 20%
         this.searchTimeout = null;
@@ -21,8 +22,9 @@ class POSManager {
     init() {
         console.log('Initialisation du POS Manager...');
         
-        // Charger les produits depuis les données Laravel
+        // Charger les produits et clients depuis les données Laravel
         this.loadProducts();
+        this.loadCustomers();
         
         // Initialiser les événements
         this.bindEvents();
@@ -35,21 +37,36 @@ class POSManager {
 
     // Charger les produits depuis les données Laravel
     loadProducts() {
+        // Précharger les produits disponibles si ils sont fournis
         if (window.productsData && Array.isArray(window.productsData)) {
             window.productsData.forEach(product => {
-                this.products.set(product.id, {
-                    id: product.id,
-                    name: product.name,
-                    code: product.code,
-                    barcode: product.barcode,
-                    price: parseFloat(product.selling_price || product.unit_price || 0),
-                    stock: parseInt(product.stock_quantity || product.quantity || 0)
-                });
+                this.products.set(product.id, product);
             });
-            console.log(`${this.products.size} produits chargés`);
+            console.log(`${this.products.size} produits préchargés.`);
+        } else {
+            console.log('Aucun produit préchargé. Utilisation de la recherche AJAX uniquement.');
         }
     }
 
+    loadCustomers() {
+        // Charger depuis window.posCustomers ou depuis les données de la page
+        if (window.posCustomers) {
+            for (const id in window.posCustomers) {
+                this.customers.set(parseInt(id, 10), window.posCustomers[id]);
+            }
+            console.log(`${this.customers.size} clients chargés depuis window.posCustomers.`);
+        } else if (window.customersData && Array.isArray(window.customersData)) {
+            // Alternative: charger depuis customersData si disponible
+            window.customersData.forEach(customer => {
+                this.customers.set(customer.id, customer);
+            });
+            console.log(`${this.customers.size} clients chargés depuis window.customersData.`);
+        } else {
+            console.log('Aucun client préchargé.');
+        }
+    }
+
+    
     bindEvents() {
         // Recherche de produits
         const searchInput = document.getElementById('product-search');
@@ -173,11 +190,21 @@ class POSManager {
 
     async searchProducts(query) {
         try {
-            // Recherche locale d'abord
-            const localResults = this.searchLocalProducts(query);
-            
-            // Puis recherche serveur si configuré
             const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl;
+            const resultsContainer = document.getElementById('product-search-results');
+
+            if (!resultsContainer) return;
+
+            // Afficher l'indicateur de chargement
+            resultsContainer.innerHTML = `
+                <div class="search-loading-spinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Chargement...</span>
+                    </div>
+                    <span class="ms-2">Recherche en cours...</span>
+                </div>`;
+            resultsContainer.classList.remove('d-none');
+
             if (searchUrl) {
                 const response = await fetch(`${searchUrl}?q=${encodeURIComponent(query)}`, {
                     headers: {
@@ -188,29 +215,33 @@ class POSManager {
 
                 if (response.ok) {
                     const serverResults = await response.json();
+                    // Mettre en cache les résultats pour une utilisation ultérieure
+                    this.cacheProducts(serverResults);
                     this.showSearchResults(serverResults);
-                    return;
+                } else {
+                    this.showNotification('Erreur de recherche sur le serveur.', 'error');
+                    this.hideSearchResults();
                 }
+            } else {
+                this.showNotification('URL de recherche non configurée.', 'error');
             }
-
-            // Fallback sur résultats locaux
-            this.showSearchResults(localResults);
 
         } catch (error) {
             console.error('Erreur recherche:', error);
-            this.showSearchResults(this.searchLocalProducts(query));
+            this.showNotification('Une erreur est survenue lors de la recherche.', 'error');
+            this.hideSearchResults();
         }
     }
 
-    searchLocalProducts(query) {
-        if (!query) return [];
-        
-        query = query.toLowerCase();
-        return Array.from(this.products.values()).filter(product =>
-            product.name.toLowerCase().includes(query) ||
-            product.code.toLowerCase().includes(query) ||
-            (product.barcode && product.barcode.includes(query))
-        ).slice(0, 10);
+    /**
+     * Met en cache les produits reçus de l'API pour les rendre disponibles au panier.
+     * @param {Array} products - Tableau de produits de l'API.
+     */
+    cacheProducts(products) {
+        if (!Array.isArray(products)) return;
+        products.forEach(product => {
+            this.products.set(product.id, product);
+        });
     }
 
     showSearchResults(products) {
@@ -278,6 +309,8 @@ class POSManager {
             const products = await response.json();
 
             if (products.length === 1) {
+                // Mettre en cache le produit trouvé avant de l'ajouter
+                this.cacheProducts(products);
                 // Un seul produit trouvé, on l'ajoute directement
                 this.addProductToCart(products[0].id);
             } else if (products.length > 1) {
@@ -291,6 +324,7 @@ class POSManager {
             this.showNotification('Erreur de communication avec le serveur.', 'error');
         }
     }
+
     // === GESTION DU PANIER ===
 
     addProductToCart(productId, quantity = 1) {
@@ -300,8 +334,9 @@ class POSManager {
             return false;
         }
 
-        // Vérification du stock
-        if (this.requireStrictStock && product.stock <= 0) {
+        // Vérification du stock (utilise maintenant les données du cache)
+        const stockQuantity = product.stock_quantity || product.quantity || product.stock || 0;
+        if (this.requireStrictStock && stockQuantity <= 0) {
             this.showNotification('Produit en rupture de stock', 'error');
             return false;
         }
@@ -310,8 +345,8 @@ class POSManager {
         if (this.saleItems.has(productId)) {
             const currentItem = this.saleItems.get(productId);
             const newQuantity = currentItem.quantity + quantity;
-            
-            if (this.requireStrictStock && newQuantity > product.stock) {
+
+            if (this.requireStrictStock && newQuantity > stockQuantity) {
                 this.showNotification('Stock insuffisant', 'warning');
                 return false;
             }
@@ -319,7 +354,7 @@ class POSManager {
             this.updateItemQuantity(productId, newQuantity);
         } else {
             // Nouveau produit
-            if (this.requireStrictStock && quantity > product.stock) {
+            if (this.requireStrictStock && quantity > stockQuantity) {
                 this.showNotification('Stock insuffisant', 'warning');
                 return false;
             }
@@ -327,10 +362,10 @@ class POSManager {
             const cartItem = {
                 id: productId,
                 name: product.name,
-                code: product.code,
-                price: product.price,
+                code: product.code || product.barcode || '',
+                price: parseFloat(product.selling_price || product.unit_price || product.price || 0),
                 quantity: quantity,
-                stock: product.stock
+                stock: parseInt(stockQuantity)
             };
 
             this.saleItems.set(productId, cartItem);
@@ -618,11 +653,14 @@ class POSManager {
         }
 
         try {
+            const subtotal = Array.from(this.saleItems.values()).reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
             const draft = {
                 items: Array.from(this.saleItems.values()),
                 customer_id: document.querySelector('[name="customer_id"]')?.value,
                 payment_method: document.querySelector('[name="payment_method"]:checked')?.value,
-                timestamp: new Date().toISOString()
+                timestamp: new Date().toISOString(),
+                subtotal: subtotal
             };
 
             // Utiliser localStorage pour une liste de sauvegardes persistantes
@@ -643,13 +681,13 @@ class POSManager {
         }
     }
 
-    clearAllItemsPOS() {
+    clearAllItemsPOS(force = false) {
         if (this.saleItems.size === 0) {
             this.showNotification('Le panier est déjà vide', 'info');
             return;
         }
-
-        if (confirm('Vider tout le panier ? Cette action est irréversible.')) {
+        
+        if (force || confirm('Vider tout le panier ? Cette action est irréversible.')) {
             this.saleItems.clear();
             
             const tbody = document.getElementById('pos-items-tbody');
@@ -721,8 +759,9 @@ class POSManager {
         const form = document.getElementById('sale-form');
         if (!form) return;
 
-        // Supprimer les anciens champs items
+        // Supprimer les anciens champs items et totaux générés dynamiquement
         form.querySelectorAll('input[name^="items["]').forEach(input => input.remove());
+        form.querySelectorAll('input[name$="_amount"], input[name="discount_type"], input[name="tax_rate"]').forEach(input => input.remove());
 
         // Ajouter les nouveaux items
         let index = 0;
@@ -760,18 +799,30 @@ class POSManager {
         const taxAmount = applyTax ? (subtotalAfterDiscount * this.taxRate) : 0;
         const total = subtotalAfterDiscount + taxAmount;
 
+        // Ajouter les totaux calculés
         this.addHiddenInput(form, 'subtotal_amount', subtotal.toFixed(2));
         this.addHiddenInput(form, 'tax_amount', taxAmount.toFixed(2));
         this.addHiddenInput(form, 'total_amount', total.toFixed(2));
         this.addHiddenInput(form, 'discount_amount', discountAmount.toFixed(2));
         this.addHiddenInput(form, 'discount_type', discountType);
         this.addHiddenInput(form, 'tax_rate', (this.taxRate * 100).toFixed(2));
+
+        // S'assurer que la date de vente est présente
+        const saleDateInput = document.getElementById('sale_date');
+        if (saleDateInput && saleDateInput.value) {
+            // La date est déjà dans le formulaire avec le bon name, pas besoin de la dupliquer
+            console.log('Date de vente incluse:', saleDateInput.value);
+        } else {
+            // Fallback: ajouter la date du jour si pas de date sélectionnée
+            this.addHiddenInput(form, 'sale_date', new Date().toISOString().split('T')[0]);
+        }
     }
+
     /**
      * Charge un brouillon spécifique par son ID
      * @param {number} draftId - L'ID du brouillon à charger
      */
-    loadDraftById(draftId) {
+    async loadDraftById(draftId) {
         try {
             let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
             const draftToLoad = drafts.find(d => d.id === draftId);
@@ -782,21 +833,43 @@ class POSManager {
             }
 
             // Vider le panier actuel
-            this.saleItems.clear();
-            const tbody = document.getElementById('pos-items-tbody');
-            if (tbody) tbody.innerHTML = '';
+            this.clearAllItemsPOS(true); // Vider sans confirmation
 
-            // Charger les items du brouillon
-            draftToLoad.items.forEach(item => {
-                this.addProductToCart(item.id, item.quantity);
-                if (item.price !== this.products.get(item.id)?.price) {
-                    this.updateItemPrice(item.id, item.price);
+            // Charger les items du brouillon - avec récupération de produits si nécessaire
+            for (const item of draftToLoad.items) {
+                // Vérifier si le produit est en cache
+                if (!this.products.has(item.id)) {
+                    // Essayer de récupérer le produit via l'API
+                    await this.fetchProductById(item.id);
                 }
-            });
+                
+                // Si le produit est maintenant disponible, l'ajouter
+                if (this.products.has(item.id)) {
+                    this.addProductToCart(item.id, item.quantity);
+                    // Mettre à jour le prix si différent
+                    if (item.price !== this.saleItems.get(item.id)?.price) {
+                        this.updateItemPrice(item.id, item.price);
+                    }
+                } else {
+                    // Créer un produit temporaire à partir des données du brouillon
+                    const tempProduct = {
+                        id: item.id,
+                        name: item.name,
+                        code: item.code || '',
+                        selling_price: item.price,
+                        stock_quantity: item.stock || 0
+                    };
+                    this.products.set(item.id, tempProduct);
+                    this.addProductToCart(item.id, item.quantity);
+                }
+            }
 
             // Restaurer les autres champs
-            document.querySelector('[name="customer_id"]').value = draftToLoad.customer_id || '';
-            document.querySelector('[name="payment_method"][value="' + (draftToLoad.payment_method || 'cash') + '"]').checked = true;
+            const customerSelect = document.querySelector('[name="customer_id"]');
+            if (customerSelect) customerSelect.value = draftToLoad.customer_id || '';
+            
+            const paymentMethod = document.querySelector(`[name="payment_method"][value="${draftToLoad.payment_method || 'cash'}"]`);
+            if (paymentMethod) paymentMethod.checked = true;
 
             this.updateDisplay();
             this.showNotification('Brouillon restauré.', 'success');
@@ -807,11 +880,106 @@ class POSManager {
         }
     }
 
+    /**
+     * Récupère un produit par son ID via l'API
+     * @param {number} productId - L'ID du produit à récupérer
+     */
+    async fetchProductById(productId) {
+        try {
+            const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl;
+            if (!searchUrl) return false;
+
+            const response = await fetch(`${searchUrl}?product_id=${productId}`, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (response.ok) {
+                const products = await response.json();
+                if (products.length > 0) {
+                    this.cacheProducts(products);
+                    return true;
+                }
+            }
+        } catch (error) {
+            console.error('Erreur récupération produit:', error);
+        }
+        return false;
+    }
+
+    /**
+     * Charge un panier à partir d'un objet de données (ex: devis)
+     * @param {object} data - Les données du panier à charger
+     */
+    async loadCartFromData(data) {
+        if (!data || !Array.isArray(data.items)) {
+            this.showNotification('Données invalides pour le chargement.', 'error');
+            return;
+        }
+
+        try {
+            // Vider le panier actuel
+            this.clearAllItemsPOS(true); // true pour éviter la confirmation
+
+            // Charger les items
+            for (const item of data.items) {
+                // Créer un objet produit temporaire si nécessaire
+                if (!this.products.has(item.id)) {
+                    const tempProduct = {
+                        id: item.id,
+                        name: item.name,
+                        code: item.code || '',
+                        selling_price: item.price,
+                        stock_quantity: item.stock || item.quantity || 999 // Stock par défaut si non spécifié
+                    };
+                    this.products.set(item.id, tempProduct);
+                }
+                
+                this.addProductToCart(item.id, item.quantity);
+                this.updateItemPrice(item.id, item.price);
+            }
+
+            // Restaurer le client
+            const customerSelect = document.querySelector('[name="customer_id"]');
+            if (customerSelect) customerSelect.value = data.customer_id || '';
+
+            this.updateDisplay();
+            this.showNotification('Données chargées dans le panier.', 'success');
+        } catch (error) {
+            console.error('Erreur chargement depuis données:', error);
+            this.showNotification('Erreur lors du chargement des données.', 'error');
+        }
+    }
+
+    /**
+     * Supprime un brouillon par son ID
+     * @param {number} draftId - L'ID du brouillon à supprimer
+     */
     deleteDraftById(draftId) {
-        let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
-        const updatedDrafts = drafts.filter(d => d.id !== draftId);
-        localStorage.setItem('posDrafts', JSON.stringify(updatedDrafts));
-        this.showNotification('Brouillon supprimé.', 'info');
+        try {
+            let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
+            const updatedDrafts = drafts.filter(d => d.id !== draftId);
+            localStorage.setItem('posDrafts', JSON.stringify(updatedDrafts));
+            this.showNotification('Brouillon supprimé.', 'info');
+            return true;
+        } catch (error) {
+            console.error('Erreur suppression brouillon:', error);
+            this.showNotification('Erreur lors de la suppression.', 'error');
+            return false;
+        }
+    }
+
+    /**
+     * Obtient le nom du client par ID
+     * @param {number} customerId - L'ID du client
+     * @returns {string} - Le nom du client ou 'Vente anonyme'
+     */
+    getCustomerName(customerId) {
+        if (!customerId) return 'Vente anonyme';
+        const customer = this.customers.get(parseInt(customerId));
+        return customer ? customer.name : 'Client inconnu';
     }
 
     addHiddenInput(form, name, value) {

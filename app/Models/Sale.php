@@ -2,52 +2,43 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Traits\HasOwnershipPermissions;
+use App\Traits\HasLimitedPermissions;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Enums\SaleStatus;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Sale extends Model
 {
-    use SoftDeletes;
-    use HasFactory;
+    use SoftDeletes, HasOwnershipPermissions, HasLimitedPermissions;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
+        'reference',
         'customer_id',
         'user_id',
-        'sale_date',
         'subtotal',
-        'discount_percentage',
+        'discount_percent',
         'discount_amount',
-        'tax_percentage',
         'tax_amount',
         'total_amount',
-        'notes',
+        'payment_method',
+        'payment_status',
         'status',
+        'notes',
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
-        'status' => SaleStatus::class,
-        'sale_date' => 'date',
         'subtotal' => 'decimal:2',
-        'discount_percentage' => 'decimal:2',
+        'discount_percent' => 'decimal:2',
         'discount_amount' => 'decimal:2',
-        'tax_percentage' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
     ];
+
+    // === RELATIONS ===
 
     public function customer(): BelongsTo
     {
@@ -64,52 +55,238 @@ class Sale extends Model
         return $this->hasMany(SaleItem::class);
     }
 
-    // Méthode pour recalculer les totaux de la vente
-    public function calculateTotal(): void
-    {
-        // Eager load items to avoid N+1 queries if not already loaded.
-        $this->loadMissing('items');
-
-        // 1. Calculate Subtotal from the sale's actual items.
-        $subtotal = $this->items->sum(function ($item) {
-            return $item->unit_price * $item->quantity;
-        });
-
-        // 2. Calculate Discount Amount based on the new subtotal.
-        $discountAmount = $subtotal * ($this->discount_percentage / 100);
-
-        // 3. Calculate Tax Amount.
-        $subtotalAfterDiscount = $subtotal - $discountAmount;
-        $taxAmount = 0;
-        // The 'apply_tax' field is implicitly handled by checking if tax_percentage > 0.
-        if ($this->tax_percentage > 0) {
-            $taxAmount = $subtotalAfterDiscount * ($this->tax_percentage / 100);
-        }
-
-        // 4. Calculate the final total amount.
-        $totalAmount = $subtotalAfterDiscount + $taxAmount;
-
-        // 5. Update the sale model instance with the authoritative server-side values.
-        $this->subtotal = $subtotal;
-        $this->discount_amount = $discountAmount;
-        $this->tax_amount = $taxAmount;
-        $this->total_amount = $totalAmount;
-
-        // 6. Save the final, correct values to the database.
-        $this->save();
-    }
-
-    // App/Models/Sale.php - Ajout de la relation
-    // Ajoutez cette méthode dans votre modèle Sale existant
-    public function returns()
-        {
-            return $this->hasMany(SaleReturn::class);
-        }
-
-    // App/Models/Product.php - Ajout de la relation
-    // Ajoutez cette méthode dans votre modèle Product existant
-    public function saleReturns()
+    public function returns(): HasMany
     {
         return $this->hasMany(SaleReturn::class);
+    }
+
+    // === MÉTHODES D'AUTORISATION PERSONNALISÉES ===
+
+    /**
+     * Vérifie si l'utilisateur peut voir les bénéfices de cette vente
+     */
+    public function canViewProfitsBy($user = null): bool
+    {
+        $user = $user ?: auth()->user();
+        
+        if (!$user) {
+            return false;
+        }
+
+        // Super admin peut tout voir
+        if ($user->hasRole('super-admin')) {
+            return true;
+        }
+
+        // Permission de voir les bénéfices
+        return $user->can('voir-benefices-ventes');
+    }
+
+    /**
+     * Vérifie si l'utilisateur peut appliquer une remise à cette vente
+     */
+    public function canApplyDiscountBy($user = null, float $discountPercent = 0): bool
+    {
+        $user = $user ?: auth()->user();
+        
+        if (!$user) {
+            return false;
+        }
+
+        // Doit pouvoir modifier la vente d'abord
+        if (!$this->canBeModifiedBy($user)) {
+            return false;
+        }
+
+        // Super admin peut tout
+        if ($user->hasRole('super-admin')) {
+            return true;
+        }
+
+        // Permission de remise illimitée
+        if ($user->can('appliquer-remises-ventes')) {
+            return true;
+        }
+
+        // Permission de remise limitée (max 10%)
+        if ($user->can('appliquer-remises-limitees-ventes')) {
+            return $discountPercent <= 10;
+        }
+
+        return false;
+    }
+
+    /**
+     * Vérifie si l'utilisateur peut générer des factures pour cette vente
+     */
+    public function canGenerateReceiptBy($user = null): bool
+    {
+        $user = $user ?: auth()->user();
+        
+        if (!$user) {
+            return false;
+        }
+
+        // Doit pouvoir accéder à la vente
+        $canAccess = $user->hasRole('super-admin') || 
+                    $user->can('voir-ventes') || 
+                    ($user->can('voir-propres-ventes') && $this->isOwnedBy($user));
+
+        if (!$canAccess) {
+            return false;
+        }
+
+        // Permission de générer des factures
+        return $user->can('generer-factures-ventes');
+    }
+
+    // === MÉTHODES MÉTIER ===
+
+    /**
+     * Calcule le total avec remise
+     */
+    public function calculateTotalWithDiscount(): float
+    {
+        $subtotal = $this->subtotal;
+        $discountAmount = ($subtotal * $this->discount_percent) / 100;
+        $afterDiscount = $subtotal - $discountAmount;
+        $taxAmount = ($afterDiscount * config('app.tax_rate', 0)) / 100;
+        
+        return $afterDiscount + $taxAmount;
+    }
+
+    /**
+     * Calcule le profit de la vente
+     */
+    public function calculateProfit(): float
+    {
+        $totalCost = $this->items->sum(function ($item) {
+            return $item->quantity * $item->product->cost_price;
+        });
+
+        return $this->total_amount - $totalCost;
+    }
+
+    /**
+     * Vérifie si la vente peut encore être retournée
+     */
+    public function canBeReturned(): bool
+    {
+        // Politique de retour de 30 jours
+        return $this->created_at->diffInDays(now()) <= 30 && 
+               $this->status === 'completed';
+    }
+
+    /**
+     * Génère automatiquement une référence unique
+     */
+    public static function generateReference(): string
+    {
+        $prefix = 'VTE';
+        $year = date('Y');
+        $month = date('m');
+        
+        $lastSale = static::whereYear('created_at', $year)
+                         ->whereMonth('created_at', $month)
+                         ->orderBy('id', 'desc')
+                         ->first();
+
+        $number = $lastSale ? (int)substr($lastSale->reference, -4) + 1 : 1;
+
+        return $prefix . $year . $month . str_pad($number, 4, '0', STR_PAD_LEFT);
+    }
+
+    // === SCOPES PERSONNALISÉS ===
+
+    /**
+     * Scope pour les ventes complétées
+     */
+    public function scopeCompleted($query)
+    {
+        return $query->where('status', 'completed');
+    }
+
+    /**
+     * Scope pour les ventes d'une période
+     */
+    public function scopeInPeriod($query, $startDate, $endDate)
+    {
+        return $query->whereBetween('created_at', [$startDate, $endDate]);
+    }
+
+    /**
+     * Scope pour les ventes avec bénéfices (seulement si l'utilisateur peut les voir)
+     */
+    public function scopeWithProfits($query, $user = null)
+    {
+        $user = $user ?: auth()->user();
+        
+        if ($user && $user->can('voir-benefices-ventes')) {
+            return $query->with(['items.product' => function($q) {
+                $q->select('id', 'cost_price');
+            }]);
+        }
+
+        return $query;
+    }
+
+    // === ÉVÉNEMENTS DU MODÈLE ===
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        // Générer automatiquement la référence
+        static::creating(function ($sale) {
+            if (!$sale->reference) {
+                $sale->reference = static::generateReference();
+            }
+        });
+
+        // Logger les modifications importantes
+        static::updated(function ($sale) {
+            if ($sale->isDirty('total_amount')) {
+                activity()
+                    ->performedOn($sale)
+                    ->causedBy(auth()->user())
+                    ->withProperties([
+                        'old_total' => $sale->getOriginal('total_amount'),
+                        'new_total' => $sale->total_amount,
+                    ])
+                    ->log('Montant de vente modifié');
+            }
+        });
+    }
+
+    // === ACCESSEURS ===
+
+    /**
+     * Retourne le profit seulement si l'utilisateur a la permission
+     */
+    public function getProfitAttribute(): ?float
+    {
+        if (!$this->canViewProfitsBy()) {
+            return null;
+        }
+
+        return $this->calculateProfit();
+    }
+
+    /**
+     * Masque les coûts si l'utilisateur n'a pas la permission
+     */
+    public function getHiddenCostDataAttribute(): bool
+    {
+        return !auth()->user() || !auth()->user()->can('voir-benefices-ventes');
+    }
+
+    // === CONFIGURATION DU TRAIT ===
+
+    /**
+     * Champ de propriété (override du trait)
+     */
+    protected function getOwnershipField(): string
+    {
+        return 'user_id';
     }
 }

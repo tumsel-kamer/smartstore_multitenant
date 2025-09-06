@@ -81,7 +81,9 @@ Route::middleware(['auth'])->group(function () {
         // API routes
         Route::get('{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('receipt'); // ← FIXED
         Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
-
+        // ADD THIS LINE - Quote generation route
+        Route::post('generate-quote', [SaleController::class, 'generateQuote'])->name('generateQuote');
+        
         // Export routes
         Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');
 

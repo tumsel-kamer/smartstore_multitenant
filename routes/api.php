@@ -65,7 +65,7 @@ Route::prefix('products')->name('api.products.')->group(function () {
     Route::get('search', [ProductSearchController::class, 'search'])
          ->name('search');
     
-    // Recherche spÃ©cialisÃ©e pour les ventes
+    // Recherche spécialisÃ©e pour les ventes
     Route::get('search/sales', [ProductSearchController::class, 'searchForSales'])
          ->name('search.sales');
     
@@ -77,11 +77,11 @@ Route::prefix('products')->name('api.products.')->group(function () {
     Route::get('suggestions', [ProductSearchController::class, 'getSuggestions'])
          ->name('suggestions');
     
-    // VÃ©rification de disponibilitÃ©
+    // Vérification de disponibilité
     Route::get('{product}/availability', [ProductSearchController::class, 'checkAvailability'])
          ->name('availability');
     
-    // Administration - Clear cache (protÃ©gÃ© par middleware admin)
+    // Administration - Clear cache (protégé par middleware admin)
     Route::delete('search/cache', [ProductSearchController::class, 'clearCache'])
          ->name('search.cache.clear')
          ->middleware('auth', 'can:admin');
