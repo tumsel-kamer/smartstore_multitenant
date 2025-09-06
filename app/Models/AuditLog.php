@@ -2,59 +2,66 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AuditLog extends Model
 {
-    use HasFactory;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'audit_logs';
-
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'user_id',
         'user_name',
+        'action',
+        'resource_type',
+        'resource_id',
+        'old_data',
+        'new_data',
         'ip_address',
         'user_agent',
         'method',
         'url',
         'route',
-        'resource',
-        'timestamp',
+        'status_code',
+        'execution_time_ms',
         'session_id',
+        'success',
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
-        'timestamp' => 'datetime',
+        'old_data' => 'array',
+        'new_data' => 'array',
+        'success' => 'boolean',
+        'created_at' => 'datetime',
     ];
 
-    /**
-     * We are using a manual 'timestamp' field, so we disable Laravel's automatic timestamps.
-     * @var bool
-     */
-    public $timestamps = false;
-
-    /**
-     * Get the user associated with the audit log.
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    // Scopes pour faciliter les recherches
+    public function scopeByUser($query, $userId)
+    {
+        return $query->where('user_id', $userId);
+    }
+
+    public function scopeByResource($query, $resourceType, $resourceId = null)
+    {
+        $query = $query->where('resource_type', $resourceType);
+        
+        if ($resourceId) {
+            $query->where('resource_id', $resourceId);
+        }
+        
+        return $query;
+    }
+
+    public function scopeFailedAttempts($query)
+    {
+        return $query->where('success', false);
+    }
+
+    public function scopeInPeriod($query, $startDate, $endDate)
+    {
+        return $query->whereBetween('created_at', [$startDate, $endDate]);
     }
 }

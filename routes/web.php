@@ -39,13 +39,20 @@ Route::get('/', function () {
     return Auth::check() ? redirect()->route('dashboard') : redirect()->route('login');
 });
 
+// Authentication routes (Laravel Breeze) - moved to top for clarity
+require __DIR__.'/auth.php';
+
 // --- AUTHENTICATED ROUTES ---
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'block.suspicious.ips', 'role.rate.limit'])->group(function () {
+    
     // Root redirects
     Route::get('/home', fn() => redirect()->route('dashboard'));
 
     // Dashboard Routes
-    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)
+        ->name('dashboard')
+        ->middleware(['audit.access:dashboard', 'can:voir-tableau-bord']);
+        
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');
         Route::get('/stats', [DashboardController::class, 'getQuickStats'])->name('stats');
@@ -60,8 +67,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/reports', fn() => view('reports.index'))->name('reports.index');
     Route::get('/settings', fn() => view('settings.index'))->name('settings.index');
 
-    // Product Routes
+    // === PRODUCT MANAGEMENT ===
     Route::prefix('products')->name('products.')->middleware('can:gerer-produits')->group(function () {
+        // Special routes
         Route::get('trashed', [ProductController::class, 'trashed'])->name('trashed');
         Route::post('{product}/restore', [ProductController::class, 'restore'])
             ->name('restore')
@@ -70,22 +78,45 @@ Route::middleware(['auth'])->group(function () {
             ->name('forceDelete')
             ->withTrashed();
         Route::post('{product}/sell', [ProductController::class, 'sell'])->name('sell');
+        Route::post('{product}/adjust-stock', [ProductController::class, 'adjustStock'])
+            ->name('adjust-stock')
+            ->middleware(['can:gerer-stock-produits', 'audit.access:stock_adjustment']);
+            
+        // Standard CRUD routes
+        Route::get('/', [ProductController::class, 'index'])
+            ->name('index')
+            ->middleware(['resource.permission:produits,voir']);
+        Route::get('create', [ProductController::class, 'create'])
+            ->name('create')
+            ->middleware(['can:creer-produits']);
+        Route::post('/', [ProductController::class, 'store'])
+            ->name('store')
+            ->middleware(['can:creer-produits', 'audit.access:product_creation']);
+        Route::get('{product}', [ProductController::class, 'show'])->name('show');
+        Route::get('{product}/edit', [ProductController::class, 'edit'])
+            ->name('edit')
+            ->middleware(['ownership:Product,user_id,modifier-produits']);
+        Route::put('{product}', [ProductController::class, 'update'])
+            ->name('update')
+            ->middleware(['ownership:Product,user_id,modifier-produits', 'audit.access:product_modification']);
+        Route::delete('{product}', [ProductController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware(['ownership:Product,user_id,supprimer-produits', 'critical.action.monitor:delete']);
     });
-    Route::resource('products', ProductController::class);
 
     // Category Routes
     Route::resource('categories', CategoryController::class)->middleware('can:gerer-produits');
 
-    // Sales Routes
+    // === SALES MANAGEMENT ===
     Route::prefix('sales')->name('sales.')->middleware('can:gerer-ventes')->group(function () {
-        // API routes
-        Route::get('{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('receipt'); // ← FIXED
+        // Special routes
+        Route::get('{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('receipt');
         Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
-        // ADD THIS LINE - Quote generation route
         Route::post('generate-quote', [SaleController::class, 'generateQuote'])->name('generateQuote');
-        
-        // Export routes
         Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');
+        Route::post('{sale}/apply-discount', [SaleController::class, 'applyDiscount'])
+            ->name('apply-discount')
+            ->middleware(['ownership:Sale,user_id,appliquer-remises-ventes']);
 
         // Sales Returns (nested)
         Route::prefix('returns')->name('returns.')->group(function () {
@@ -108,21 +139,38 @@ Route::middleware(['auth'])->group(function () {
                 ->name('updateStatus');
         });
 
-        // Sales CRUD routes
-        Route::get('/', [SaleController::class, 'index'])->name('index');
-        Route::get('create', [SaleController::class, 'create'])->name('create');
-        Route::post('/', [SaleController::class, 'store'])->name('store');
-        Route::get('{sale}', [SaleController::class, 'show'])->name('show');
-        Route::get('{sale}/edit', [SaleController::class, 'edit'])->name('edit');
-        Route::put('{sale}', [SaleController::class, 'update'])->name('update');
-        Route::delete('{sale}', [SaleController::class, 'destroy'])->name('destroy');
+        // Standard CRUD routes
+        Route::get('/', [SaleController::class, 'index'])
+            ->name('index')
+            ->middleware(['resource.permission:ventes,voir']);
+        Route::get('create', [SaleController::class, 'create'])
+            ->name('create')
+            ->middleware(['can:creer-ventes']);
+        Route::post('/', [SaleController::class, 'store'])
+            ->name('store')
+            ->middleware(['can:creer-ventes', 'audit.access:sale_creation']);
+        Route::get('{sale}', [SaleController::class, 'show'])
+            ->name('show')
+            ->middleware(['ownership:Sale,user_id,voir-ventes']);
+        Route::get('{sale}/edit', [SaleController::class, 'edit'])
+            ->name('edit')
+            ->middleware(['ownership:Sale,user_id,modifier-ventes', 'time.permission:modifier-ventes,24']);
+        Route::put('{sale}', [SaleController::class, 'update'])
+            ->name('update')
+            ->middleware(['ownership:Sale,user_id,modifier-ventes', 'time.permission:modifier-ventes,24', 'audit.access:sale_modification']);
+        Route::delete('{sale}', [SaleController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware(['ownership:Sale,user_id,supprimer-ventes', 'critical.action.monitor:delete']);
     });
 
-    // Expense Routes
+    // === EXPENSE MANAGEMENT ===
     Route::prefix('expenses')->name('expenses.')->middleware('can:gerer-depenses')->group(function () {
         // Special routes
         Route::get('{expense}/download-proof', [ExpenseController::class, 'downloadProof'])
             ->name('download-proof');
+        Route::patch('{expense}/approve', [ExpenseController::class, 'approve'])
+            ->name('approve')
+            ->middleware(['can:approuver-depenses', 'critical.action.monitor:approval']);
 
         // Report routes
         Route::prefix('reports')->name('reports.')->group(function () {
@@ -140,13 +188,23 @@ Route::middleware(['auth'])->group(function () {
         // API routes
         Route::get('api/stats', [ExpenseController::class, 'getStats'])->name('api.stats');
 
-        // CRUD routes
-        Route::get('/', [ExpenseController::class, 'index'])->name('index');
-        Route::get('create', [ExpenseController::class, 'create'])->name('create');
-        Route::post('/', [ExpenseController::class, 'store'])->name('store');
+        // Standard CRUD routes
+        Route::get('/', [ExpenseController::class, 'index'])
+            ->name('index')
+            ->middleware(['resource.permission:depenses,voir']);
+        Route::get('create', [ExpenseController::class, 'create'])
+            ->name('create')
+            ->middleware(['can:creer-depenses,creer-limitees-depenses']);
+        Route::post('/', [ExpenseController::class, 'store'])
+            ->name('store')
+            ->middleware(['can:creer-depenses,creer-limitees-depenses', 'audit.access:expense_creation']);
         Route::get('{expense}', [ExpenseController::class, 'show'])->name('show');
-        Route::get('{expense}/edit', [ExpenseController::class, 'edit'])->name('edit');
-        Route::put('{expense}', [ExpenseController::class, 'update'])->name('update');
+        Route::get('{expense}/edit', [ExpenseController::class, 'edit'])
+            ->name('edit')
+            ->middleware(['ownership:Expense,user_id,modifier-depenses']);
+        Route::put('{expense}', [ExpenseController::class, 'update'])
+            ->name('update')
+            ->middleware(['ownership:Expense,user_id,modifier-depenses', 'audit.access:expense_modification']);
         Route::delete('{expense}', [ExpenseController::class, 'destroy'])->name('destroy');
     });
 
@@ -171,7 +229,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{expenseCategory}', [ExpenseCategoryController::class, 'destroy'])->name('destroy');
     });
 
-    // Banking Routes
+    // === BANKING MANAGEMENT ===
     Route::prefix('banking')->name('banking.')->middleware('can:voir-rapports-financiers')->group(function () {
         // Bank Deposits
         Route::resource('deposits', BankDepositController::class, [
@@ -209,7 +267,7 @@ Route::middleware(['auth'])->group(function () {
         });
     });
 
-    // Order Routes
+    // === ORDER MANAGEMENT ===
     Route::prefix('orders')->name('orders.')->group(function () {
         // Special routes
         Route::get('export', [OrderController::class, 'export'])->name('export');
@@ -221,7 +279,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('{order}/print', [OrderController::class, 'print'])->name('print');
         Route::post('{order}/email', [OrderController::class, 'email'])->name('email');
 
-        // Order-specific return routes - FIXED NAMING
+        // Order-specific return routes
         Route::prefix('{order}/returns')->name('returns.')->group(function() {
             Route::get('pending', [OrderReturnController::class, 'pending'])->name('pending');
             Route::get('/', [OrderReturnController::class, 'index'])->name('index');
@@ -245,7 +303,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('{order}', [OrderController::class, 'destroy'])->name('destroy');
     });
 
-    // Global Order Returns Routes - RENAMED FOR CLARITY
+    // Global Order Returns Routes
     Route::prefix('order-returns')->name('order-returns.')->group(function () {
         // Special routes
         Route::get('pending', [OrderReturnController::class, 'showGlobalPending'])->name('pending');
@@ -269,13 +327,18 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('inventory-adjustments', InventoryAdjustmentController::class)
         ->only(['create', 'store']);
 
-    // Customer Routes
+    // === CUSTOMER MANAGEMENT ===
     Route::prefix('customers')->name('customers.')->middleware('can:gerer-clients')->group(function () {
         // Special routes
         Route::get('import', [CustomerController::class, 'import'])->name('import');
         Route::post('import', [CustomerController::class, 'handleImport'])->name('handleImport');
         Route::post('bulk-action', [CustomerController::class, 'bulkAction'])->name('bulk-action');
         Route::post('export', [CustomerController::class, 'export'])->name('export');
+        Route::patch('{customer}/status', [CustomerController::class, 'updateStatus'])
+            ->name('update-status');
+        Route::patch('{customer}/credit-limit', [CustomerController::class, 'updateCreditLimit'])
+            ->name('update-credit-limit')
+            ->middleware(['can:gerer-credit-clients', 'audit.access:credit_modification']);
 
         // API routes
         Route::prefix('api')->name('api.')->group(function () {
@@ -283,10 +346,6 @@ Route::middleware(['auth'])->group(function () {
             Route::get('quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
             Route::get('{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('stats');
         });
-
-        // Customer status update
-        Route::patch('{customer}/status', [CustomerController::class, 'updateStatus'])
-            ->name('update-status');
 
         // Customer Interactions (nested)
         Route::prefix('{customer}/interactions')->name('interactions.')->group(function () {
@@ -309,13 +368,27 @@ Route::middleware(['auth'])->group(function () {
         });
 
         // Standard Customer CRUD
-        Route::get('/', [CustomerController::class, 'index'])->name('index');
-        Route::get('create', [CustomerController::class, 'create'])->name('create');
-        Route::post('/', [CustomerController::class, 'store'])->name('store');
-        Route::get('{customer}', [CustomerController::class, 'show'])->name('show');
-        Route::get('{customer}/edit', [CustomerController::class, 'edit'])->name('edit');
-        Route::put('{customer}', [CustomerController::class, 'update'])->name('update');
-        Route::delete('{customer}', [CustomerController::class, 'destroy'])->name('destroy');
+        Route::get('/', [CustomerController::class, 'index'])
+            ->name('index')
+            ->middleware(['resource.permission:clients,voir']);
+        Route::get('create', [CustomerController::class, 'create'])
+            ->name('create')
+            ->middleware(['can:creer-clients']);
+        Route::post('/', [CustomerController::class, 'store'])
+            ->name('store')
+            ->middleware(['can:creer-clients', 'audit.access:customer_creation']);
+        Route::get('{customer}', [CustomerController::class, 'show'])
+            ->name('show')
+            ->middleware(['ownership:Customer,user_id,voir-clients']);
+        Route::get('{customer}/edit', [CustomerController::class, 'edit'])
+            ->name('edit')
+            ->middleware(['ownership:Customer,user_id,modifier-clients']);
+        Route::put('{customer}', [CustomerController::class, 'update'])
+            ->name('update')
+            ->middleware(['ownership:Customer,user_id,modifier-clients', 'audit.access:customer_modification']);
+        Route::delete('{customer}', [CustomerController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware(['ownership:Customer,user_id,supprimer-clients', 'critical.action.monitor:delete']);
     });
 
     // Customer Groups
@@ -331,56 +404,94 @@ Route::middleware(['auth'])->group(function () {
             'destroy' => 'customers.groups.destroy',
         ]);
 
-    // --- ADMINISTRATION ROUTES ---
+    // === ADMINISTRATION ROUTES ===
     Route::prefix('admin')->name('admin.')->middleware('can:gerer-utilisateurs')->group(function () {
-        // Roles & Permissions Routes
-        Route::get('roles', [RolePermissionController::class, 'index'])->name('roles.index');
-
-        // Role-specific routes
-        Route::post('roles', [RolePermissionController::class, 'storeRole'])->name('roles.store');
-        Route::put('roles/{role}', [RolePermissionController::class, 'update'])->name('roles.update');
-        Route::delete('roles/{role}', [RolePermissionController::class, 'destroyRole'])->name('roles.destroy');
-
-        // Permission-specific routes
-        Route::post('permissions', [RolePermissionController::class, 'storePermission'])->name('permissions.store');
-        Route::delete('permissions/{permission}', [RolePermissionController::class, 'destroyPermission'])->name('permissions.destroy');
-
-        // ======= USER MANAGEMENT ROUTES =======
-        Route::prefix('users')->name('users.')->group(function () {
-            // Export route - ADD THIS ROUTE
+        
+        // User Management Routes
+        Route::prefix('users')->name('users.')->middleware(['can:gerer-utilisateurs-systeme', 'critical.action.monitor:users'])->group(function () {
+            // Special routes
             Route::get('export', [UserController::class, 'export'])->name('export');
-            
+            Route::patch('{user}/toggle-status', [UserController::class, 'toggleStatus'])
+                ->name('toggle-status')
+                ->middleware('critical.action.monitor:status_change');
+            Route::patch('{user}/toggle-email-verification', [UserController::class, 'toggleEmailVerification'])
+                ->name('toggle-email-verification');
+                
             // Standard CRUD routes
             Route::get('/', [UserController::class, 'index'])->name('index');
             Route::get('create', [UserController::class, 'create'])->name('create');
-            Route::post('/', [UserController::class, 'store'])->name('store');
+            Route::post('/', [UserController::class, 'store'])
+                ->name('store')
+                ->middleware('audit.access:user_creation');
             Route::get('{user}', [UserController::class, 'show'])->name('show');
             Route::get('{user}/edit', [UserController::class, 'edit'])->name('edit');
-            Route::put('{user}', [UserController::class, 'update'])->name('update');
-            Route::delete('{user}', [UserController::class, 'destroy'])->name('destroy');
-            Route::patch('{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('toggle-status');
-            Route::patch('{user}/toggle-email-verification', [UserController::class, 'toggleEmailVerification'])->name('toggle-email-verification');
+            Route::put('{user}', [UserController::class, 'update'])
+                ->name('update')
+                ->middleware('critical.action.monitor:update');
+            Route::delete('{user}', [UserController::class, 'destroy'])
+                ->name('destroy')
+                ->middleware(['critical.action.monitor:delete', 'audit.access:user_deletion']);
         });
-        // ==========================================
+
+        // Roles & Permissions Routes
+        Route::prefix('roles')->name('roles.')->middleware(['can:gerer-roles-systeme', 'critical.action.monitor:roles'])->group(function () {
+            Route::get('/', [RolePermissionController::class, 'index'])->name('index');
+            Route::post('/', [RolePermissionController::class, 'storeRole'])
+                ->name('store')
+                ->middleware('audit.access:role_creation');
+            Route::put('{role}', [RolePermissionController::class, 'update'])
+                ->name('update')
+                ->middleware('critical.action.monitor:update');
+            Route::delete('{role}', [RolePermissionController::class, 'destroyRole'])
+                ->name('destroy')
+                ->middleware('critical.action.monitor:delete');
+        });
+
+        // Permission-specific routes
+        Route::prefix('permissions')->name('permissions.')->group(function () {
+            Route::post('/', [RolePermissionController::class, 'storePermission'])->name('store');
+            Route::delete('{permission}', [RolePermissionController::class, 'destroyPermission'])->name('destroy');
+        });
     });
 
-    // Consolidated API Routes
-    Route::prefix('api')->name('api.')->group(function () {
+    // === CONSOLIDATED API ROUTES ===
+    Route::prefix('api')->name('api.')->middleware(['throttle:api', 'role.rate.limit'])->group(function () {
         // Product search routes
-        Route::get('products/search', [ProductController::class, 'searchApi'])->name('products.search');
+        Route::get('products/search', [ProductController::class, 'searchApi'])
+            ->name('products.search')
+            ->middleware(['can:voir-produits']);
         Route::get('products/search/sales', [SaleController::class, 'searchProducts'])
             ->name('products.search.sales');
         Route::get('products/suggestions', [ProductController::class, 'getSuggestionsApi'])
             ->name('products.suggestions');
         
-        // Dashboard stats
-        Route::get('dashboard/stats', [DashboardController::class, 'getStats'])->name('dashboard.stats');
+        // Customer search
+        Route::get('customers/search', [CustomerController::class, 'searchApi'])
+            ->middleware(['resource.permission:clients,voir']);
         
-        // Order details API - FIXED
+        // Dashboard stats
+        Route::get('dashboard/stats', [DashboardController::class, 'getStats'])
+            ->name('dashboard.stats')
+            ->middleware(['can:voir-tableau-bord', 'audit.access:dashboard_api']);
+        
+        // Order details API
         Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])
             ->name('orders.details');
     });
 });
 
-// Authentication routes (Laravel Breeze)
-require __DIR__.'/auth.php';
+// === GUEST AUTHENTICATION ROUTES ===
+Route::middleware(['guest'])->group(function () {
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])
+        ->name('login');
+        
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware(['throttle:login'])
+        ->name('login.store');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+        ->name('logout')
+        ->middleware(['audit.access:logout']);
+});
