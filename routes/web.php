@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\{
+    Admin\BlockedIpController,
     BankAccountController,
     BankDepositController,
     BankReconciliationController,
@@ -452,6 +453,11 @@ Route::middleware(['auth', 'block.suspicious.ips', 'role.rate.limit'])->group(fu
             Route::post('/', [RolePermissionController::class, 'storePermission'])->name('store');
             Route::delete('{permission}', [RolePermissionController::class, 'destroyPermission'])->name('destroy');
         });
+
+        // Blocked IP Management
+        Route::resource('blocked-ips', BlockedIpController::class)
+            ->except(['show', 'edit', 'update'])
+            ->middleware(['critical.action.monitor:security']);
     });
 
     // === CONSOLIDATED API ROUTES ===
