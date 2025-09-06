@@ -7,13 +7,13 @@
                     <th width="35%">Produit</th>
                     <th width="15%">Prix unitaire</th>
                     <th width="15%">Quantité</th>
-                    <th width="15%">Stock</th>
+                    <th width="10%">Stock</th>
                     <th width="15%">Total</th>
-                    <th width="5%">Actions</th>
+                    <th width="10%">Actions</th>
                 </tr>
             </thead>
             <tbody id="pos-items-tbody">
-                <!-- Les lignes seront ajoutées dynamiquement -->
+                <!-- Les lignes seront ajoutées dynamiquement par JavaScript -->
                 <tr id="no-items-row" class="text-center text-muted">
                     <td colspan="6">
                         <i class="bi bi-basket"></i>
@@ -24,17 +24,40 @@
             <tfoot class="table-light">
                 <tr>
                     <th colspan="4" class="text-end">Sous-total :</th>
-                    <th id="pos-subtotal">0,00 €</th>
+                    <th id="pos-subtotal">0,00 FCFA</th>
                     <th></th>
                 </tr>
                 <tr>
-                    <th colspan="4" class="text-end">TVA (20%) :</th>
-                    <th id="pos-tax">0,00 €</th>
+                    <th colspan="4" class="text-end align-middle">Remise globale :</th>
+                    <th>
+                        <div class="input-group">
+                            <input type="number" id="pos-discount" class="form-control form-control-sm" value="0" min="0" step="any" aria-label="Montant de la remise">
+                            <select id="pos-discount-type" class="form-select form-select-sm" style="max-width: 85px;" aria-label="Type de remise">
+                                <option value="fixed" selected>FCFA</option>
+                                <option value="percentage">%</option>
+                            </select>
+                        </div>
+                    </th>
+                    <th></th>
+                </tr>
+                <tr>
+                    <th colspan="4" class="text-end align-middle">
+                        <div class="form-check form-switch d-inline-block me-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="apply-tax" checked>
+                            <label class="form-check-label fw-normal" for="apply-tax">TVA ({{ config('app.tax_rate', 19.25) }}%) :</label>
+                        </div>
+                    </th>
+                    <th id="pos-tax">0,00 FCFA</th>
+                    <th></th>
+                </tr>
+                <tr id="pos-discount-display-row" style="display: none;">
+                    <th colspan="4" class="text-end text-danger">Montant de la remise :</th>
+                    <th id="pos-discount-amount" class="text-danger">0,00 FCFA</th>
                     <th></th>
                 </tr>
                 <tr class="table-success">
                     <th colspan="4" class="text-end h5">TOTAL :</th>
-                    <th id="pos-total" class="h5 text-success">0,00 €</th>
+                    <th id="pos-total" class="h5 text-success">0,00 FCFA</th>
                     <th></th>
                 </tr>
             </tfoot>
@@ -102,36 +125,128 @@
             </div>
         </div>
     </div>
+
+    <!-- Champs cachés pour les totaux (seront remplis par JavaScript) -->
+    <input type="hidden" name="subtotal_amount" id="subtotal_input" value="0">
+    <input type="hidden" name="tax_amount" id="tax_input" value="0">
+    <input type="hidden" name="total_amount" id="total_input" value="0">
+    
+    <!-- Section Notes (optionnelle) -->
+    <div class="row mt-3">
+        <div class="col-12">
+            <div class="form-group">
+                <label for="notes" class="form-label">
+                    <i class="bi bi-chat-left-text"></i> Notes de vente (optionnel)
+                </label>
+                <textarea name="notes" id="notes" class="form-control" rows="2" 
+                          placeholder="Notes particulières pour cette vente..."></textarea>
+            </div>
+        </div>
+    </div>
 </div>
 
-<!-- Template pour ligne de produit POS -->
-<template id="pos-item-template">
-    <tr data-product-id="">
-        <td>
-            <strong class="product-name"></strong><br>
-            <small class="text-muted product-reference"></small>
-        </td>
-        <td class="product-price">0,00 €</td>
-        <td>
-            <div class="input-group input-group-sm">
-                <button class="btn btn-outline-secondary btn-sm qty-decrease" type="button">
-                    <i class="bi bi-dash"></i>
-                </button>
-                <input type="number" class="form-control form-control-sm text-center product-quantity" 
-                       value="1" min="1" style="max-width: 80px;">
-                <button class="btn btn-outline-secondary btn-sm qty-increase" type="button">
-                    <i class="bi bi-plus"></i>
-                </button>
-            </div>
-        </td>
-        <td class="stock-info">
-            <span class="badge bg-success stock-quantity">0</span>
-        </td>
-        <td class="line-total font-weight-bold">0,00 €</td>
-        <td>
-            <button type="button" class="btn btn-sm btn-outline-danger remove-item">
-                <i class="bi bi-trash"></i>
-            </button>
-        </td>
-    </tr>
-</template>
+<!-- Styles CSS spécifiques au POS -->
+<style>
+.product-search-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    max-height: 300px;
+    overflow-y: auto;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    margin-top: 2px;
+}
+
+.product-search-result {
+    padding: 10px 15px;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f0f0;
+    transition: background-color 0.2s;
+}
+
+.product-search-result:hover {
+    background-color: #f8f9fa;
+}
+
+.product-search-result:last-child {
+    border-bottom: none;
+}
+
+.product-price {
+    background-color: #fff3cd;
+    border-color: #ffeaa7;
+    font-weight: bold;
+}
+
+.product-price:focus {
+    background-color: #fff3cd;
+    border-color: #ffdd57;
+    box-shadow: 0 0 0 0.2rem rgba(255, 221, 87, 0.25);
+}
+
+.quantity-controls {
+    max-width: 140px;
+}
+
+.stock-quantity {
+    min-width: 35px;
+    text-align: center;
+}
+
+.line-total {
+    font-family: monospace;
+    font-weight: bold;
+}
+
+#pos-items-table th,
+#pos-items-table td {
+    vertical-align: middle;
+}
+
+/* Animation pour les notifications */
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.alert {
+    animation: slideInRight 0.3s ease-out;
+}
+
+/* Styles pour les raccourcis clavier */
+.keyboard-shortcut {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-family: monospace;
+    font-size: 0.85em;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .quantity-controls {
+        max-width: 120px;
+    }
+    
+    .quantity-controls input {
+        min-width: 50px;
+    }
+    
+    #pos-items-table th:nth-child(2),
+    #pos-items-table td:nth-child(2) {
+        min-width: 100px;
+    }
+}
+</style>

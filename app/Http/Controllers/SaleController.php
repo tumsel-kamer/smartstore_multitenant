@@ -57,7 +57,14 @@ class SaleController extends Controller
      */
     public function create(Request $request)
     {
-        return view('sales.create', $this->getFormData());
+        $formData = $this->getFormData();
+        
+        // Ajouter des statistiques rapides pour le POS
+        $formData['stats'] = $this->getPOSStats();
+        
+        return view('sales.create', [
+            'formData' => $formData
+        ]);
     }
 
     /**
@@ -68,13 +75,64 @@ class SaleController extends Controller
     public function store(StoreSaleRequest $request)
     {
         try {
-            $this->saleService->createSale($request->validated());
+            DB::beginTransaction();
+            
+            $validatedData = $request->validated();
+            
+            // Créer la vente
+            $sale = Sale::create([
+                'customer_id' => $validatedData['customer_id'] ?? null,
+                'user_id' => Auth::id(),
+                'sale_date' => now(),
+                'status' => SaleStatus::Completed,
+                'payment_method' => $validatedData['payment_method'] ?? 'cash',
+                'subtotal_amount' => $validatedData['subtotal_amount'] ?? 0,
+                'tax_amount' => $validatedData['tax_amount'] ?? 0,
+                'total_amount' => $validatedData['total_amount'] ?? 0,
+                'notes' => $validatedData['notes'] ?? null,
+            ]);
+
+            // Ajouter les articles
+            if (isset($validatedData['items']) && is_array($validatedData['items'])) {
+                foreach ($validatedData['items'] as $itemData) {
+                    $product = Product::findOrFail($itemData['product_id']);
+                    
+                    // Vérifier le stock
+                    if ($product->quantity < $itemData['quantity']) {
+                        throw new \Exception("Stock insuffisant pour {$product->name}");
+                    }
+                    
+                    // Créer l'article de vente
+                    SaleItem::create([
+                        'sale_id' => $sale->id,
+                        'product_id' => $itemData['product_id'],
+                        'quantity' => $itemData['quantity'],
+                        'unit_price' => $itemData['unit_price'],
+                        'total_price' => $itemData['total_price'],
+                    ]);
+                    
+                    // Mettre à jour le stock
+                    $product->decrement('quantity', $itemData['quantity']);
+                }
+            }
+
+            DB::commit();
+
+            // Imprimer le reçu si demandé
+            if ($request->get('print_receipt')) {
+                $receiptUrl = route('sales.receipt', $sale);
+                return redirect()->route('sales.index')
+                    ->with('success', 'Vente enregistrée avec succès!')
+                    ->with('print_receipt', $receiptUrl);
+            }
 
             return redirect()->route('sales.index')
-                ->with('success', 'Vente enregistrée avec succès');
+                ->with('success', 'Vente enregistrée avec succès!');
 
         } catch (Throwable $e) {
-            Log::error('Erreur création vente: ' . $e->getMessage(), [
+            DB::rollBack();
+            
+            Log::error('Erreur création vente POS: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
                 'request' => $request->all()
             ]);
@@ -83,6 +141,39 @@ class SaleController extends Controller
                 ->withInput()
                 ->with('error', 'Erreur lors de la création de la vente: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Get POS statistics for dashboard
+    */
+    private function getPOSStats()
+    {
+        $today = now()->startOfDay();
+        $thisMonth = now()->startOfMonth();
+        
+        return [
+            'today_sales' => Sale::whereDate('created_at', $today)
+                ->where('status', SaleStatus::Completed)
+                ->sum('total_amount'),
+                
+            'today_transactions' => Sale::whereDate('created_at', $today)
+                ->where('status', SaleStatus::Completed)
+                ->count(),
+                
+            'monthly_sales' => Sale::where('created_at', '>=', $thisMonth)
+                ->where('status', SaleStatus::Completed)
+                ->sum('total_amount'),
+                
+            'average_basket' => Sale::whereDate('created_at', $today)
+                ->where('status', SaleStatus::Completed)
+                ->avg('total_amount') ?? 0,
+                
+            'low_stock_products' => Product::where('quantity', '<=', 5)
+                ->where('quantity', '>', 0)
+                ->count(),
+                
+            'out_of_stock_products' => Product::where('quantity', 0)->count()
+        ];
     }
 
     /**
@@ -155,60 +246,89 @@ class SaleController extends Controller
     public function generateReceipt(Sale $sale)
     {
         try {
-            $sale->load('customer', 'items.product');
-            $pdf = PDF::loadView('sales.receipt', compact('sale'));
-            $fileName = 'recu_vente_' . $sale->id . '_' . date('Y-m-d') . '.pdf';
+            $sale->load('customer', 'user', 'items.product');
             
-            return $pdf->stream($fileName); // Use stream() for previewing in browser
+            // Check if PDF generation is requested
+            if (request('format') === 'pdf') {
+                $pdf = PDF::loadView('sales.receipt', compact('sale'));
+                $fileName = 'recu_vente_' . $sale->id . '_' . date('Y-m-d') . '.pdf';
+                return $pdf->stream($fileName);
+            }
+            
+            // Default: return HTML view (can be printed from browser)
+            return view('sales.receipt', compact('sale'));
+            
         } catch (\Exception $e) {
-            Log::error('Erreur génération PDF: ' . $e->getMessage(), [
+            Log::error('Erreur génération reçu: ' . $e->getMessage(), [
                 'sale_id' => $sale->id,
+                'trace' => $e->getTraceAsString()
             ]);
-            return back()->with('error', 'Erreur lors de la génération du PDF: ' . $e->getMessage());
+            return back()->with('error', 'Erreur lors de la génération du reçu: ' . $e->getMessage());
         }
     }
      
+    /**
+     * Enhanced product search for POS with real-time stock
+     */
     public function searchProducts(Request $request)
     {
         try {
-            $request->validate([
-                'q' => 'required|string|min:1|max:255'
+            $validated = $request->validate([
+                'q' => 'sometimes|string|min:1|max:255',
+                'barcode' => 'sometimes|string|max:255'
             ]);
 
-            $query = trim($request->get('q', ''));
+            $query = trim($validated['q'] ?? '');
+            $barcode = trim($validated['barcode'] ?? '');
 
-            Log::info('Recherche de produits API', [
+            Log::info('Recherche de produits POS', [
                 'query' => $query,
+                'barcode' => $barcode,
                 'user_id' => Auth::id()
             ]);
 
-            $products = Product::where('name', 'LIKE', "%{$query}%")
-                ->orWhere('code', 'LIKE', "%{$query}%")
-                ->orWhere('barcode', 'LIKE', "%{$query}%")
-                ->where('quantity', '>', 0)
-                ->limit(20)
-                ->get(['id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity']);
-
-            Log::info('Produits trouvés', ['count' => $products->count()]);
+            $productsQuery = Product::query();
             
-            return response()->json($products->map(function ($product) {
-                $price = $product->selling_price ?? $product->unit_price;
-                $stock = $product->quantity;
-                
-                return [
-                    'id' => $product->id,
-                    'name' => $product->name,
-                    'code' => $product->code,
-                    'barcode' => $product->barcode,
-                    'selling_price' => (float) $price,
-                    'unit_price' => (float) $price,
-                    'stock_quantity' => (int) $stock,
-                    'formatted_price' => number_format($price, 0, '.', ' ') . ' FCFA',
-                    'is_available' => $stock > 0
-                ];
-            }));
+            if ($barcode) {
+                // Recherche exacte pour un scan de code-barres
+                $productsQuery->where('barcode', $barcode)->orWhere('code', $barcode);
+            } elseif ($query) {
+                // Recherche plus large pour la saisie manuelle
+                $productsQuery->where(function($q) use ($query) {
+                    $q->where('name', 'LIKE', "%{$query}%")
+                    ->orWhere('code', 'LIKE', "%{$query}%")
+                    ->orWhere('barcode', 'LIKE', "%{$query}%");
+                });
+            }
+
+            $results = $productsQuery
+                ->where('quantity', '>', 0) // Stock disponible uniquement
+                ->limit(20)
+                ->get(['id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity'])
+                ->map(function ($product) {
+                    $price = $product->selling_price ?? $product->unit_price ?? 0;
+                    $stock = $product->quantity ?? 0;
+                    
+                    return [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'code' => $product->code,
+                        'barcode' => $product->barcode,
+                        'selling_price' => (float) $price,
+                        'unit_price' => (float) $price,
+                        'stock_quantity' => (int) $stock,
+                        'formatted_price' => number_format($price, 2, ',', ' ') . ' €',
+                        'is_available' => $stock > 0,
+                        'low_stock' => $stock <= 5 // Alerte stock faible
+                    ];
+                });
+
+            Log::info('Produits trouvés', ['count' => $results->count()]);
+            
+            return response()->json($results);
+
         } catch (\Exception $e) {
-            Log::error('Erreur recherche produits: ' . $e->getMessage());
+            Log::error('Erreur recherche produits POS: ' . $e->getMessage());
             return response()->json([], 500);
         }
     }
@@ -276,39 +396,67 @@ class SaleController extends Controller
     }
 
     /**
-     * Gathers common data needed for the sale creation and editing forms.
-     *
-     * @return array
+     * Updated form data with better product formatting
      */
     private function getFormData(): array
     {
-        // Cache customers for 10 minutes (600 seconds) to reduce database queries
+        // Cache customers for 10 minutes
         $customers = Cache::remember('sales.form.customers', 600, function () {
-            return Customer::orderBy('name')->get(['id', 'name']);
+            return Customer::orderBy('name')->get(['id', 'name', 'email']);
         });
 
-        // Cache products for 10 minutes
-        $products = Cache::remember('sales.form.products', 600, function () {
-            // Fetch products with a consistent structure for the frontend
+        // Cache products with POS-optimized structure
+        $products = Cache::remember('sales.form.products.pos', 600, function () {
             return Product::select(
                 'id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity'
-            )->orderBy('name')->get()->map(function ($product) {
+            )
+            ->where('quantity', '>', 0) // Seulement produits en stock
+            ->orderBy('name')
+            ->get()
+            ->map(function ($product) {
                 return (object) [
                     'id' => $product->id,
                     'name' => $product->name,
-                    'code' => $product->code,
-                    'barcode' => $product->barcode,
-                    'selling_price' => $product->selling_price ?? $product->unit_price,
-                    'unit_price' => $product->unit_price ?? $product->selling_price,
-                    'stock_quantity' => $product->quantity,
+                    'code' => $product->code ?? '',
+                    'barcode' => $product->barcode ?? '',
+                    'selling_price' => (float) ($product->selling_price ?? $product->unit_price ?? 0),
+                    'unit_price' => (float) ($product->unit_price ?? $product->selling_price ?? 0),
+                    'stock_quantity' => (int) ($product->quantity ?? 0),
+                    'quantity' => (int) ($product->quantity ?? 0), // Alias pour compatibilité
+                    'is_available' => ($product->quantity ?? 0) > 0,
+                    'low_stock' => ($product->quantity ?? 0) <= 5
                 ];
             });
         });
 
+        // Format products data for JavaScript
+        $productsData = $products->map(function($product) {
+            return [
+                'id' => $product->id,
+                'name' => $product->name,
+                'code' => $product->code,
+                'barcode' => $product->barcode,
+                'selling_price' => $product->selling_price,
+                'unit_price' => $product->unit_price,
+                'stock_quantity' => $product->stock_quantity,
+                'is_available' => $product->is_available,
+                'low_stock' => $product->low_stock
+            ];
+        })->toArray();
+
         return [
             'customers' => $customers,
             'products' => $products,
+            'productsData' => $productsData, // Add this line
             'statuses' => SaleStatus::cases(),
+            'payment_methods' => [
+                'cash' => 'Espèces',
+                'card' => 'Carte bancaire', 
+                'check' => 'Chèque',
+                'transfer' => 'Virement',
+                'mobile_money' => 'Mobile Money',
+                'crypto' => 'Crypto'
+            ]
         ];
     }
 }

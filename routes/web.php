@@ -79,8 +79,8 @@ Route::middleware(['auth'])->group(function () {
     // Sales Routes
     Route::prefix('sales')->name('sales.')->middleware('can:gerer-ventes')->group(function () {
         // API routes
+        Route::get('{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('receipt'); // ← FIXED
         Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
-        Route::get('test-api', [SaleController::class, 'testApi'])->name('test-api');
 
         // Export routes
         Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');

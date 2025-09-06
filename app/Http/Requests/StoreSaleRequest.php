@@ -1,172 +1,346 @@
 <?php
-
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 use App\Models\Product;
+use App\Models\User;
 
 class StoreSaleRequest extends FormRequest
 {
-    public function authorize()
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
     {
-        return true;
+        // Vérifier que l'utilisateur est connecté et a le rôle approprié
+        return auth()->check() && 
+               (auth()->user()->hasRole(['admin', 'cashier', 'manager']) || 
+                auth()->user()->can('create_sales'));
     }
 
-    public function rules()
-{
-    return [
-        'items' => 'required|array|min:1',
-        'items.*' => 'required|array',
-        
-        'items.*.product_id' => 'required|integer|exists:products,id',
-        'items.*.quantity' => 'required|integer|min:1',
-        'items.*.unit_price' => 'required|numeric|min:0.01',
-        'customer_id' => 'nullable|exists:customers,id',
-        'sale_date' => 'nullable|date',
-        'status' => 'nullable|string',
-        'discount_percentage' => 'nullable|numeric|min:0|max:100',
-        'tax_percentage' => 'nullable|numeric|min:0|max:30',
-        'apply_tax' => 'nullable|boolean',
-        'notes' => 'nullable|string|max:1000',
-        ];
-    }
-
-    public function messages()
+    /**
+     * Get the validation rules that apply to the request.
+     */
+    public function rules(): array
     {
         return [
-            'items.required' => 'Au moins un produit est requis.',
-            'items.array' => 'Format de données invalide pour les produits.',
-            'items.min' => 'Au moins un produit est requis.',
+            // Informations générales de vente
+            'customer_id' => 'nullable|exists:customers,id',
+            'payment_method' => 'required|string|in:cash,card,check,transfer,mobile_money,crypto',
+            'notes' => 'nullable|string|max:1000',
             
-            'items.*.required' => 'Données de produit manquantes.',
-            'items.*.array' => 'Format de données invalide pour un produit.',
+            // Configuration de reçu
+            'receipt_settings' => 'nullable|array',
+            'receipt_settings.print' => 'sometimes|boolean',
+            'receipt_settings.email' => 'sometimes|boolean',
+            'receipt_settings.sms' => 'sometimes|boolean',
+            'receipt_settings.email_address' => 'required_if:receipt_settings.email,true|email',
+            'receipt_settings.phone_number' => 'required_if:receipt_settings.sms,true|regex:/^[0-9+\-\s()]+$/',
             
-            'items.*.product_id.required' => 'L\'ID du produit est requis.',
-            'items.*.product_id.integer' => 'L\'ID du produit doit être un nombre entier.',
-            'items.*.product_id.exists' => 'Le produit sélectionné n\'existe pas.',
+            // Totaux et taxes
+            'subtotal_amount' => 'required|numeric|min:0|max:1000000',
+            'tax_rate' => 'required|numeric|min:0|max:100',
+            'tax_amount' => 'required|numeric|min:0',
+            'discount_amount' => 'nullable|numeric|min:0',
+            'discount_type' => 'nullable|string|in:fixed,percentage',
+            'total_amount' => 'required|numeric|min:0.01|max:1000000',
             
-            'items.*.quantity.required' => 'La quantité est requise.',
-            'items.*.quantity.integer' => 'La quantité doit être un nombre entier.',
-            'items.*.quantity.min' => 'La quantité doit être au moins 1.',
-            
-            'items.*.unit_price.required' => 'Le prix unitaire est requis.',
-            'items.*.unit_price.numeric' => 'Le prix unitaire doit être un nombre.',
-            'items.*.unit_price.min' => 'Le prix unitaire doit être supérieur à zéro.',
-
-            'customer_id.exists' => 'Le client sélectionné n\'existe pas.',
-            'discount_percentage.numeric' => 'La remise doit être un nombre.',
-            'discount_percentage.min' => 'La remise ne peut pas être négative.',
-            'discount_percentage.max' => 'La remise ne peut pas dépasser 100%.',
+            // Articles de vente
+            'items' => 'required|array|min:1|max:100',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|integer|min:1|max:10000',
+            'items.*.unit_price' => 'required|numeric|min:0|max:100000',
+            'items.*.total_price' => 'required|numeric|min:0',
+            'items.*.discount_amount' => 'nullable|numeric|min:0',
         ];
     }
 
-    protected function prepareForValidation()
+    /**
+     * Configure the validator instance.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function ($validator) {
+            $this->validateCalculatedTotals($validator);
+            $this->validateProductAvailability($validator);
+            $this->validateDiscounts($validator);
+            $this->validateTaxCalculation($validator);
+            $this->validateTransactionLimits($validator);
+        });
+    }
+
+    /**
+     * Valider que les totaux calculés correspondent
+     */
+    private function validateCalculatedTotals(Validator $validator): void
+    {
+        $items = $this->input('items', []);
+        $calculatedSubtotal = collect($items)->sum('total_price');
+        $inputSubtotal = (float) $this->input('subtotal_amount', 0);
+        
+        // Tolérance de 0.01 pour les erreurs d'arrondi
+        if (abs($calculatedSubtotal - $inputSubtotal) > 0.01) {
+            $validator->errors()->add(
+                'subtotal_amount', 
+                'Le sous-total calculé (' . number_format($calculatedSubtotal, 2) . ') ne correspond pas au sous-total fourni.'
+            );
+        }
+
+        // Vérifier le total final
+        $discountAmount = (float) $this->input('discount_amount', 0);
+        $taxAmount = (float) $this->input('tax_amount', 0);
+        $expectedTotal = $calculatedSubtotal - $discountAmount + $taxAmount;
+        $inputTotal = (float) $this->input('total_amount', 0);
+
+        if (abs($expectedTotal - $inputTotal) > 0.01) {
+            $validator->errors()->add(
+                'total_amount',
+                'Le montant total calculé ne correspond pas au montant fourni.'
+            );
+        }
+    }
+
+    /**
+     * Vérifier la disponibilité des produits en stock
+     */
+    private function validateProductAvailability(Validator $validator): void
     {
         $items = $this->input('items', []);
         
-        // S'assurer que $items est un tableau
-        if (!is_array($items)) {
-            $items = [];
-        }
-        
-        // Nettoyer et normaliser les données
-        $cleanedItems = [];
-        
-        foreach ($items as $item) {
-            if (!is_array($item)) {
-                continue;
-            }
+        foreach ($items as $index => $item) {
+            $product = Product::find($item['product_id']);
             
-            // Vérifier que les champs essentiels sont présents
-            if (!isset($item['product_id']) || !isset($item['quantity'])) {
-                continue;
-            }
-                      
-            // S'assurer que les valeurs numériques sont correctes
-            $item['product_id'] = (int) $item['product_id'];
-            $item['quantity'] = (int) $item['quantity'];
-            
-            if (isset($item['unit_price'])) {
-                $item['unit_price'] = (float) $item['unit_price'];
-            }
-            
-            $cleanedItems[] = $item;
-        }
-        
-        // Réindexer le tableau
-        $cleanedItems = array_values($cleanedItems);
-        
-        $this->merge([
-            'items' => $cleanedItems
-        ]);
-    }
-
-    public function withValidator($validator)
-    {
-        $validator->after(function ($validator) {
-            $items = $this->input('items', []);
-            
-            if (!is_array($items)) {
-                $validator->errors()->add('items', 'Format de données invalide.');
-                return;
-            }
-            
-            foreach ($items as $index => $item) {
-                if (!is_array($item)) {
-                    continue;
-                }
-                
-                if (!isset($item['product_id']) || !isset($item['quantity'])) {
-                    $validator->errors()->add(
-                        "items.{$index}",
-                        'Données incomplètes pour ce produit.'
-                    );
-                    continue;
-                }
-
-                // Vérifier le stock
-                try {
-                    $product = Product::find($item['product_id']);
-                    
-                    if (!$product) {
-                        $validator->errors()->add(
-                            "items.{$index}.product_id",
-                            "Le produit sélectionné n'existe pas."
-                        );
-                        continue;
-                    }
-                    
-                    if ($product->quantity < $item['quantity']) {
-                        $validator->errors()->add(
-                            "items.{$index}.quantity",
-                            "Stock insuffisant pour {$product->name}. Stock disponible: {$product->quantity}"
-                        );
-                    }
-                    
-                    // Vérifier que le produit est disponible
-                    if (isset($product->is_available) && !$product->is_available) {
-                        $validator->errors()->add(
-                            "items.{$index}.product_id",
-                            "Le produit {$product->name} n'est pas disponible à la vente."
-                        );
-                    }
-                    
-                } catch (\Exception $e) {
+            if ($product) {
+                // Vérifier si le produit est actif
+                if (!$product->is_active) {
                     $validator->errors()->add(
                         "items.{$index}.product_id",
-                        "Erreur lors de la vérification du produit."
+                        "Le produit '{$product->name}' n'est plus disponible à la vente."
+                    );
+                    continue;
+                }
+
+                // Vérifier le stock si la gestion de stock est activée
+                if ($product->track_stock && $product->stock < $item['quantity']) {
+                    $validator->errors()->add(
+                        "items.{$index}.quantity", 
+                        "Stock insuffisant pour '{$product->name}'. Stock disponible: {$product->stock}, demandé: {$item['quantity']}"
                     );
                 }
 
-                // Vérifier que le prix unitaire n'est pas zéro
-                $price = isset($item['unit_price']) ? (float) $item['unit_price'] : 0;
-                if ($price <= 0) {
+                // Vérifier que le prix unitaire correspond au prix du produit (avec tolérance)
+                if (abs($product->selling_price - $item['unit_price']) > 0.01) {
                     $validator->errors()->add(
                         "items.{$index}.unit_price",
-                        "Le prix unitaire doit être supérieur à zéro."
+                        "Le prix unitaire pour '{$product->name}' ne correspond pas au prix catalogue."
                     );
                 }
             }
-        });
+        }
+    }
+
+    /**
+     * Valider les remises appliquées
+     */
+    private function validateDiscounts(Validator $validator): void
+    {
+        $discountAmount = $this->input('discount_amount');
+        $discountType = $this->input('discount_type');
+        $subtotal = (float) $this->input('subtotal_amount', 0);
+
+        if ($discountAmount && !$discountType) {
+            $validator->errors()->add('discount_type', 'Le type de remise est requis si un montant de remise est spécifié.');
+        }
+
+        if ($discountAmount && $discountType) {
+            if ($discountType === 'percentage') {
+                if ($discountAmount > 100) {
+                    $validator->errors()->add('discount_amount', 'La remise en pourcentage ne peut pas dépasser 100%.');
+                }
+                
+                // Vérifier que le calcul de remise est correct
+                $expectedDiscount = ($subtotal * $discountAmount) / 100;
+                // Note: Cette validation pourrait être ajoutée si vous calculez aussi côté serveur
+            } elseif ($discountType === 'fixed') {
+                if ($discountAmount > $subtotal) {
+                    $validator->errors()->add('discount_amount', 'La remise fixe ne peut pas être supérieure au sous-total.');
+                }
+            }
+        }
+    }
+
+    /**
+     * Valider le calcul des taxes
+     */
+    private function validateTaxCalculation(Validator $validator): void
+    {
+        $taxRate = (float) $this->input('tax_rate', 0);
+        $taxAmount = (float) $this->input('tax_amount', 0);
+        $subtotal = (float) $this->input('subtotal_amount', 0);
+        $discountAmount = (float) $this->input('discount_amount', 0);
+        
+        $taxableAmount = $subtotal - $discountAmount;
+        $expectedTaxAmount = ($taxableAmount * $taxRate) / 100;
+        
+        if (abs($expectedTaxAmount - $taxAmount) > 0.01) {
+            $validator->errors()->add(
+                'tax_amount',
+                'Le montant de la taxe calculé ne correspond pas au taux de taxe appliqué.'
+            );
+        }
+    }
+
+    /**
+     * Valider les limites de transaction
+     */
+    private function validateTransactionLimits(Validator $validator): void
+    {
+        $user = auth()->user();
+        $totalAmount = (float) $this->input('total_amount', 0);
+        
+        // Limite quotidienne pour les caissiers
+        if ($user && $user->hasRole('cashier')) {
+            $dailyLimit = $user->daily_transaction_limit ?? 50000; // Limite par défaut
+            
+            // Calculer les ventes du jour pour cet utilisateur
+            $todaySales = \DB::table('sales')
+                ->where('user_id', $user->id)
+                ->whereDate('created_at', today())
+                ->sum('total_amount');
+            
+            if (($todaySales + $totalAmount) > $dailyLimit) {
+                $validator->errors()->add(
+                    'total_amount',
+                    'Cette transaction dépasse votre limite quotidienne autorisée.'
+                );
+            }
+        }
+        
+        // Limite par transaction
+        $maxTransactionAmount = config('pos.max_transaction_amount', 100000);
+        if ($totalAmount > $maxTransactionAmount) {
+            $validator->errors()->add(
+                'total_amount',
+                'Le montant de la transaction dépasse la limite autorisée de ' . number_format($maxTransactionAmount, 2) . '.'
+            );
+        }
+    }
+
+    /**
+     * Get custom validation messages.
+     */
+    public function messages(): array
+    {
+        return [
+            // Messages généraux
+            'customer_id.exists' => 'Le client sélectionné n\'existe pas.',
+            'payment_method.required' => 'Le mode de paiement est requis.',
+            'payment_method.in' => 'Le mode de paiement sélectionné n\'est pas valide. Modes acceptés: espèces, carte, chèque, virement, mobile money, crypto.',
+            'notes.max' => 'Les notes ne peuvent pas dépasser 1000 caractères.',
+            
+            // Messages pour les paramètres de reçu
+            'receipt_settings.email_address.required_if' => 'L\'adresse email est requise si l\'envoi par email est activé.',
+            'receipt_settings.email_address.email' => 'L\'adresse email n\'est pas valide.',
+            'receipt_settings.phone_number.required_if' => 'Le numéro de téléphone est requis si l\'envoi par SMS est activé.',
+            'receipt_settings.phone_number.regex' => 'Le format du numéro de téléphone n\'est pas valide.',
+            
+            // Messages pour les montants
+            'subtotal_amount.required' => 'Le sous-total est requis.',
+            'subtotal_amount.numeric' => 'Le sous-total doit être un nombre.',
+            'subtotal_amount.min' => 'Le sous-total ne peut pas être négatif.',
+            'subtotal_amount.max' => 'Le sous-total ne peut pas dépasser 1,000,000.',
+            
+            'tax_rate.required' => 'Le taux de taxe est requis.',
+            'tax_rate.numeric' => 'Le taux de taxe doit être un nombre.',
+            'tax_rate.min' => 'Le taux de taxe ne peut pas être négatif.',
+            'tax_rate.max' => 'Le taux de taxe ne peut pas dépasser 100%.',
+            
+            'tax_amount.required' => 'Le montant de TVA est requis.',
+            'tax_amount.numeric' => 'Le montant de TVA doit être un nombre.',
+            'tax_amount.min' => 'Le montant de TVA ne peut pas être négatif.',
+            
+            'discount_amount.numeric' => 'Le montant de remise doit être un nombre.',
+            'discount_amount.min' => 'Le montant de remise ne peut pas être négatif.',
+            'discount_type.in' => 'Le type de remise doit être "fixe" ou "pourcentage".',
+            
+            'total_amount.required' => 'Le montant total est requis.',
+            'total_amount.numeric' => 'Le montant total doit être un nombre.',
+            'total_amount.min' => 'Le montant total doit être d\'au moins 0.01.',
+            'total_amount.max' => 'Le montant total ne peut pas dépasser 1,000,000.',
+            
+            // Messages pour les articles
+            'items.required' => 'Au moins un article doit être ajouté à la vente.',
+            'items.array' => 'Les articles doivent être dans un format valide.',
+            'items.min' => 'Au moins un article doit être ajouté à la vente.',
+            'items.max' => 'Vous ne pouvez pas ajouter plus de 100 articles par vente.',
+            
+            'items.*.product_id.required' => 'L\'ID du produit est requis.',
+            'items.*.product_id.exists' => 'Un ou plusieurs produits sélectionnés n\'existent pas.',
+            
+            'items.*.quantity.required' => 'La quantité est requise pour chaque article.',
+            'items.*.quantity.integer' => 'La quantité doit être un nombre entier.',
+            'items.*.quantity.min' => 'La quantité doit être d\'au moins 1.',
+            'items.*.quantity.max' => 'La quantité ne peut pas dépasser 10,000 par article.',
+            
+            'items.*.unit_price.required' => 'Le prix unitaire est requis.',
+            'items.*.unit_price.numeric' => 'Le prix unitaire doit être un nombre.',
+            'items.*.unit_price.min' => 'Le prix unitaire ne peut pas être négatif.',
+            'items.*.unit_price.max' => 'Le prix unitaire ne peut pas dépasser 100,000.',
+            
+            'items.*.total_price.required' => 'Le prix total est requis.',
+            'items.*.total_price.numeric' => 'Le prix total doit être un nombre.',
+            'items.*.total_price.min' => 'Le prix total ne peut pas être négatif.',
+            
+            'items.*.discount_amount.numeric' => 'Le montant de remise par article doit être un nombre.',
+            'items.*.discount_amount.min' => 'Le montant de remise par article ne peut pas être négatif.',
+        ];
+    }
+
+    /**
+     * Get custom attributes for validator errors.
+     */
+    public function attributes(): array
+    {
+        return [
+            'customer_id' => 'client',
+            'payment_method' => 'mode de paiement',
+            'subtotal_amount' => 'sous-total',
+            'tax_amount' => 'montant TVA',
+            'tax_rate' => 'taux de TVA',
+            'total_amount' => 'montant total',
+            'discount_amount' => 'montant de remise',
+            'discount_type' => 'type de remise',
+            'items' => 'articles',
+            'items.*.product_id' => 'produit',
+            'items.*.quantity' => 'quantité',
+            'items.*.unit_price' => 'prix unitaire',
+            'items.*.total_price' => 'prix total',
+        ];
+    }
+
+    /**
+     * Préparer les données pour validation
+     */
+    protected function prepareForValidation(): void
+    {
+        // Nettoyer et formater les données si nécessaire
+        if ($this->has('total_amount')) {
+            $this->merge([
+                'total_amount' => round((float) $this->total_amount, 2),
+            ]);
+        }
+
+        if ($this->has('subtotal_amount')) {
+            $this->merge([
+                'subtotal_amount' => round((float) $this->subtotal_amount, 2),
+            ]);
+        }
+
+        if ($this->has('tax_amount')) {
+            $this->merge([
+                'tax_amount' => round((float) $this->tax_amount, 2),
+            ]);
+        }
     }
 }

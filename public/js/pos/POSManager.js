@@ -1,637 +1,476 @@
 /**
- * Gestionnaire spécialisé pour le Point de Vente (POS)
- * Hérite de BaseManager et ajoute les fonctionnalités spécifiques au POS :
- * - Gestion temps réel du stock
- * - Interface optimisée pour la rapidité
- * - Raccourcis clavier
- * - Validation stricte du stock
+ * POSManager.js - Version corrigée
+ * Corrige les problèmes d'affichage et de calculs du panier POS
  */
-class POSManager extends BaseManager {
+
+class POSManager {
     constructor() {
-        super();
-        
         this.saleItems = new Map(); // Articles dans le panier
-        this.nextRowIndex = 0;
-        this.isEditMode = false;
-        this.currentCustomer = null;
+        this.products = new Map(); // Cache des produits disponibles
+        this.nextItemId = 1;
+        this.taxRate = 0.20; // TVA 20%
+        this.searchTimeout = null;
         
-        // Configuration POS spécifique
+        // Configuration POS
+        this.requireStrictStock = true;
         this.enableBarcode = true;
-        this.requireStrictStock = true; // Validation stricte du stock
-        this.autoSaveInterval = 30000; // Sauvegarde auto toutes les 30s
         
-        this.initPOS();
+        this.init();
     }
 
-    initPOS() {
-        console.log('Initialisation du POS Manager');
+    init() {
+        console.log('Initialisation du POS Manager...');
         
-        this.isEditMode = document.querySelector('input[name="_method"][value="PUT"]') !== null;
+        // Charger les produits depuis les données Laravel
+        this.loadProducts();
         
-        if (this.isEditMode) {
-            this.loadExistingItems();
-        }
+        // Initialiser les événements
+        this.bindEvents();
         
-        this.bindPOSEvents();
-        this.initKeyboardShortcuts();
-        this.startAutoSave();
+        // Initialiser l'affichage
         this.updateDisplay();
         
-        console.log('POS Manager initialisé', {
-            mode: this.isEditMode ? 'edition' : 'creation',
-            items: this.saleItems.size,
-            strictStock: this.requireStrictStock
-        });
+        console.log('POS Manager initialisé avec succès');
     }
 
-    bindPOSEvents() {
-        // Recherche produits avec debounce
+    // Charger les produits depuis les données Laravel
+    loadProducts() {
+        if (window.productsData && Array.isArray(window.productsData)) {
+            window.productsData.forEach(product => {
+                this.products.set(product.id, {
+                    id: product.id,
+                    name: product.name,
+                    code: product.code,
+                    barcode: product.barcode,
+                    price: parseFloat(product.selling_price || product.unit_price || 0),
+                    stock: parseInt(product.stock_quantity || product.quantity || 0)
+                });
+            });
+            console.log(`${this.products.size} produits chargés`);
+        }
+    }
+
+    bindEvents() {
+        // Recherche de produits
         const searchInput = document.getElementById('product-search');
         if (searchInput) {
-            const debouncedSearch = this.debounce((query) => {
-                if (query.length >= 2) {
-                    this.searchProducts(query, '/sales/search-products');
-                } else {
+            searchInput.addEventListener('input', (e) => {
+                this.debounceSearch(e.target.value);
+            });
+            
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const searchTerm = e.target.value.trim();
+                    if (searchTerm) {
+                        this.handleBarcodeScan(searchTerm);
+                    } else {
+                        this.selectFirstSearchResult();
+                    }
+                }
+                if (e.key === 'Escape') {
                     this.hideSearchResults();
                 }
-            }, 300);
-
-            searchInput.addEventListener('input', (e) => {
-                debouncedSearch(e.target.value.trim());
             });
         }
 
-        // Délégation d'événements POS
-        document.addEventListener('click', (e) => this.handlePOSClick(e));
-        document.addEventListener('input', (e) => this.handlePOSInput(e));
-        document.addEventListener('change', (e) => this.handlePOSChange(e));
+        // Délégation d'événements pour les interactions du tableau
+        document.addEventListener('click', (e) => this.handleClick(e));
+        document.addEventListener('input', (e) => this.handleInput(e));
+        document.addEventListener('change', (e) => this.handleChange(e));
 
-        // Scanner code-barres (simulation)
-        if (this.enableBarcode) {
-            this.initBarcodeScanner();
-        }
+        // Cacher les résultats de recherche quand on clique ailleurs
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#product-search-container')) {
+                this.hideSearchResults();
+            }
+        });
 
-        // Validation formulaire
-        const form = document.getElementById('sale-form');
-        if (form) {
-            form.addEventListener('submit', (e) => {
-                if (!this.validatePOSForm()) {
-                    e.preventDefault();
-                }
-            });
-        }
+        // Raccourcis clavier
+        this.initKeyboardShortcuts();
     }
 
-    handlePOSClick(e) {
-        // Sélection produit depuis recherche
+    handleClick(e) {
+        // Résultat de recherche cliqué
         if (e.target.closest('.product-search-result')) {
-            const resultItem = e.target.closest('.product-search-result');
-            this.addProductFromSearch(resultItem);
+            const result = e.target.closest('.product-search-result');
+            const productId = parseInt(result.dataset.productId);
+            if (productId) {
+                this.addProductToCart(productId);
+            }
             return;
         }
-        
-        // Boutons quantité avec validation stock stricte
+
+        // Boutons de quantité
         if (e.target.closest('.qty-increase')) {
             const button = e.target.closest('.qty-increase');
             const productId = parseInt(button.dataset.productId);
-            if (productId) {
-                this.adjustQuantityPOS(productId, 1);
-            }
+            if (productId) this.adjustQuantity(productId, 1);
             return;
         }
-        
+
         if (e.target.closest('.qty-decrease')) {
             const button = e.target.closest('.qty-decrease');
             const productId = parseInt(button.dataset.productId);
-            if (productId) {
-                this.adjustQuantityPOS(productId, -1);
-            }
+            if (productId) this.adjustQuantity(productId, -1);
             return;
         }
-        
-        // Suppression article
+
+        // Bouton supprimer
         if (e.target.closest('.remove-item')) {
             const button = e.target.closest('.remove-item');
             const productId = parseInt(button.dataset.productId);
-            if (productId) {
-                this.removeItemPOS(productId);
-            }
+            if (productId) this.removeItem(productId);
             return;
-        }
-        
-        // Nouvelle ligne
-        if (e.target.closest('#add-sale-item')) {
-            this.addNewRowPOS();
-            return;
-        }
-        
-        // Fermer recherche
-        if (!e.target.closest('#product-search-container')) {
-            this.hideSearchResults();
         }
     }
 
-    handlePOSInput(e) {
-        if (e.target.matches('.quantity-input, .quantity')) {
+    handleInput(e) {
+        // Modification de quantité
+        if (e.target.matches('.product-quantity')) {
             const productId = parseInt(e.target.dataset.productId);
-            const newQuantity = parseInt(e.target.value) || 1;
-            
-            if (productId && this.saleItems.has(productId)) {
-                this.updateItemQuantityPOS(productId, newQuantity);
-            }
+            const quantity = parseInt(e.target.value) || 1;
+            if (productId) this.updateItemQuantity(productId, quantity);
             return;
         }
-        
-        if (e.target.matches('.price-input, .sale-price')) {
+
+        // Modification de prix
+        if (e.target.matches('.product-price')) {
             const productId = parseInt(e.target.dataset.productId);
-            const newPrice = parseFloat(e.target.value) || 0;
-            
-            if (productId && this.saleItems.has(productId)) {
-                this.updateItemPricePOS(productId, newPrice);
-            }
+            const price = parseFloat(e.target.value) || 0;
+            if (productId) this.updateItemPrice(productId, price);
+            return;
+        }
+
+        // Modification de la remise
+        if (e.target.id === 'pos-discount') {
+            this.updateTotals();
             return;
         }
     }
 
-    handlePOSChange(e) {
-        if (e.target.matches('.product-select')) {
-            this.handleProductSelectPOS(e.target);
+    handleChange(e) {
+        // Gestion des changements de valeurs finalisés
+        if (e.target.id === 'apply-tax' || e.target.id === 'pos-discount-type') {
+            this.updateTotals();
+            return;
+        }
+        this.handleInput(e);
+    }
+
+    // === RECHERCHE DE PRODUITS ===
+
+    debounceSearch(query) {
+        clearTimeout(this.searchTimeout);
+        this.searchTimeout = setTimeout(() => {
+            if (query.length >= 2) {
+                this.searchProducts(query);
+            } else {
+                this.hideSearchResults();
+            }
+        }, 300);
+    }
+
+    async searchProducts(query) {
+        try {
+            // Recherche locale d'abord
+            const localResults = this.searchLocalProducts(query);
+            
+            // Puis recherche serveur si configuré
+            const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl;
+            if (searchUrl) {
+                const response = await fetch(`${searchUrl}?q=${encodeURIComponent(query)}`, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    const serverResults = await response.json();
+                    this.showSearchResults(serverResults);
+                    return;
+                }
+            }
+
+            // Fallback sur résultats locaux
+            this.showSearchResults(localResults);
+
+        } catch (error) {
+            console.error('Erreur recherche:', error);
+            this.showSearchResults(this.searchLocalProducts(query));
         }
     }
 
-    // ===== GESTION PRODUITS POS =====
+    searchLocalProducts(query) {
+        if (!query) return [];
+        
+        query = query.toLowerCase();
+        return Array.from(this.products.values()).filter(product =>
+            product.name.toLowerCase().includes(query) ||
+            product.code.toLowerCase().includes(query) ||
+            (product.barcode && product.barcode.includes(query))
+        ).slice(0, 10);
+    }
 
-    addProductFromSearch(resultItem) {
-        const productData = {
-            id: parseInt(resultItem.dataset.id),
-            name: resultItem.dataset.name,
-            code: resultItem.dataset.code,
-            price: parseFloat(resultItem.dataset.sellingPrice),
-            stock_quantity: parseInt(resultItem.dataset.stockQuantity),
-            quantity: 1
-        };
+    showSearchResults(products) {
+        const container = document.getElementById('product-search-results');
+        if (!container) return;
 
-        this.addOrUpdateProductPOS(productData);
-
-        // Nettoyer recherche
-        const searchInput = document.getElementById('product-search');
-        if (searchInput) {
-            searchInput.value = '';
+        if (products.length === 0) {
+            container.innerHTML = '<div class="p-3 text-muted">Aucun produit trouvé</div>';
+        } else {
+            container.innerHTML = products.map(product => `
+                <div class="product-search-result" data-product-id="${product.id}">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${product.name}</strong><br>
+                            <small class="text-muted">Code: ${product.code || 'N/A'}</small>
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-bold">${this.formatPrice(product.selling_price || product.price || 0)}</div>
+                            <small class="text-${(product.stock_quantity || product.stock || 0) > 0 ? 'success' : 'danger'}">
+                                Stock: ${product.stock_quantity || product.stock || 0}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
         }
+
+        container.classList.remove('d-none');
+    }
+
+    hideSearchResults() {
+        const container = document.getElementById('product-search-results');
+        if (container) {
+            container.classList.add('d-none');
+        }
+    }
+
+    selectFirstSearchResult() {
+        const firstResult = document.querySelector('.product-search-result');
+        if (firstResult) {
+            firstResult.click();
+        }
+    }
+
+    /**
+     * Gère un scan de code-barres ou une entrée rapide
+     * @param {string} code - Le code-barres ou la référence scannée
+     */
+    async handleBarcodeScan(code) {
+        console.log(`Recherche par code-barres : ${code}`);
         this.hideSearchResults();
-    }
+        const searchInput = document.getElementById('product-search');
+        if (searchInput) searchInput.value = '';
 
-    addOrUpdateProductPOS(productData) {
-        // Validation stock stricte POS
-        if (this.requireStrictStock && productData.stock_quantity <= 0) {
+        try {
+            const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl;
+            if (!searchUrl) return;
+
+            // Appel API spécifique pour le code-barres
+            const response = await fetch(`${searchUrl}?barcode=${encodeURIComponent(code)}`);
+            if (!response.ok) {
+                throw new Error('La réponse du serveur n\'est pas valide.');
+            }
+            
+            const products = await response.json();
+
+            if (products.length === 1) {
+                // Un seul produit trouvé, on l'ajoute directement
+                this.addProductToCart(products[0].id);
+            } else if (products.length > 1) {
+                this.showNotification('Plusieurs produits correspondent à ce code.', 'warning');
+                this.showSearchResults(products); // Affiche les options
+            } else {
+                this.showNotification('Aucun produit trouvé pour ce code-barres.', 'error');
+            }
+        } catch (error) {
+            console.error('Erreur lors de la recherche par code-barres:', error);
+            this.showNotification('Erreur de communication avec le serveur.', 'error');
+        }
+    }
+    // === GESTION DU PANIER ===
+
+    addProductToCart(productId, quantity = 1) {
+        const product = this.products.get(productId);
+        if (!product) {
+            this.showNotification('Produit non trouvé', 'error');
+            return false;
+        }
+
+        // Vérification du stock
+        if (this.requireStrictStock && product.stock <= 0) {
             this.showNotification('Produit en rupture de stock', 'error');
             return false;
         }
 
-        if (this.saleItems.has(productData.id)) {
-            // Produit existant
-            const existingItem = this.saleItems.get(productData.id);
-            const newQuantity = existingItem.quantity + productData.quantity;
+        // Si le produit est déjà dans le panier
+        if (this.saleItems.has(productId)) {
+            const currentItem = this.saleItems.get(productId);
+            const newQuantity = currentItem.quantity + quantity;
             
-            if (this.requireStrictStock && newQuantity > productData.stock_quantity) {
-                this.showNotification('Stock insuffisant pour augmenter la quantité', 'error');
+            if (this.requireStrictStock && newQuantity > product.stock) {
+                this.showNotification('Stock insuffisant', 'warning');
+                return false;
+            }
+            
+            this.updateItemQuantity(productId, newQuantity);
+        } else {
+            // Nouveau produit
+            if (this.requireStrictStock && quantity > product.stock) {
+                this.showNotification('Stock insuffisant', 'warning');
                 return false;
             }
 
-            this.updateItemQuantityPOS(productData.id, newQuantity);
-            this.showNotification(`Quantité mise à jour pour ${productData.name}`, 'info');
-        } else {
-            // Nouveau produit
-            const emptyRow = this.findEmptyRow();
-            if (emptyRow) {
-                this.fillEmptyRowPOS(emptyRow, productData);
-            } else {
-                this.createNewRowForProductPOS(productData);
-            }
+            const cartItem = {
+                id: productId,
+                name: product.name,
+                code: product.code,
+                price: product.price,
+                quantity: quantity,
+                stock: product.stock
+            };
 
-            this.saleItems.set(productData.id, productData);
-            this.updateDisplay();
-            this.showNotification(`${productData.name} ajouté`, 'success');
+            this.saleItems.set(productId, cartItem);
+            this.addRowToTable(cartItem);
         }
-        
+
+        // Nettoyer la recherche
+        const searchInput = document.getElementById('product-search');
+        if (searchInput) searchInput.value = '';
+        this.hideSearchResults();
+
+        this.updateDisplay();
+        this.showNotification(`${product.name} ajouté`, 'success');
         return true;
     }
 
-    updateItemQuantityPOS(productId, newQuantity) {
+    addRowToTable(item) {
+        const tbody = document.getElementById('pos-items-tbody');
+        const noItemsRow = document.getElementById('no-items-row');
+
+        if (noItemsRow) {
+            noItemsRow.style.display = 'none';
+        }
+
+        const row = document.createElement('tr');
+        row.id = `item-row-${item.id}`;
+        row.dataset.productId = item.id;
+        row.className = 'sale-item-row';
+
+        row.innerHTML = `
+            <td>
+                <strong class="product-name">${item.name}</strong><br>
+                <small class="text-muted product-reference">Code: ${item.code || 'N/A'}</small>
+            </td>
+            <td>
+                <input type="number" class="form-control product-price" 
+                       value="${item.price}" min="0" step="0.01" 
+                       data-product-id="${item.id}">
+            </td>
+            <td>
+                <div class="input-group input-group-sm">
+                    <button class="btn btn-outline-secondary btn-sm qty-decrease" 
+                            type="button" data-product-id="${item.id}">
+                        <i class="bi bi-dash"></i>
+                    </button>
+                    <input type="number" class="form-control form-control-sm text-center product-quantity" 
+                           value="${item.quantity}" min="1" max="${item.stock}"
+                           data-product-id="${item.id}">
+                    <button class="btn btn-outline-secondary btn-sm qty-increase" 
+                            type="button" data-product-id="${item.id}">
+                        <i class="bi bi-plus"></i>
+                    </button>
+                </div>
+            </td>
+            <td class="stock-info">
+                <span class="badge ${item.stock > 0 ? 'bg-success' : 'bg-danger'} stock-quantity">
+                    ${item.stock}
+                </span>
+            </td>
+            <td class="line-total font-weight-bold" id="total-${item.id}">
+                ${this.formatPrice(item.price * item.quantity)}
+            </td>
+            <td>
+                <button type="button" class="btn btn-sm btn-outline-danger remove-item" 
+                        data-product-id="${item.id}">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </td>
+        `;
+
+        tbody.appendChild(row);
+    }
+
+    updateItemQuantity(productId, newQuantity) {
+        newQuantity = parseInt(newQuantity) || 1;
         const item = this.saleItems.get(productId);
+        
         if (!item) return false;
 
-        // Validation stricte POS
         if (newQuantity < 1) {
             newQuantity = 1;
-        } else if (this.requireStrictStock && newQuantity > item.stock_quantity) {
-            newQuantity = item.stock_quantity;
-            this.showNotification(`Quantité limitée au stock disponible (${item.stock_quantity})`, 'warning');
+        } else if (this.requireStrictStock && newQuantity > item.stock) {
+            newQuantity = item.stock;
+            this.showNotification('Quantité limitée au stock disponible', 'warning');
         }
 
         item.quantity = newQuantity;
         this.saleItems.set(productId, item);
 
+        // Mettre à jour l'affichage DOM
         this.syncQuantityToDOM(productId, newQuantity);
-        this.updateRowTotalByProductId(productId);
+        this.updateRowTotal(productId);
         this.updateTotals();
         
         return true;
     }
 
-    adjustQuantityPOS(productId, change) {
+    updateItemPrice(productId, newPrice) {
+        newPrice = parseFloat(newPrice) || 0;
+        const item = this.saleItems.get(productId);
+        
+        if (!item) return false;
+
+        if (newPrice < 0) newPrice = 0;
+
+        item.price = newPrice;
+        this.saleItems.set(productId, item);
+
+        this.updateRowTotal(productId);
+        this.updateTotals();
+        
+        return true;
+    }
+
+    adjustQuantity(productId, change) {
         const item = this.saleItems.get(productId);
         if (!item) return;
 
         const newQuantity = Math.max(1, item.quantity + change);
-        this.updateItemQuantityPOS(productId, newQuantity);
+        this.updateItemQuantity(productId, newQuantity);
     }
 
-    removeItemPOS(productId) {
+    removeItem(productId) {
         const item = this.saleItems.get(productId);
         if (!item) return;
 
-        // Confirmation pour POS
-        if (!confirm(`Supprimer ${item.name} du panier ?`)) {
-            return;
-        }
-
-        this.saleItems.delete(productId);
-        
-        const row = this.findRowByProductId(productId);
-        if (row) {
-            this.clearRowData(row, item.rowIndex);
-        }
-
-        this.updateDisplay();
-        this.showNotification('Article supprimé', 'info');
-    }
-
-    // ===== VALIDATION POS STRICTE =====
-
-    validatePOSForm() {
-        let hasValidItems = false;
-        let stockErrors = [];
-        
-        document.querySelectorAll('.sale-item-row').forEach(row => {
-            const productSelect = row.querySelector('.product-select');
-            const quantityInput = row.querySelector('.quantity, .quantity-input');
+        if (confirm(`Supprimer ${item.name} du panier ?`)) {
+            this.saleItems.delete(productId);
             
-            if (productSelect?.value && quantityInput?.value) {
-                const productId = parseInt(productSelect.value);
-                const quantity = parseInt(quantityInput.value);
-                const item = this.saleItems.get(productId);
-                
-                if (item && quantity > 0) {
-                    hasValidItems = true;
-                    
-                    // Vérification stricte du stock pour POS
-                    if (this.requireStrictStock && quantity > item.stock_quantity) {
-                        stockErrors.push(`${item.name}: stock insuffisant (${item.stock_quantity} disponible)`);
-                    }
-                }
-            }
-        });
-
-        if (!hasValidItems) {
-            this.showNotification('Veuillez ajouter au moins un produit', 'error');
-            return false;
-        }
-
-        if (stockErrors.length > 0) {
-            this.showNotification(`Erreurs de stock: ${stockErrors.join(', ')}`, 'error');
-            return false;
-        }
-
-        return true;
-    }
-
-    // ===== RACCOURCIS CLAVIER POS =====
-
-    initKeyboardShortcuts() {
-        document.addEventListener('keydown', (e) => {
-            // Ignorer si dans un champ de saisie
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
-                return;
+            const row = document.getElementById(`item-row-${productId}`);
+            if (row) {
+                row.remove();
             }
 
-            if (e.ctrlKey || e.metaKey) {
-                switch(e.key.toLowerCase()) {
-                    case 'f': // Ctrl+F : Recherche
-                        e.preventDefault();
-                        this.focusSearch();
-                        break;
-                        
-                    case 's': // Ctrl+S : Sauvegarder
-                        e.preventDefault();
-                        this.saveDraftPOS();
-                        break;
-                        
-                    case 'n': // Ctrl+N : Nouvelle ligne
-                        e.preventDefault();
-                        this.addNewRowPOS();
-                        break;
-                        
-                    case 'd': // Ctrl+D : Vider panier
-                        e.preventDefault();
-                        this.clearAllItemsPOS();
-                        break;
-
-                    case 'p': // Ctrl+P : Finaliser vente
-                        e.preventDefault();
-                        this.finalizeSale();
-                        break;
-                }
-            }
-
-            // Touches rapides sans Ctrl
-            switch(e.key) {
-                case 'F2': // F2 : Client
-                    e.preventDefault();
-                    this.focusCustomerField();
-                    break;
-                    
-                case 'F3': // F3 : Nouveau produit
-                    e.preventDefault();
-                    this.addNewRowPOS();
-                    break;
-                    
-                case 'F4': // F4 : Recherche
-                    e.preventDefault();
-                    this.focusSearch();
-                    break;
-
-                case 'F12': // F12 : Finaliser
-                    e.preventDefault();
-                    this.finalizeSale();
-                    break;
-            }
-        });
-    }
-
-    focusSearch() {
-        const searchInput = document.getElementById('product-search');
-        if (searchInput) {
-            searchInput.focus();
-            searchInput.select();
-        }
-    }
-
-    focusCustomerField() {
-        const customerField = document.getElementById('customer_id');
-        if (customerField) {
-            customerField.focus();
-        }
-    }
-
-    // ===== SCANNER CODE-BARRES (SIMULATION) =====
-
-    initBarcodeScanner() {
-        let barcodeBuffer = '';
-        let barcodeTimeout = null;
-
-        document.addEventListener('keypress', (e) => {
-            // Détecter saisie rapide (potentiel code-barres)
-            if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                barcodeBuffer += e.key;
-                
-                clearTimeout(barcodeTimeout);
-                barcodeTimeout = setTimeout(() => {
-                    if (barcodeBuffer.length >= 8) { // Code-barres minimum 8 caractères
-                        this.processBarcodeInput(barcodeBuffer.trim());
-                    }
-                    barcodeBuffer = '';
-                }, 100);
-            }
-        });
-    }
-
-    async processBarcodeInput(barcode) {
-        console.log('Code-barres détecté:', barcode);
-        
-        try {
-            // Rechercher produit par code-barres
-            const response = await fetch(`/sales/search-products?barcode=${encodeURIComponent(barcode)}`, {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
-            });
-
-            if (response.ok) {
-                const products = await response.json();
-                if (products.length > 0) {
-                    const product = products[0];
-                    this.addOrUpdateProductPOS({
-                        id: product.id,
-                        name: product.name,
-                        code: product.code,
-                        price: product.selling_price,
-                        stock_quantity: product.stock_quantity,
-                        quantity: 1
-                    });
-                } else {
-                    this.showNotification('Produit non trouvé pour ce code-barres', 'warning');
-                }
-            }
-        } catch (error) {
-            this.handleError(error, 'Lecture code-barres');
-        }
-    }
-
-    // ===== SAUVEGARDE AUTO POS =====
-
-    startAutoSave() {
-        if (this.autoSaveInterval > 0) {
-            setInterval(() => {
-                this.autoSaveDraft();
-            }, this.autoSaveInterval);
-        }
-    }
-
-    autoSaveDraft() {
-        if (this.saleItems.size > 0) {
-            try {
-                const draftData = {
-                    items: Array.from(this.saleItems.values()),
-                    customer_id: document.querySelector('[name="customer_id"]')?.value,
-                    notes: document.querySelector('[name="notes"]')?.value,
-                    timestamp: new Date().toISOString()
-                };
-
-                sessionStorage.setItem('posDraft', JSON.stringify(draftData));
-                console.log('Brouillon POS sauvegardé automatiquement');
-            } catch (error) {
-                console.error('Erreur sauvegarde auto:', error);
-            }
-        }
-    }
-
-    saveDraftPOS() {
-        if (this.saleItems.size === 0) {
-            this.showNotification('Aucun article à sauvegarder', 'warning');
-            return;
-        }
-
-        try {
-            this.autoSaveDraft();
-            this.showNotification('Brouillon sauvegardé', 'success');
-        } catch (error) {
-            this.handleError(error, 'Sauvegarde brouillon');
-        }
-    }
-
-    // ===== MÉTHODES UTILITAIRES POS =====
-
-    clearAllItemsPOS() {
-        if (this.saleItems.size === 0) {
-            this.showNotification('Le panier est déjà vide', 'info');
-            return;
-        }
-
-        if (confirm('Vider tout le panier ? Cette action est irréversible.')) {
-            this.saleItems.clear();
-            
-            document.querySelectorAll('.sale-item-row').forEach((row, index) => {
-                this.clearRowData(row, index);
-            });
-            
             this.updateDisplay();
-            this.showNotification('Panier vidé', 'info');
-            
-            // Supprimer le brouillon
-            sessionStorage.removeItem('posDraft');
+            this.showNotification('Article supprimé', 'info');
         }
     }
 
-    finalizeSale() {
-        if (!this.validatePOSForm()) {
-            return;
-        }
-
-        const form = document.getElementById('sale-form');
-        if (form) {
-            // Confirmation finale
-            const totalItems = Array.from(this.saleItems.values()).reduce((sum, item) => sum + item.quantity, 0);
-            const message = `Finaliser la vente avec ${totalItems} article(s) ?`;
-            
-            if (confirm(message)) {
-                form.submit();
-            }
-        }
-    }
-
-    // ===== IMPLÉMENTATION DES MÉTHODES DE BASE =====
-
-    updateTotals() {
-        let subtotal = 0;
-        let totalDiscount = 0;
-
-        document.querySelectorAll('.sale-item-row').forEach(row => {
-            const productSelect = row.querySelector('.product-select');
-            const salePriceInput = row.querySelector('.sale-price, .price-input');
-            const quantityInput = row.querySelector('.quantity, .quantity-input');
-            const discountInput = row.querySelector('.discount');
-
-            if (productSelect?.value && salePriceInput && quantityInput) {
-                const salePrice = parseFloat(salePriceInput.value) || 0;
-                const quantity = parseInt(quantityInput.value) || 0;
-                const discount = parseFloat(discountInput?.value) || 0;
-                
-                const itemSubtotal = salePrice * quantity;
-                const itemDiscountAmount = itemSubtotal * (discount / 100);
-                
-                subtotal += itemSubtotal;
-                totalDiscount += itemDiscountAmount;
-            }
-        });
-
-        const subtotalAfterDiscount = subtotal - totalDiscount;
-        const taxAmount = this.calculateTax(subtotalAfterDiscount);
-        const grandTotal = subtotalAfterDiscount + taxAmount;
-
-        this.updateSummaryDisplay(subtotal, totalDiscount, taxAmount, grandTotal);
-    }
-
-    updateSummaryDisplay(subtotal, discount, tax, total) {
-        const elements = {
-            subtotal: document.getElementById('subtotal-display') || document.getElementById('grand-total'),
-            discount: document.getElementById('discount-display'),
-            tax: document.getElementById('tax-display'),
-            total: document.getElementById('grand-total-display') || document.getElementById('grand-total')
-        };
-
-        if (elements.subtotal) {
-            elements.subtotal.textContent = this.formatPrice(subtotal) + ' FCFA';
-        }
-        if (elements.discount) {
-            elements.discount.textContent = this.formatPrice(discount) + ' FCFA';
-        }
-        if (elements.tax) {
-            elements.tax.textContent = this.formatPrice(tax) + ' FCFA';
-        }
-        if (elements.total) {
-            elements.total.textContent = this.formatPrice(total) + ' FCFA';
-        }
-
-        // Champs cachés
-        const hiddenInputs = {
-            subtotal: document.getElementById('subtotal-input'),
-            discount: document.getElementById('discount-input'),
-            tax: document.getElementById('tax-input'),
-            total: document.getElementById('total-input')
-        };
-
-        if (hiddenInputs.subtotal) hiddenInputs.subtotal.value = subtotal.toFixed(2);
-        if (hiddenInputs.discount) hiddenInputs.discount.value = discount.toFixed(2);
-        if (hiddenInputs.tax) hiddenInputs.tax.value = tax.toFixed(2);
-        if (hiddenInputs.total) hiddenInputs.total.value = total.toFixed(2);
-    }
-
-    // ===== MÉTHODES HÉRITÉES ET ADAPTÉES =====
-
-    loadExistingItems() {
-        document.querySelectorAll('.sale-item-row').forEach((row, index) => {
-            const productSelect = row.querySelector('.product-select');
-            const quantityInput = row.querySelector('.quantity, .quantity-input');
-            const priceInput = row.querySelector('.sale-price, .price-input');
-            
-            if (productSelect && productSelect.value) {
-                const productId = parseInt(productSelect.value);
-                const selectedOption = productSelect.selectedOptions[0];
-                
-                const productData = {
-                    id: productId,
-                    name: selectedOption.textContent.split('(')[0].trim(),
-                    code: selectedOption.textContent.match(/\(([^)]+)\)/)?.[1] || '',
-                    price: parseFloat(priceInput?.value || selectedOption.dataset.price || 0),
-                    stock_quantity: parseInt(selectedOption.dataset.stock || 0),
-                    quantity: parseInt(quantityInput?.value || 1),
-                    rowIndex: index
-                };
-                
-                this.saleItems.set(productId, productData);
-                this.syncRowAttributes(row, productId, index);
-                this.nextRowIndex = Math.max(this.nextRowIndex, index + 1);
-            }
-        });
-    }
-
-    syncRowAttributes(row, productId, rowIndex) {
-        const elementsToUpdate = [
-            row.querySelector('.quantity, .quantity-input'),
-            row.querySelector('.sale-price, .price-input'),
-            row.querySelector('.remove-item'),
-            ...row.querySelectorAll('.qty-increase, .qty-decrease')
-        ];
-
-        elementsToUpdate.forEach(element => {
-            if (element) {
-                element.dataset.productId = productId.toString();
-                element.dataset.rowIndex = rowIndex.toString();
-            }
-        });
-    }
+    // === CALCULS ET AFFICHAGE ===
 
     updateDisplay() {
         this.updateNoItemsDisplay();
@@ -645,164 +484,390 @@ class POSManager extends BaseManager {
         }
     }
 
-    // ===== MÉTHODES UTILITAIRES SPÉCIFIQUES =====
+    updateTotals() {
+        let subtotal = 0;
 
-    findEmptyRow() {
-        const rows = document.querySelectorAll('.sale-item-row');
-        for (const row of rows) {
-            const productSelect = row.querySelector('.product-select');
-            if (productSelect && !productSelect.value) {
-                return row;
-            }
-        }
-        return null;
-    }
-
-    findRowByProductId(productId) {
-        return document.querySelector(`[data-product-id="${productId}"]`)?.closest('tr');
-    }
-
-    clearRowData(row, rowIndex) {
-        const productSelect = row.querySelector('.product-select');
-        if (productSelect) {
-            productSelect.value = '';
-        }
-
-        const inputs = row.querySelectorAll('input[type="number"]');
-        inputs.forEach(input => {
-            if (input.classList.contains('quantity') || input.classList.contains('quantity-input')) {
-                input.value = '1';
-            } else {
-                input.value = '0';
-            }
+        this.saleItems.forEach(item => {
+            subtotal += item.price * item.quantity;
         });
 
-        this.syncRowAttributes(row, 0, rowIndex);
-
-        const stockBadge = row.querySelector('.stock-badge');
-        if (stockBadge) {
-            stockBadge.textContent = '-';
-            stockBadge.className = 'badge bg-info';
+        // Calcul de la remise
+        const discountInput = document.getElementById('pos-discount');
+        const discountTypeSelect = document.getElementById('pos-discount-type');
+        const discountValue = discountInput ? parseFloat(discountInput.value) || 0 : 0;
+        const discountType = discountTypeSelect ? discountTypeSelect.value : 'fixed';
+        
+        let discountAmount = 0;
+        if (discountType === 'percentage') {
+            discountAmount = subtotal * (discountValue / 100);
+        } else { // fixed
+            discountAmount = discountValue;
         }
 
-        const totalSpan = row.querySelector('.total-amount, .row-total');
-        if (totalSpan) {
-            totalSpan.textContent = '0 FCFA';
-            if (totalSpan.dataset) {
-                totalSpan.dataset.total = '0';
-            }
+        // S'assurer que la remise ne dépasse pas le sous-total et n'est pas négative
+        if (discountAmount > subtotal) discountAmount = subtotal;
+        if (discountAmount < 0) {
+            discountAmount = 0;
+            if(discountInput) discountInput.value = 0;
         }
 
-        this.updateTotals();
+        const subtotalAfterDiscount = subtotal - discountAmount;
+
+        const applyTaxCheckbox = document.getElementById('apply-tax');
+        const applyTax = applyTaxCheckbox ? applyTaxCheckbox.checked : true;
+
+        const taxAmount = applyTax ? (subtotalAfterDiscount * this.taxRate) : 0;
+        const total = subtotalAfterDiscount + taxAmount;
+
+        // Mise à jour de l'affichage
+        const subtotalEl = document.getElementById('pos-subtotal');
+        const discountAmountEl = document.getElementById('pos-discount-amount');
+        const discountDisplayRowEl = document.getElementById('pos-discount-display-row');
+        const taxEl = document.getElementById('pos-tax');
+        const taxRow = taxEl ? taxEl.closest('tr') : null;
+        const totalEl = document.getElementById('pos-total');
+
+        if (subtotalEl) subtotalEl.textContent = this.formatPrice(subtotal);
+        if (discountAmountEl && discountDisplayRowEl) {
+            discountAmountEl.textContent = `-${this.formatPrice(discountAmount)}`;
+            discountDisplayRowEl.style.display = discountAmount > 0 ? '' : 'none';
+        }
+        if (taxEl && taxRow) {
+            taxEl.textContent = this.formatPrice(taxAmount);
+            taxRow.style.display = applyTax ? '' : 'none';
+        }
+        if (totalEl) totalEl.textContent = this.formatPrice(total);
+    }
+
+    updateRowTotal(productId) {
+        const item = this.saleItems.get(productId);
+        if (!item) return;
+
+        const total = item.price * item.quantity;
+        const totalCell = document.getElementById(`total-${productId}`);
+        
+        if (totalCell) {
+            totalCell.textContent = this.formatPrice(total);
+        }
     }
 
     syncQuantityToDOM(productId, quantity) {
-        const quantityInput = document.querySelector(`[data-product-id="${productId}"].quantity-input, [data-product-id="${productId}"].quantity`);
-        if (quantityInput) {
+        const quantityInput = document.querySelector(`[data-product-id="${productId}"].product-quantity`);
+        if (quantityInput && quantityInput.value != quantity) {
             quantityInput.value = quantity;
         }
     }
 
-    updateRowTotalByProductId(productId) {
-        const row = this.findRowByProductId(productId);
-        if (row) {
-            this.updateRowTotal(row);
+    // === UTILITAIRES ===
+
+    formatPrice(price) {
+        return new Intl.NumberFormat('fr-FR', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(price) + ' FCFA';
+    }
+
+    initKeyboardShortcuts() {
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' && e.target.id !== 'product-search') return;
+
+            switch(e.key) {
+                case 'F3':
+                    e.preventDefault();
+                    this.focusSearch();
+                    break;
+                case 'F4':
+                    e.preventDefault();
+                    this.focusSearch();
+                    break;
+                case 'F12':
+                    e.preventDefault();
+                    this.finalizeSale();
+                    break;
+            }
+
+            if (e.ctrlKey) {
+                switch(e.key.toLowerCase()) {
+                    case 's':
+                        e.preventDefault();
+                        this.saveDraftPOS();
+                        break;
+                    case 'd':
+                        e.preventDefault();
+                        this.clearAllItemsPOS();
+                        break;
+                }
+            }
+        });
+    }
+
+    focusSearch() {
+        const searchInput = document.getElementById('product-search');
+        if (searchInput) {
+            searchInput.focus();
+            searchInput.select();
         }
     }
 
-    updateRowTotal(row) {
-        const salePriceInput = row.querySelector('.sale-price, .price-input');
-        const quantityInput = row.querySelector('.quantity, .quantity-input');
-        const discountInput = row.querySelector('.discount');
-        const totalSpan = row.querySelector('.total-amount, .row-total');
+    // === ACTIONS POS ===
 
-        if (!salePriceInput || !quantityInput || !totalSpan) return;
-
-        const salePrice = parseFloat(salePriceInput.value) || 0;
-        const quantity = parseInt(quantityInput.value) || 0;
-        const discount = parseFloat(discountInput?.value) || 0;
-
-        const subtotal = salePrice * quantity;
-        const discountAmount = this.calculateDiscount(subtotal, discount);
-        const total = subtotal - discountAmount;
-
-        totalSpan.textContent = this.formatPrice(total) + ' FCFA';
-        if (totalSpan.dataset) {
-            totalSpan.dataset.total = total.toString();
+    saveDraftPOS() {
+        if (this.saleItems.size === 0) {
+            this.showNotification('Aucun article à sauvegarder', 'warning');
+            return;
         }
 
-        this.updateTotals();
+        try {
+            const draft = {
+                items: Array.from(this.saleItems.values()),
+                customer_id: document.querySelector('[name="customer_id"]')?.value,
+                payment_method: document.querySelector('[name="payment_method"]:checked')?.value,
+                timestamp: new Date().toISOString()
+            };
+
+            // Utiliser localStorage pour une liste de sauvegardes persistantes
+            let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
+            
+            // Ajouter un identifiant unique basé sur le timestamp
+            draft.id = Date.now();
+            
+            drafts.push(draft);
+            
+            // Limiter à 5 brouillons pour ne pas surcharger le localStorage
+            if (drafts.length > 5) drafts.shift();
+            
+            localStorage.setItem('posDrafts', JSON.stringify(drafts));
+            this.showNotification('Brouillon sauvegardé', 'success');
+        } catch (error) {
+            this.showNotification('Erreur lors de la sauvegarde', 'error');
+        }
     }
 
-    // ===== MÉTHODES PLACEHOLDER À IMPLÉMENTER =====
-
-    addNewRowPOS() {
-        // À implémenter selon le HTML spécifique
-        console.log('addNewRowPOS - à implémenter');
-    }
-
-    fillEmptyRowPOS(row, productData) {
-        // À implémenter selon le HTML spécifique
-        console.log('fillEmptyRowPOS - à implémenter');
-    }
-
-    createNewRowForProductPOS(productData) {
-        // À implémenter selon le HTML spécifique
-        console.log('createNewRowForProductPOS - à implémenter');
-    }
-
-    handleProductSelectPOS(selectElement) {
-        // À implémenter selon le HTML spécifique
-        console.log('handleProductSelectPOS - à implémenter');
-    }
-
-    updateItemPricePOS(productId, newPrice) {
-        const item = this.saleItems.get(productId);
-        if (!item) return false;
-
-        if (newPrice < 0) {
-            newPrice = 0;
+    clearAllItemsPOS() {
+        if (this.saleItems.size === 0) {
+            this.showNotification('Le panier est déjà vide', 'info');
+            return;
         }
 
-        item.price = newPrice;
-        this.saleItems.set(productId, item);
+        if (confirm('Vider tout le panier ? Cette action est irréversible.')) {
+            this.saleItems.clear();
+            
+            const tbody = document.getElementById('pos-items-tbody');
+            if (tbody) {
+                tbody.innerHTML = `
+                    <tr id="no-items-row" class="text-center text-muted">
+                        <td colspan="6">
+                            <i class="bi bi-basket"></i>
+                            Aucun produit ajouté. Utilisez la recherche ci-dessus.
+                        </td>
+                    </tr>
+                `;
+            }
 
-        this.updateRowTotalByProductId(productId);
-        this.updateDisplay();
+            this.updateDisplay();
+            this.showNotification('Panier vidé', 'info');
+        }
+    }
+
+    finalizeSale() {
+        if (!this.validateSale()) {
+            return false;
+        }
+
+        // Préparer les données pour soumission
+        this.prepareSaleData();
+
+        const form = document.getElementById('sale-form');
+        if (form) {
+            // Confirmation
+            const itemCount = Array.from(this.saleItems.values())
+                .reduce((sum, item) => sum + item.quantity, 0);
+            
+            if (confirm(`Finaliser la vente avec ${itemCount} article(s) ?`)) {
+                form.submit();
+            }
+        } else {
+            this.showNotification('Formulaire non trouvé', 'error');
+        }
+    }
+
+    validateSale() {
+        if (this.saleItems.size === 0) {
+            this.showNotification('Veuillez ajouter au moins un produit', 'error');
+            return false;
+        }
+
+        let errors = [];
         
+        this.saleItems.forEach(item => {
+            if (this.requireStrictStock && item.quantity > item.stock) {
+                errors.push(`${item.name}: stock insuffisant`);
+            }
+            if (item.price <= 0) {
+                errors.push(`${item.name}: prix invalide`);
+            }
+        });
+
+        if (errors.length > 0) {
+            this.showNotification('Erreurs: ' + errors.join(', '), 'error');
+            return false;
+        }
+
         return true;
+    }
+
+    prepareSaleData() {
+        // Créer les champs cachés pour soumettre les données
+        const form = document.getElementById('sale-form');
+        if (!form) return;
+
+        // Supprimer les anciens champs items
+        form.querySelectorAll('input[name^="items["]').forEach(input => input.remove());
+
+        // Ajouter les nouveaux items
+        let index = 0;
+        this.saleItems.forEach(item => {
+            this.addHiddenInput(form, `items[${index}][product_id]`, item.id);
+            this.addHiddenInput(form, `items[${index}][quantity]`, item.quantity);
+            this.addHiddenInput(form, `items[${index}][unit_price]`, item.price);
+            this.addHiddenInput(form, `items[${index}][total_price]`, item.price * item.quantity);
+            index++;
+        });
+
+        // Totaux
+        let subtotal = 0;
+        this.saleItems.forEach(item => subtotal += item.price * item.quantity);
+
+        // Calcul de la remise
+        const discountInput = document.getElementById('pos-discount');
+        const discountTypeSelect = document.getElementById('pos-discount-type');
+        const discountValue = discountInput ? parseFloat(discountInput.value) || 0 : 0;
+        const discountType = discountTypeSelect ? discountTypeSelect.value : 'fixed';
+        
+        let discountAmount = 0;
+        if (discountType === 'percentage') {
+            discountAmount = subtotal * (discountValue / 100);
+        } else { // fixed
+            discountAmount = discountValue;
+        }
+        if (discountAmount > subtotal) discountAmount = subtotal;
+        if (discountAmount < 0) discountAmount = 0;
+
+        const subtotalAfterDiscount = subtotal - discountAmount;
+
+        const applyTaxCheckbox = document.getElementById('apply-tax');
+        const applyTax = applyTaxCheckbox ? applyTaxCheckbox.checked : true;
+        const taxAmount = applyTax ? (subtotalAfterDiscount * this.taxRate) : 0;
+        const total = subtotalAfterDiscount + taxAmount;
+
+        this.addHiddenInput(form, 'subtotal_amount', subtotal.toFixed(2));
+        this.addHiddenInput(form, 'tax_amount', taxAmount.toFixed(2));
+        this.addHiddenInput(form, 'total_amount', total.toFixed(2));
+        this.addHiddenInput(form, 'discount_amount', discountAmount.toFixed(2));
+        this.addHiddenInput(form, 'discount_type', discountType);
+        this.addHiddenInput(form, 'tax_rate', (this.taxRate * 100).toFixed(2));
+    }
+    /**
+     * Charge un brouillon spécifique par son ID
+     * @param {number} draftId - L'ID du brouillon à charger
+     */
+    loadDraftById(draftId) {
+        try {
+            let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
+            const draftToLoad = drafts.find(d => d.id === draftId);
+
+            if (!draftToLoad) {
+                this.showNotification('Brouillon non trouvé.', 'error');
+                return;
+            }
+
+            // Vider le panier actuel
+            this.saleItems.clear();
+            const tbody = document.getElementById('pos-items-tbody');
+            if (tbody) tbody.innerHTML = '';
+
+            // Charger les items du brouillon
+            draftToLoad.items.forEach(item => {
+                this.addProductToCart(item.id, item.quantity);
+                if (item.price !== this.products.get(item.id)?.price) {
+                    this.updateItemPrice(item.id, item.price);
+                }
+            });
+
+            // Restaurer les autres champs
+            document.querySelector('[name="customer_id"]').value = draftToLoad.customer_id || '';
+            document.querySelector('[name="payment_method"][value="' + (draftToLoad.payment_method || 'cash') + '"]').checked = true;
+
+            this.updateDisplay();
+            this.showNotification('Brouillon restauré.', 'success');
+
+        } catch (error) {
+            console.error('Erreur chargement brouillon:', error);
+            this.showNotification('Erreur lors de la restauration du brouillon.', 'error');
+        }
+    }
+
+    deleteDraftById(draftId) {
+        let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
+        const updatedDrafts = drafts.filter(d => d.id !== draftId);
+        localStorage.setItem('posDrafts', JSON.stringify(updatedDrafts));
+        this.showNotification('Brouillon supprimé.', 'info');
+    }
+
+    addHiddenInput(form, name, value) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+    }
+
+    showNotification(message, type = 'info') {
+        // Créer le conteneur s'il n'existe pas
+        let container = document.getElementById('notifications-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'notifications-container';
+            container.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999;';
+            document.body.appendChild(container);
+        }
+
+        const alertClass = type === 'error' ? 'danger' : type;
+        const notification = document.createElement('div');
+        notification.className = `alert alert-${alertClass} alert-dismissible fade show`;
+        notification.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+        `;
+
+        container.appendChild(notification);
+
+        setTimeout(() => {
+            if (notification.parentElement) {
+                notification.remove();
+            }
+        }, 3000);
     }
 }
 
-// ===== FONCTIONS GLOBALES POUR COMPATIBILITÉ =====
-
+// Fonctions globales pour compatibilité
 window.adjustQuantity = function(productId, change) {
     if (window.posManager) {
-        window.posManager.adjustQuantityPOS(parseInt(productId), change);
+        window.posManager.adjustQuantity(parseInt(productId), change);
     }
 };
 
 window.removeItem = function(productId) {
     if (window.posManager) {
-        window.posManager.removeItemPOS(parseInt(productId));
-    }
-};
-
-window.addNewRow = function() {
-    if (window.posManager) {
-        window.posManager.addNewRowPOS();
+        window.posManager.removeItem(parseInt(productId));
     }
 };
 
 // Initialisation automatique
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOM chargé, initialisation du POS Manager...');
-    
-    if (!window.posManager && document.getElementById('sale-form')) {
+    if (document.getElementById('sale-form') || document.getElementById('pos-items-table')) {
         window.posManager = new POSManager();
-        // Compatibilité avec l'ancien nom
-        window.unifiedSalesManager = window.posManager;
-        window.salesManager = window.posManager;
+        console.log('POSManager initialisé');
     }
 });
 
