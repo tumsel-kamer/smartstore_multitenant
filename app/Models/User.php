@@ -28,6 +28,7 @@ class User extends Authenticatable
         'phone',
         'password',
         'is_active',
+        'last_login_at',
     ];
 
     protected $casts = [
@@ -58,6 +59,27 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+    
+    /**
+     * Vérifie si l'utilisateur est le propriétaire du compte
+     */
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->id === $user->id;
+    }
+
+    /**
+     * Vérifie si l'utilisateur peut modifier ce compte
+     * (soit il est admin/super-admin, soit c'est son propre compte)
+     */
+    
+    public function canBeModifiedBy(User $user): bool
+    {
+        return $user->hasRole('super-admin') || 
+               $user->hasRole('admin') || 
+               $this->id === $user->id;
     }
 
     /**
