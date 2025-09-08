@@ -65,9 +65,17 @@ class Kernel extends HttpKernel
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         
-        // Vos middlewares personnalisés
+        // Your custom middlewares
         'customer.access' => \App\Http\Middleware\CheckCustomerAccess::class,
-        /* 'permission' => \Spatie\Permission\Middlewares\PermissionMiddleware::class,
-        'role' => \Spatie\Permission\Middlewares\RoleMiddleware::class, */
+        'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class, // Fixed: Middleware not Middlewares
+        'role' => \Spatie\Permission\Middleware\RoleMiddleware::class, // Fixed: Middleware not Middlewares
+        //'block.suspicious.ips' => \App\Http\Middleware\BlockSuspiciousIps::class,
+         // ADD THESE LINES - MAKE SURE THEY EXACTLY MATCH
+        'audit.access' => \App\Http\Middleware\AuditAccess::class,
+        'critical.action.monitor' => \App\Http\Middleware\CriticalActionMonitor::class,
+        'role.rate.limit' => \App\Http\Middleware\RoleBasedRateLimit::class,
+        'resource.permission' => \App\Http\Middleware\CheckResourcePermission::class,
+        'ownership' => \App\Http\Middleware\CheckOwnershipOrPermission::class,
+        'time.permission' => \App\Http\Middleware\CheckTimeBasedPermission::class,
     ];
 }

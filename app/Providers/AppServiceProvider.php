@@ -6,9 +6,11 @@ namespace App\Providers;
 use App\Http\View\Composers\AppComposer;
 use App\Http\View\Composers\CustomerFormComposer;
 use App\Http\View\Composers\HeaderComposer;
+use App\Models\BlockedIp;
 use App\Models\Product;
 use Illuminate\Support\Facades\Schema;
 use App\Observers\ProductObserver;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
@@ -20,7 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Register any application services.
+        //$this->app->bind('block.suspicious.ips', BlockedIp::class);
     }
 
     /**

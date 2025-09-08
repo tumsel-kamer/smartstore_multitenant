@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
-use PDF; // Import pour DomPDF
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\UsersExport; // Import the UsersExport class 
+use Barryvdh\DomPDF\Facade\Pdf; // Import pour DomPDF
 
 class UserController extends Controller
 {
@@ -154,7 +156,7 @@ class UserController extends Controller
     public function destroy(User $user): RedirectResponse
     {
         // Prevent deleting the currently logged-in user
-        if ($user->id === auth()->id()) {
+        if (isset($user->id) && $user->id === auth()->id()) {
             return redirect()->route('admin.users.index')->with('error', 'Vous ne pouvez pas supprimer votre propre compte.');
         }
 

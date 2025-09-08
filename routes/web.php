@@ -44,15 +44,15 @@ Route::get('/', function () {
 require __DIR__.'/auth.php';
 
 // --- AUTHENTICATED ROUTES ---
-Route::middleware(['auth', 'block.suspicious.ips', 'role.rate.limit'])->group(function () {
-    
+Route::middleware(['auth'])->group(function () {
+
     // Root redirects
     Route::get('/home', fn() => redirect()->route('dashboard'));
 
     // Dashboard Routes
     Route::get('/dashboard', DashboardController::class)
         ->name('dashboard')
-        ->middleware(['audit.access:dashboard', 'can:voir-tableau-bord']);
+        ->middleware([\App\Http\Middleware\AuditAccess::class . ':dashboard']);
         
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');

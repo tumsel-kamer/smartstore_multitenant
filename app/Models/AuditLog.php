@@ -12,6 +12,7 @@ class AuditLog extends Model
         'user_name',
         'action',
         'resource_type',
+        'resource',
         'resource_id',
         'old_data',
         'new_data',
@@ -24,14 +25,22 @@ class AuditLog extends Model
         'execution_time_ms',
         'session_id',
         'success',
+        'timestamp',
     ];
 
     protected $casts = [
         'old_data' => 'array',
         'new_data' => 'array',
         'success' => 'boolean',
-        'created_at' => 'datetime',
+        'timestamp' => 'datetime',
     ];
+
+    /**
+     * The model's default values for attributes.
+     *
+     * @var array
+     */
+    public $timestamps = false;
 
     public function user(): BelongsTo
     {
@@ -62,6 +71,6 @@ class AuditLog extends Model
 
     public function scopeInPeriod($query, $startDate, $endDate)
     {
-        return $query->whereBetween('created_at', [$startDate, $endDate]);
+        return $query->whereBetween('timestamp', [$startDate, $endDate]);
     }
 }
