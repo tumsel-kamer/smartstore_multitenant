@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Models\User;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Carbon\Carbon;
@@ -25,6 +26,11 @@ class PermissionService
      * Seuil pour détecter les activités suspectes
      */
     const SUSPICIOUS_ACTIVITY_THRESHOLD = 10;
+
+    /**
+     * Cache key for the generated permission matrix.
+     */
+    public const MATRIX_CACHE_KEY = 'permission_matrix_from_spatie';
 
     /**
      * Maps high-level permission names from the database to the 'resource.action' format
@@ -189,9 +195,10 @@ class PermissionService
             DB::table('temporal_permissions')->insert([
                 'user_id' => $user->id,
                 'permission' => $permission,
-                'granted_by' => auth()->id(),
+                'granted_by' => auth()->check() ? auth()->id() : null,
                 'expires_at' => $expiresAt,
                 'created_at' => now(),
+                'updated_at' => now(),
             ]);
 
             // Invalider le cache des permissions
@@ -201,9 +208,9 @@ class PermissionService
             activity()
                 ->performedOn($user)
                 ->withProperties([
-                    'permission' => $permission,
+                    'permission' => $permission, // This line is already correct.
                     'expires_at' => $expiresAt,
-                    'granted_by' => auth()->id(),
+                    'granted_by' => auth()->check() ? auth()->id() : null,
                 ])
                 ->log('temporal_permission_granted');
 
@@ -354,13 +361,33 @@ class PermissionService
      */
     public function getPermissionMatrix(?string $roleName = null): array
     {
-        $cacheKey = 'permission_matrix_full';
-
-        $matrix = Cache::remember($cacheKey, self::CACHE_TTL, function () {
-            $permissions = RoleResourcePermission::all();
+        $matrix = Cache::remember(self::MATRIX_CACHE_KEY, self::CACHE_TTL, function () {
+            $allRoles = Role::with('permissions')->get();
             $matrixData = [];
-            foreach ($permissions as $permission) {
-                $matrixData[$permission->role_name][$permission->resource] = $permission->actions;
+
+            foreach ($allRoles as $role) {
+                $rolePermissions = $role->permissions->pluck('name');
+                $expandedPermissions = [];
+
+                // Expand mapped permissions
+                foreach ($rolePermissions as $permissionName) {
+                    if (isset($this->permissionMapping[$permissionName])) {
+                        $expandedPermissions = array_merge($expandedPermissions, $this->permissionMapping[$permissionName]);
+                    }
+                }
+                
+                // Build the matrix from expanded permissions
+                foreach (array_unique($expandedPermissions) as $permission) {
+                    $parts = explode('.', $permission, 2);
+                    if (count($parts) === 2) {
+                        list($resource, $action) = $parts;
+                        // Initialize resource array if not present
+                        if (!isset($matrixData[$role->name][$resource])) {
+                            $matrixData[$role->name][$resource] = [];
+                        }
+                        $matrixData[$role->name][$resource][] = $action;
+                    }
+                }
             }
             return $matrixData;
         });
@@ -370,6 +397,14 @@ class PermissionService
         }
 
         return $matrix;
+    }
+
+    /**
+     * Clears the cached permission matrix.
+     */
+    public function clearPermissionMatrixCache(): void
+    {
+        Cache::forget(self::MATRIX_CACHE_KEY);
     }
 
     /**
