@@ -26,6 +26,19 @@ class UserService
     }
 
     /**
+     * Get a paginated list of users with their roles.
+     *
+     * @param int $perPage
+     * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
+     */
+    public function getPaginatedUsers(int $perPage = 10)
+    {
+        return User::with('roles')
+            ->latest('id')
+            ->paginate($perPage);
+    }
+
+    /**
      * Create a new user with associated roles.
      *
      * @param array $data Validated data from the request.

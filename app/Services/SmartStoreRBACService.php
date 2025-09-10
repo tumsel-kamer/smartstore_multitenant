@@ -265,7 +265,7 @@ class SmartStoreRBACService
     /**
      * Récupère les permissions temporelles actives
      */
-    private function getActiveTemporalPermissions(User $user): array
+    public function getActiveTemporalPermissions(User $user): array
     {
         if (!Schema::hasTable('temporal_permissions')) {
             return [];
@@ -384,4 +384,90 @@ class SmartStoreRBACService
     private function checkResourceOwnership(User $user, string $permission, $resourceId): bool
     {
         return true; // Simplified for SmartStore
-    }}
+    }
+    /**
+     * Validates the integrity of SmartStore-specific configurations against the database.
+     *
+     * @return array
+     */
+    public function validateSmartStoreIntegrity(): array
+    {
+        $issues = [];
+        $allDbRoles = Role::pluck('name')->all();
+        $allDbPermissions = Permission::pluck('name')->all();
+
+        // 1. Check roles in permission_matrix config
+        $matrixRoles = array_keys($this->permissionMatrix);
+        $missingMatrixRoles = array_diff($matrixRoles, $allDbRoles);
+        if (!empty($missingMatrixRoles)) {
+            $issues[] = [
+                'type' => 'missing_matrix_role',
+                'severity' => 'high',
+                'message' => 'Des rôles de la matrice de permission (config/smartstore.php) n\'existent pas dans la base de données.',
+                'details' => $missingMatrixRoles,
+            ];
+        }
+
+        // 2. Check permissions in permission_matrix config
+        $matrixPermissions = [];
+        foreach ($this->permissionMatrix as $roleData) {
+            if (isset($roleData['permissions'])) {
+                $matrixPermissions = array_merge($matrixPermissions, $roleData['permissions']);
+            }
+        }
+        $matrixPermissions = array_unique($matrixPermissions);
+        $missingMatrixPermissions = array_diff($matrixPermissions, $allDbPermissions);
+        if (!empty($missingMatrixPermissions)) {
+            $issues[] = [
+                'type' => 'missing_matrix_permission',
+                'severity' => 'high',
+                'message' => 'Des permissions de la matrice (config/smartstore.php) n\'existent pas dans la base de données.',
+                'details' => $missingMatrixPermissions,
+            ];
+        }
+
+        // 3. Check permissions used as keys in smartStoreRules config
+        $rulePermissions = array_keys($this->smartStoreRules);
+        $missingRulePermissions = array_diff($rulePermissions, $allDbPermissions);
+        if (!empty($missingRulePermissions)) {
+            $issues[] = [
+                'type' => 'missing_rule_permission',
+                'severity' => 'medium',
+                'message' => 'Des permissions des règles spéciales (config/smartstore.php) n\'existent pas dans la base de données.',
+                'details' => $missingRulePermissions,
+            ];
+        }
+
+        // You could add more checks here, for example, for roles inside the rules definitions.
+
+        return $issues;
+    }
+
+    /**
+     * Sets up or verifies system notifications.
+     * This can be used to create welcome messages or check for critical alerts.
+     */
+    public function setupSmartStoreNotifications(): void
+    {
+        if (!Schema::hasTable('system_notifications')) {
+            Log::warning('Table system_notifications non trouvée. Impossible de configurer les notifications.');
+            return;
+        }
+
+        // Example: Log that a system task was run.
+        DB::table('system_notifications')->updateOrInsert(
+            ['type' => 'system_task_run'],
+            [
+                'data' => json_encode([
+                    'message' => 'Tâche de maintenance ou de diagnostic du système exécutée.',
+                    'run_at' => now()->toDateTimeString(),
+                    'user' => Auth::check() ? (Auth::user()?->name ?? 'N/A') : 'system',
+                ]),
+                'read' => true, // Mark as read as it's a system log
+                'read_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+    }
+}

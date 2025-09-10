@@ -31,7 +31,7 @@ class UserController extends Controller
      */
     public function index()
     {
-        $users = User::with('roles')->paginate(10);
+        $users = $this->userService->getPaginatedUsers(10);
         return view('admin.users.index', compact('users'));
     }
 
@@ -144,7 +144,6 @@ class UserController extends Controller
     }
 }
 
-
-
-/* [PROMPT_SUGGESTION]Refactor the `UsersController` to use the new `UserService` for all its actions.[/PROMPT_SUGGESTION]
-[PROMPT_SUGGESTION]Can you add a method to the `UserService` to handle user deletion and soft-deletion?[/PROMPT_SUGGESTION] */
+/*
+[PROMPT_SUGGESTION]Can you add a method to the `UserService` to handle user deletion and soft-deletion?[/PROMPT_SUGGESTION]
+*/
