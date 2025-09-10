@@ -13,6 +13,7 @@ return [
 
     'cache' => [
         'ttl' => env('SMARTSTORE_CACHE_TTL', 900), // 15 minutes for local app
+        'stats_ttl' => env('SMARTSTORE_STATS_CACHE_TTL', 300), // 5 minutes for dashboard stats
     ],
 
     'temporal_permissions' => [

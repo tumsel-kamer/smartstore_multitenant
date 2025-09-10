@@ -283,22 +283,27 @@ class SmartStoreRBACService
      */
     public function getSmartStoreStats(): array
     {
-        return [
-            'total_users' => DB::table('users')->count(),
-            'active_sessions' => $this->getActiveSessions(),
-            'sales_today' => $this->getSalesToday(),
-            'products_low_stock' => DB::table('products')
-                ->where('stock_quantity', '<', $this->lowStockThreshold)
-                ->where('status', 'active')
-                ->count(),
-            'permissions_granted_today' => $this->getPermissionsGrantedToday(),
-            'role_distribution' => DB::table('model_has_roles')
-                ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-                ->select('roles.name', DB::raw('count(*) as count'))
-                ->groupBy('roles.name')
-                ->get()
-                ->toArray(),
-        ];
+        $cacheKey = 'smartstore_dashboard_stats';
+        $cacheTtl = config('smartstore.cache.stats_ttl', 300);
+
+        return Cache::remember($cacheKey, $cacheTtl, function () {
+            return [
+                'total_users' => DB::table('users')->count(),
+                'active_sessions' => $this->getActiveSessions(),
+                'sales_today' => $this->getSalesToday(),
+                'products_low_stock' => DB::table('products')
+                    ->where('stock_quantity', '<', $this->lowStockThreshold)
+                    ->where('status', 'active')
+                    ->count(),
+                'permissions_granted_today' => $this->getPermissionsGrantedToday(),
+                'role_distribution' => DB::table('model_has_roles')
+                    ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                    ->select('roles.name', DB::raw('count(*) as count'))
+                    ->groupBy('roles.name')
+                    ->get()
+                    ->toArray(),
+            ];
+        });
     }
 
     private function getActiveSessions(): int
@@ -409,7 +414,7 @@ class SmartStoreRBACService
         }
 
         // 2. Check permissions in permission_matrix config
-        $matrixPermissions = [];
+        $matrixPermissions = [];ing
         foreach ($this->permissionMatrix as $roleData) {
             if (isset($roleData['permissions'])) {
                 $matrixPermissions = array_merge($matrixPermissions, $roleData['permissions']);

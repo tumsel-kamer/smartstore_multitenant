@@ -79,7 +79,7 @@ class SmartStoreStats extends Command
         $topPermissions = DB::table('activity_log')
             ->where('created_at', '>=', now()->subDays($period))
             ->where('properties->permission_checked', '!=', null)
-            ->select('properties->permission_checked as permission', DB::raw('count(*) as usage_count'))
+            ->select ('properties->permission_checked as permission', DB::raw('count(*) as usage_count'))
             ->groupBy('permission')
             ->orderByDesc('usage_count')
             ->limit(5)
@@ -147,7 +147,7 @@ class SmartStoreStats extends Command
         
         // Top des utilisateurs avec violations
         $topViolators = DB::table('activity_log')
-            ->where('created_at', '>=', now()->subDays($period))
+            ->where('activity_log.created_at', '>=', now()->subDays($period))
             ->where('log_name', 'smartstore_permission_violation')
             ->join('users', 'users.id', '=', 'activity_log.causer_id')
             ->select('users.name', DB::raw('count(*) as violations'))
