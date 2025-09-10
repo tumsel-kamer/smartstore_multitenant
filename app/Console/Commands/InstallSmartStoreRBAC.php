@@ -171,8 +171,8 @@ class InstallSmartStoreRBAC extends Command
                 $table->id();
                 $table->foreignId('user_id')->constrained()->onDelete('cascade');
                 $table->string('session_id');
-                $table->timestamp('login_time');
-                $table->timestamp('last_activity');
+                $table->timestamp('login_time')->default(DB::raw('CURRENT_TIMESTAMP'));
+                $table->timestamp('last_activity')->default(DB::raw('CURRENT_TIMESTAMP'));
                 $table->timestamp('logout_time')->nullable();
                 $table->string('ip_address')->nullable();
                 $table->text('user_agent')->nullable();
