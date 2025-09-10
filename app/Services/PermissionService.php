@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -13,54 +14,27 @@ use Carbon\Carbon;
 class PermissionService
 {
     /**
-     * TTL du cache en secondes (1 heure)
-     */
-    const CACHE_TTL = 3600;
-    
-    /**
-     * Durée des permissions temporelles en heures
-     */
-    const TEMPORAL_PERMISSION_HOURS = 24;
-    
-    /**
-     * Seuil pour détecter les activités suspectes
-     */
-    const SUSPICIOUS_ACTIVITY_THRESHOLD = 10;
-
-    /**
      * Cache key for the generated permission matrix.
      */
     public const MATRIX_CACHE_KEY = 'permission_matrix_from_spatie';
 
-    /**
-     * Maps high-level permission names from the database to the 'resource.action' format
-     * used internally by the service. This acts as a bridge between the database schema
-     * and the service's business logic.
-     */
-    private $permissionMapping = [
-        // Standard resources
-        'gerer-utilisateurs' => ['users.create', 'users.read', 'users.update', 'users.delete', 'users.manage'],
-        'gerer-produits' => ['products.create', 'products.read', 'products.update', 'products.delete', 'products.manage'],
-        'gerer-ventes' => ['orders.create', 'orders.read', 'orders.update', 'orders.delete', 'orders.manage'],
-        'voir-rapports-financiers' => ['reports.read', 'reports.create'],
-        
-        // New resources based on permission names
-        'gerer-clients' => ['customers.create', 'customers.read', 'customers.update'],
-        'gerer-depenses' => ['expenses.create', 'expenses.read', 'expenses.update', 'expenses.delete'],
-        
-        // Specific permissions
-        'gerer-roles-permissions' => ['roles.manage'],
-        'acceder-dashboard' => ['dashboard.access'],
-    ];
+    private int $cacheTtl;
+    private int $temporalPermissionHours;
+    private array $permissionMapping;
+    private array $conflictingPermissions;
+    private array $ownershipRequiredActions;
 
     /**
-     * Permissions en conflit (mutuellement exclusives)
+     * PermissionService constructor.
      */
-    private $conflictingPermissions = [
-        'users.delete' => ['users.restore'],
-        'products.delete' => ['products.restore'],
-        'orders.cancel' => ['orders.fulfill'],
-    ];
+    public function __construct()
+    {
+        $this->cacheTtl = config('smartstore.permissions.cache_ttl', 3600);
+        $this->temporalPermissionHours = config('smartstore.temporal_permissions.default_hours', 24);
+        $this->permissionMapping = config('smartstore.permissions.mapping', []);
+        $this->conflictingPermissions = config('smartstore.permissions.conflicts', []);
+        $this->ownershipRequiredActions = config('smartstore.permissions.ownership_required_actions', []);
+    }
 
     /**
      * Obtient toutes les permissions d'un utilisateur avec cache
@@ -73,7 +47,7 @@ class PermissionService
 
         $cacheKey = "user_permissions_{$user->id}";
         
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($user) {
+        return Cache::remember($cacheKey, $this->cacheTtl, function () use ($user) {
             return $this->fetchUserPermissions($user);
         });
     }
@@ -174,13 +148,8 @@ class PermissionService
      */
     private function requiresOwnershipCheck(string $resource, string $action): bool
     {
-        $ownershipRequiredActions = [
-            'orders' => ['update', 'delete'],
-            'reports' => ['update', 'delete'],
-        ];
-
-        return isset($ownershipRequiredActions[$resource]) 
-               && in_array($action, $ownershipRequiredActions[$resource]);
+        return isset($this->ownershipRequiredActions[$resource])
+               && in_array($action, $this->ownershipRequiredActions[$resource]);
     }
 
     /**
@@ -188,14 +157,14 @@ class PermissionService
      */
     public function grantTemporalPermission(User $user, string $permission, int $hours = null): bool
     {
-        $hours = $hours ?? self::TEMPORAL_PERMISSION_HOURS;
+        $hours = $hours ?? $this->temporalPermissionHours;
         $expiresAt = Carbon::now()->addHours($hours);
 
         try {
             DB::table('temporal_permissions')->insert([
                 'user_id' => $user->id,
                 'permission' => $permission,
-                'granted_by' => auth()->check() ? auth()->id() : null,
+                'granted_by' => Auth::id(),
                 'expires_at' => $expiresAt,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -210,7 +179,7 @@ class PermissionService
                 ->withProperties([
                     'permission' => $permission, // This line is already correct.
                     'expires_at' => $expiresAt,
-                    'granted_by' => auth()->check() ? auth()->id() : null,
+                    'granted_by' => Auth::id(),
                 ])
                 ->log('temporal_permission_granted');
 
@@ -304,21 +273,21 @@ class PermissionService
 
         // 1. Check for an excessive number of denied permission attempts
         $deniedAttemptsCount = (clone $baseQuery)->where('properties->permission_granted', false)->count();
-        $deniedThreshold = config('security.permission_monitoring.denied_attempts_threshold', 20);
+        $deniedThreshold = config('smartstore.security.permission_monitoring.denied_attempts_threshold', 20);
 
         if ($deniedAttemptsCount > $deniedThreshold) {
             $suspiciousActivities[] = [
                 'type' => 'excessive_denied_attempts',
                 'count' => $deniedAttemptsCount,
                 'threshold' => $deniedThreshold,
-                'severity' => 'medium'
+                'severity' => 'medium',
             ];
         }
 
         // 2. Check for activity outside of normal business hours
-        $businessHoursStart = config('security.permission_monitoring.business_hours_start', '08:00:00');
-        $businessHoursEnd = config('security.permission_monitoring.business_hours_end', '18:00:00');
-        $afterHoursThreshold = config('security.permission_monitoring.after_hours_threshold', 10);
+        $businessHoursStart = config('smartstore.security.permission_monitoring.business_hours_start', '08:00:00');
+        $businessHoursEnd = config('smartstore.security.permission_monitoring.business_hours_end', '18:00:00');
+        $afterHoursThreshold = config('smartstore.security.permission_monitoring.after_hours_threshold', 10);
 
         $afterHoursAccessCount = (clone $baseQuery)
             ->where(function ($query) use ($businessHoursStart, $businessHoursEnd) {
@@ -331,13 +300,13 @@ class PermissionService
                 'type' => 'after_hours_access',
                 'count' => $afterHoursAccessCount,
                 'threshold' => $afterHoursThreshold,
-                'severity' => 'low'
+                'severity' => 'low',
             ];
         }
 
         // 3. Check for failed attempts on critical permissions
-        $criticalPermissions = config('security.permission_monitoring.critical_permissions', []);
-        $criticalFailedThreshold = config('security.permission_monitoring.critical_permission_failed_threshold', 2);
+        $criticalPermissions = config('smartstore.security.permission_monitoring.critical_permissions', []);
+        $criticalFailedThreshold = config('smartstore.security.permission_monitoring.critical_permission_failed_threshold', 2);
 
         $criticalFailedCount = (clone $baseQuery)
             ->where('properties->permission_granted', false)
@@ -349,7 +318,7 @@ class PermissionService
                 'type' => 'critical_permission_failure',
                 'count' => $criticalFailedCount,
                 'threshold' => $criticalFailedThreshold,
-                'severity' => 'high'
+                'severity' => 'high',
             ];
         }
 
@@ -361,7 +330,7 @@ class PermissionService
      */
     public function getPermissionMatrix(?string $roleName = null): array
     {
-        $matrix = Cache::remember(self::MATRIX_CACHE_KEY, self::CACHE_TTL, function () {
+        $matrix = Cache::remember(self::MATRIX_CACHE_KEY, $this->cacheTtl, function () {
             $allRoles = Role::with('permissions')->get();
             $matrixData = [];
 
@@ -425,7 +394,7 @@ class PermissionService
     {
         // Pour une app desktop locale, on peut désactiver certains logs
         // ou les rendre plus légers
-        if (config('app.log_permission_checks', false)) {
+        if (config('smartstore.security.log_permission_checks', false)) {
             activity()
                 ->performedOn($user)
                 ->withProperties([
@@ -469,7 +438,7 @@ class PermissionService
                 'total_users' => 0,
                 'cached_users' => 0,
                 'cache_hit_ratio' => 0,
-                'cache_ttl' => self::CACHE_TTL,
+                'cache_ttl' => $this->cacheTtl,
             ];
         }
 
@@ -486,7 +455,7 @@ class PermissionService
             'total_users' => $totalUsers,
             'cached_users' => $cachedUsers,
             'cache_hit_ratio' => $totalUsers > 0 ? round(($cachedUsers / $totalUsers) * 100, 2) : 0,
-            'cache_ttl' => self::CACHE_TTL,
+            'cache_ttl' => $this->cacheTtl,
         ];
     }
 

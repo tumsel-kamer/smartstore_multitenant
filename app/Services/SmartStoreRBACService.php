@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -13,57 +14,29 @@ use Carbon\Carbon;
 
 class SmartStoreRBACService
 {
-    const CACHE_TTL = 900; // 15 minutes pour app locale
-    const TEMPORAL_PERMISSION_HOURS = 24;
-    const SUSPICIOUS_ACTIVITY_THRESHOLD = 10;
+    private array $permissionMatrix;
+    private array $smartStoreRules;
+    private int $cacheTtl;
+    private int $temporalPermissionHours;
+    private string $timezone;
+    private array $discounts;
+    private int $lowStockThreshold;
+    private int $activeSessionLifetime;
 
     /**
-     * Matrice des permissions par rôle SmartStore
+     * SmartStoreRBACService constructor.
      */
-    private $permissionMatrix = [
-        'super-admin' => [
-            'permissions' => ['gerer-utilisateurs', 'gerer-roles-permissions', 'gerer-produits', 'gerer-ventes', 'gerer-depenses', 'gerer-clients', 'voir-rapports-financiers', 'acceder-dashboard'],
-            'full_access' => true
-        ],
-        'Administrateur' => [
-            'permissions' => ['gerer-utilisateurs', 'gerer-produits', 'gerer-ventes', 'gerer-depenses', 'gerer-clients', 'voir-rapports-financiers', 'acceder-dashboard'],
-            'restricted' => ['gerer-roles-permissions']
-        ],
-        'Gérant' => [
-            'permissions' => ['gerer-produits', 'gerer-ventes', 'gerer-depenses', 'gerer-clients', 'voir-rapports-financiers', 'acceder-dashboard'],
-            'limited_users' => true
-        ],
-        'Comptable' => [
-            'permissions' => ['gerer-depenses', 'voir-rapports-financiers', 'gerer-ventes', 'acceder-dashboard'],
-            'read_only' => ['gerer-produits', 'gerer-clients']
-        ],
-        'Vendeur' => [
-            'permissions' => ['gerer-ventes', 'gerer-clients', 'acceder-dashboard'],
-            'read_only' => ['gerer-produits']
-        ],
-    ];
-
-    /**
-     * Règles spéciales pour SmartStore
-     */
-    private $smartStoreRules = [
-        'gerer-ventes' => [
-            'time_restriction' => ['start' => '06:00', 'end' => '22:00'],
-            'location_check' => false,
-        ],
-        'gerer-depenses' => [
-            'amount_limit' => [
-                'Vendeur' => 50000,
-                'Comptable' => 500000,
-                'Gérant' => 2000000,
-            ],
-            'approval_required' => ['Administrateur', 'super-admin']
-        ],
-        'voir-rapports-financiers' => [
-            'date_restriction' => 90,
-            'sensitive_data' => false,
-        ]
-    ];
+    public function __construct()
+    {
+        $this->permissionMatrix = config('smartstore.permission_matrix', []);
+        $this->smartStoreRules = config('smartstore.rules', []);
+        $this->cacheTtl = config('smartstore.cache.ttl', 900);
+        $this->temporalPermissionHours = config('smartstore.temporal_permissions.default_hours', 24);
+        $this->timezone = config('smartstore.timezone', 'UTC');
+        $this->discounts = config('smartstore.discounts', []);
+        $this->lowStockThreshold = config('smartstore.low_stock_threshold', 10);
+        $this->activeSessionLifetime = config('smartstore.active_session_lifetime', 1800);
+    }
 
     /**
      * Obtient toutes les permissions d'un utilisateur avec cache
@@ -76,7 +49,7 @@ class SmartStoreRBACService
 
         $cacheKey = "smartstore_user_permissions_{$user->id}";
         
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($user) {
+        return Cache::remember($cacheKey, $this->cacheTtl, function () use ($user) {
             return $this->fetchUserPermissions($user);
         });
     }
@@ -168,9 +141,9 @@ class SmartStoreRBACService
      */
     private function checkTimeRestriction(array $timeRestriction): bool
     {
-        $now = Carbon::now('Africa/Douala');
-        $start = Carbon::createFromFormat('H:i', $timeRestriction['start'], 'Africa/Douala');
-        $end = Carbon::createFromFormat('H:i', $timeRestriction['end'], 'Africa/Douala');
+        $now = Carbon::now($this->timezone);
+        $start = Carbon::createFromFormat('H:i', $timeRestriction['start'], $this->timezone);
+        $end = Carbon::createFromFormat('H:i', $timeRestriction['end'], $this->timezone);
 
         return $now->between($start, $end);
     }
@@ -240,12 +213,13 @@ class SmartStoreRBACService
      */
     private function getMaxDiscountForUser(User $user): float
     {
-        if ($user->hasRole('super-admin')) return 50.0;
-        if ($user->hasRole('Administrateur')) return 30.0;
-        if ($user->hasRole('Gérant')) return 20.0;
-        if ($user->hasRole('Vendeur')) return 10.0;
-        
-        return 0.0;
+        // The config array should be ordered from highest to lowest role for priority
+        foreach ($this->discounts as $role => $discount) {
+            if ($role !== 'default' && $user->hasRole($role)) {
+                return $discount;
+            }
+        }
+        return $this->discounts['default'] ?? 0.0;
     }
 
     /**
@@ -253,14 +227,14 @@ class SmartStoreRBACService
      */
     public function grantTemporalPermission(User $user, string $permission, int $hours = null): bool
     {
-        $hours = $hours ?? self::TEMPORAL_PERMISSION_HOURS;
+        $hours = $hours ?? $this->temporalPermissionHours;
         $expiresAt = Carbon::now()->addHours($hours);
 
         try {
             DB::table('temporal_permissions')->insert([
                 'user_id' => $user->id,
                 'permission' => $permission,
-                'granted_by' => auth()->check() ? auth()->id() : null,
+                'granted_by' => Auth::id(),
                 'expires_at' => $expiresAt,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -273,7 +247,7 @@ class SmartStoreRBACService
                 ->withProperties([
                     'permission' => $permission,
                     'expires_at' => $expiresAt,
-                    'granted_by' => auth()->check() ? auth()->id() : null,
+                    'granted_by' => Auth::id(),
                 ])
                 ->log('temporal_permission_granted');
 
@@ -314,7 +288,7 @@ class SmartStoreRBACService
             'active_sessions' => $this->getActiveSessions(),
             'sales_today' => $this->getSalesToday(),
             'products_low_stock' => DB::table('products')
-                ->where('stock_quantity', '<', 10)
+                ->where('stock_quantity', '<', $this->lowStockThreshold)
                 ->where('status', 'active')
                 ->count(),
             'permissions_granted_today' => $this->getPermissionsGrantedToday(),
@@ -331,7 +305,7 @@ class SmartStoreRBACService
     {
         if (Schema::hasTable('sessions')) {
             return DB::table('sessions')
-                ->where('last_activity', '>', time() - 1800)
+                ->where('last_activity', '>', time() - $this->activeSessionLifetime)
                 ->count();
         }
         return 0;
@@ -371,7 +345,7 @@ class SmartStoreRBACService
      */
     private function logPermissionCheck(User $user, string $permission, bool $granted): void
     {
-        if (config('smartstore.log_permission_checks', false)) {
+        if (config('smartstore.security.log_permission_checks', false)) {
             activity()
                 ->performedOn($user)
                 ->withProperties([
@@ -396,7 +370,7 @@ class SmartStoreRBACService
                 'permission' => $permission,
                 'context' => $context,
                 'store_name' => config('store.name', 'SmartStore'),
-                'timestamp' => now('Africa/Douala'),
+                'timestamp' => now($this->timezone),
                 'severity' => 'warning'
             ])
             ->log('smartstore_permission_violation');
