@@ -225,7 +225,7 @@ class SmartStoreRBACService
     /**
      * Assigne une permission temporelle à un utilisateur
      */
-    public function grantTemporalPermission(User $user, string $permission, int $hours = null): bool
+    public function grantTemporalPermission(User $user, string $permission, ?int $hours = null): bool
     {
         $hours = $hours ?? $this->temporalPermissionHours;
         $expiresAt = Carbon::now()->addHours($hours);

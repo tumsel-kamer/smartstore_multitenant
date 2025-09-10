@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -52,7 +53,7 @@ class UserService
                 $this->syncRoles($user, $data['roles']);
             }
 
-            Log::info("User created: {$user->name} (ID: {$user->id}) by " . (auth()->user()?->name ?? 'system')); // Log user creation
+            Log::info("User created: {$user->name} (ID: {$user->id}) by " . (Auth::user()?->name ?? 'system'));
 
             // If email verification is not skipped, Laravel's default behavior
             // (if using MustVerifyEmail trait) will handle sending the notification.
@@ -84,7 +85,7 @@ class UserService
                 $this->syncRoles($user, $data['roles']);
             }
 
-            Log::info("User updated: {$user->name} (ID: {$user->id}) by " . (auth()->user()?->name ?? 'system')); // Log user update
+            Log::info("User updated: {$user->name} (ID: {$user->id}) by " . (Auth::user()?->name ?? 'system'));
 
             return $user;
         });
@@ -105,7 +106,7 @@ class UserService
 
         Log::info("Roles synced for user: {$user->name} (ID: {$user->id}). New roles: " . implode(', ', $existingRoles), [
             'user_id' => $user->id,
-            'synced_by' => auth()->id()
+            'synced_by' => Auth::id()
         ]);
 
         // Clear the user's permission cache to reflect the changes immediately.
@@ -147,7 +148,7 @@ class UserService
     {
         return DB::transaction(function () use ($user) {
             // Prevent deleting the currently authenticated user
-            if (auth()->check() && auth()->id() === $user->id) {
+            if (Auth::check() && Auth::id() === $user->id) {
                 throw new \Exception('Cannot delete your own account.');
             }
 
@@ -160,7 +161,7 @@ class UserService
 
             $deleted = $user->delete();
 
-            Log::info("User deleted: {$user->name} (ID: {$user->id}) by " . (auth()->user()?->name ?? 'system'));
+            Log::info("User deleted: {$user->name} (ID: {$user->id}) by " . (Auth::user()?->name ?? 'system'));
 
             return $deleted;
         });
