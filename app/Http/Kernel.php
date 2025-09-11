@@ -7,20 +7,6 @@ use Illuminate\Foundation\Http\Kernel as HttpKernel;
 class Kernel extends HttpKernel
 {
     /**
-     * The Artisan commands provided by your application.
-     *
-     * @var array
-     */
-    protected $commands = [
-        \App\Console\Commands\InstallSmartStoreRBAC::class,
-        \App\Console\Commands\SmartStoreDiagnostic::class,
-        \App\Console\Commands\SmartStoreStats::class,
-        \App\Console\Commands\SmartStoreMaintenance::class,
-        \App\Console\Commands\SmartStoreMonitor::class,
-        \App\Console\Commands\SmartStoreIntegrityCheck::class,
-    ];
-
-    /**
      * The application's global HTTP middleware stack.
      *
      * These middleware are run during every request to your application.
@@ -91,5 +77,8 @@ class Kernel extends HttpKernel
         'resource.permission' => \App\Http\Middleware\CheckResourcePermission::class,
         'ownership' => \App\Http\Middleware\CheckOwnershipOrPermission::class,
         'time.permission' => \App\Http\Middleware\CheckTimeBasedPermission::class,
+
+        // Ajoutez le middleware SmartStore
+        'smartstore.permission' => \App\Http\Middleware\SmartStorePermissionCheck::class,
     ];
 }

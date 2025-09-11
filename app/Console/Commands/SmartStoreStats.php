@@ -1,32 +1,42 @@
 <?php
 
-/**
- * Commande de statistiques SmartStore
- */
-
 namespace App\Console\Commands;
 
+use App\Console\Commands\Traits\SmartStoreCommandTrait;
 use Illuminate\Console\Command;
-use App\Services\SmartStoreRBACService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use App\Services\SmartStoreRBACService;
+use App\Services\DashboardService;
 
 class SmartStoreStats extends Command
 {
+    use SmartStoreCommandTrait;
+
+    protected $hidden = true;
+
     protected $signature = 'smartstore:stats {--export} {--period=30}';
     protected $description = 'Affiche les statistiques détaillées SmartStore RBAC';
 
-    public function handle(SmartStoreRBACService $rbacService)
+    public function handle(SmartStoreRBACService $rbacService, DashboardService $dashboardService)
     {
-        $period = (int) $this->option('period');
+        $period = (int)$this->option('period');
         
         $this->info("📊 Statistiques SmartStore RBAC ({$period} derniers jours)");
         $this->line('');
         
         // Statistiques générales
-        $this->showGeneralStats($rbacService);
+        $this->info('📊 Statistiques Générales:');
+        $data = $dashboardService->getDashboardData();
         
-        // Statistiques des permissions
+        if (isset($data['error'])) {
+            $this->error('Erreur lors de la récupération des données du tableau de bord: ' . ($data['message'] ?? 'Erreur inconnue'));
+            Log::error('Dashboard data retrieval failed in SmartStoreStats command.', ['error_data' => $data]);
+        } else {
+            $this->showSharedStats($data);
+        }
+        
         $this->showPermissionStats($period);
         
         // Statistiques des ventes et sécurité
@@ -36,49 +46,19 @@ class SmartStoreStats extends Command
         $this->showProductStats();
         
         // Export si demandé
-        if ($this->option('export')) {
-            $this->exportStats($rbacService, $period);
-        }
-    }
-    
-    private function showGeneralStats(SmartStoreRBACService $rbacService)
-    {
-        $stats = $rbacService->getSmartStoreStats();
-        
-        $this->info('🏪 Statistiques Générales:');
-        $this->table(['Métrique', 'Valeur'], [
-            ['👥 Utilisateurs totaux', $stats['total_users']],
-            ['🔓 Sessions actives', $stats['active_sessions']],
-            ['💰 Ventes aujourd\'hui', $stats['sales_today']],
-            ['📦 Produits stock faible', $stats['products_low_stock']],
-            ['⏰ Permissions temporaires (aujourd\'hui)', $stats['permissions_granted_today']],
-        ]);
-        
-        // Distribution des rôles
-        if (!empty($stats['role_distribution'])) {
-            $this->line('');
-            $this->info('👥 Distribution des Rôles:');
-            
-            $roleData = collect($stats['role_distribution'])->map(function($role) {
-                return [(object)$role];
-            })->flatten()->toArray();
-
-            $this->table(['Rôle', 'Nombre'], array_map(function($role) {
-                $obj = (object)$role;
-                return [$obj->name ?? 'N/A', $obj->count ?? 0];
-            }, $roleData));
+        if ($this->option('export') && !isset($data['error'])) {
+            $this->exportStats($data, $period);
         }
     }
     
     private function showPermissionStats(int $period)
     {
-        $this->line('');
         $this->info('🔐 Statistiques des Permissions:');
         
         // Permissions les plus utilisées
         $topPermissions = DB::table('activity_log')
             ->where('created_at', '>=', now()->subDays($period))
-            ->where('properties->permission_checked', '!=', null)
+            ->whereNotNull('properties->permission_checked')
             ->select ('properties->permission_checked as permission', DB::raw('count(*) as usage_count'))
             ->groupBy('permission')
             ->orderByDesc('usage_count')
@@ -87,7 +67,7 @@ class SmartStoreStats extends Command
         
         if ($topPermissions->count() > 0) {
             $this->table(['Permission', 'Utilisations'], 
-                $topPermissions->map(function($item) {
+                $topPermissions->map(function ($item) {
                     return [str_replace('"', '', $item->permission), $item->usage_count];
                 })->toArray()
             );
@@ -103,7 +83,7 @@ class SmartStoreStats extends Command
         if ($temporalPermissions->count() > 0) {
             $this->line('');
             $this->info('⏰ Permissions Temporelles Actives:');
-            
+
             $this->table(['Utilisateur', 'Permission', 'Expire le'], 
                 $temporalPermissions->map(function($item) {
                     return [
@@ -202,7 +182,7 @@ class SmartStoreStats extends Command
             if ($topCategories->count() > 0) {
                 $this->line('');
                 $this->info('🏷️ Top Catégories:');
-                $this->table(['Catégorie', 'Nombre de Produits'], 
+                $this->table(['Catégorie', 'Nombre de Produits'],
                     $topCategories->map(function($item) {
                         return [$item->name, $item->product_count];
                     })->toArray()
@@ -211,21 +191,20 @@ class SmartStoreStats extends Command
         }
     }
     
-    private function exportStats(SmartStoreRBACService $rbacService, int $period)
+    private function exportStats(array $data, int $period)
     {
         $this->line('');
         $this->info('📤 Export des statistiques...');
-        
+
         $stats = [
             'generated_at' => now()->toISOString(),
             'period_days' => $period,
             'store_name' => config('store.name', 'SmartStore'),
-            'general' => $rbacService->getSmartStoreStats(),
+            'general' => $data['quickStats'],
             'security' => [
-                'denied_attempts' => DB::table('activity_log')
+                'denied_attempts' => DB::table('activity_log') // This was missing ->count()
                     ->where('created_at', '>=', now()->subDays($period))
-                    ->where('log_name', 'smartstore_permission_violation')
-                    ->count(),
+                    ->where('log_name', 'smartstore_permission_violation'),
                 'suspicious_sessions' => DB::table('audit_sessions')
                     ->where('created_at', '>=', now()->subDays($period))
                     ->whereNotNull('suspicious_activities')
@@ -235,7 +214,6 @@ class SmartStoreStats extends Command
         
         $filename = 'smartstore_stats_' . date('Y-m-d_H-i-s') . '.json';
         $path = storage_path('exports/' . $filename);
-        
         if (!file_exists(dirname($path))) {
             mkdir(dirname($path), 0755, true);
         }

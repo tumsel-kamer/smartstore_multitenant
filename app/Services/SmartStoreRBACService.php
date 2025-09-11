@@ -20,8 +20,6 @@ class SmartStoreRBACService
     private int $temporalPermissionHours;
     private string $timezone;
     private array $discounts;
-    private int $lowStockThreshold;
-    private int $activeSessionLifetime;
 
     /**
      * SmartStoreRBACService constructor.
@@ -34,8 +32,6 @@ class SmartStoreRBACService
         $this->temporalPermissionHours = config('smartstore.temporal_permissions.default_hours', 24);
         $this->timezone = config('smartstore.timezone', 'UTC');
         $this->discounts = config('smartstore.discounts', []);
-        $this->lowStockThreshold = config('smartstore.low_stock_threshold', 10);
-        $this->activeSessionLifetime = config('smartstore.active_session_lifetime', 1800);
     }
 
     /**
@@ -279,64 +275,6 @@ class SmartStoreRBACService
     }
 
     /**
-     * Obtient les statistiques spécifiques à SmartStore
-     */
-    public function getSmartStoreStats(): array
-    {
-        $cacheKey = 'smartstore_dashboard_stats';
-        $cacheTtl = config('smartstore.cache.stats_ttl', 300);
-
-        return Cache::remember($cacheKey, $cacheTtl, function () {
-            return [
-                'total_users' => DB::table('users')->count(),
-                'active_sessions' => $this->getActiveSessions(),
-                'sales_today' => $this->getSalesToday(),
-                'products_low_stock' => DB::table('products')
-                    ->where('stock_quantity', '<', $this->lowStockThreshold)
-                    ->where('status', 'active')
-                    ->count(),
-                'permissions_granted_today' => $this->getPermissionsGrantedToday(),
-                'role_distribution' => DB::table('model_has_roles')
-                    ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-                    ->select('roles.name', DB::raw('count(*) as count'))
-                    ->groupBy('roles.name')
-                    ->get()
-                    ->toArray(),
-            ];
-        });
-    }
-
-    private function getActiveSessions(): int
-    {
-        if (Schema::hasTable('sessions')) {
-            return DB::table('sessions')
-                ->where('last_activity', '>', time() - $this->activeSessionLifetime)
-                ->count();
-        }
-        return 0;
-    }
-
-    private function getSalesToday(): int
-    {
-        if (Schema::hasTable('sales')) {
-            return DB::table('sales')
-                ->whereDate('created_at', today())
-                ->count();
-        }
-        return 0;
-    }
-
-    private function getPermissionsGrantedToday(): int
-    {
-        if (Schema::hasTable('temporal_permissions')) {
-            return DB::table('temporal_permissions')
-                ->whereDate('created_at', today())
-                ->count();
-        }
-        return 0;
-    }
-
-    /**
      * Vide le cache des permissions d'un utilisateur
      */
     public function clearUserPermissionCache(User $user): void
@@ -398,6 +336,7 @@ class SmartStoreRBACService
     public function validateSmartStoreIntegrity(): array
     {
         $issues = [];
+        // Eager load all roles and permissions for efficiency
         $allDbRoles = Role::pluck('name')->all();
         $allDbPermissions = Permission::pluck('name')->all();
 
@@ -405,47 +344,98 @@ class SmartStoreRBACService
         $matrixRoles = array_keys($this->permissionMatrix);
         $missingMatrixRoles = array_diff($matrixRoles, $allDbRoles);
         if (!empty($missingMatrixRoles)) {
-            $issues[] = [
-                'type' => 'missing_matrix_role',
-                'severity' => 'high',
-                'message' => 'Des rôles de la matrice de permission (config/smartstore.php) n\'existent pas dans la base de données.',
-                'details' => $missingMatrixRoles,
-            ];
+            $issues[] = $this->formatIssue(
+                'missing_matrix_role',
+                'high',
+                'Des rôles de la matrice de permission (config/smartstore.php) n\'existent pas dans la base de données.',
+                $missingMatrixRoles
+            );
         }
 
         // 2. Check permissions in permission_matrix config
-        $matrixPermissions = [];ing
-        foreach ($this->permissionMatrix as $roleData) {
-            if (isset($roleData['permissions'])) {
-                $matrixPermissions = array_merge($matrixPermissions, $roleData['permissions']);
-            }
-        }
-        $matrixPermissions = array_unique($matrixPermissions);
+        $matrixPermissions = collect($this->permissionMatrix)
+            ->pluck('permissions')
+            ->flatten()
+            ->filter()
+            ->unique()
+            ->all();
+
         $missingMatrixPermissions = array_diff($matrixPermissions, $allDbPermissions);
         if (!empty($missingMatrixPermissions)) {
-            $issues[] = [
-                'type' => 'missing_matrix_permission',
-                'severity' => 'high',
-                'message' => 'Des permissions de la matrice (config/smartstore.php) n\'existent pas dans la base de données.',
-                'details' => $missingMatrixPermissions,
-            ];
+            $issues[] = $this->formatIssue(
+                'missing_matrix_permission',
+                'high',
+                'Des permissions de la matrice (config/smartstore.php) n\'existent pas dans la base de données.',
+                $missingMatrixPermissions
+            );
         }
 
         // 3. Check permissions used as keys in smartStoreRules config
         $rulePermissions = array_keys($this->smartStoreRules);
         $missingRulePermissions = array_diff($rulePermissions, $allDbPermissions);
         if (!empty($missingRulePermissions)) {
-            $issues[] = [
-                'type' => 'missing_rule_permission',
-                'severity' => 'medium',
-                'message' => 'Des permissions des règles spéciales (config/smartstore.php) n\'existent pas dans la base de données.',
-                'details' => $missingRulePermissions,
-            ];
+            $issues[] = $this->formatIssue(
+                'missing_rule_permission',
+                'medium',
+                'Des permissions des règles spéciales (config/smartstore.php) n\'existent pas dans la base de données.',
+                $missingRulePermissions
+            );
         }
 
-        // You could add more checks here, for example, for roles inside the rules definitions.
+        // 4. Check roles used inside smartStoreRules config values
+        $ruleRoles = [];
+        foreach ($this->smartStoreRules as $rules) {
+            if (isset($rules['amount_limit']) && is_array($rules['amount_limit'])) {
+                $ruleRoles = array_merge($ruleRoles, array_keys($rules['amount_limit']));
+            }
+            if (isset($rules['approval_required']) && is_array($rules['approval_required'])) {
+                $ruleRoles = array_merge($ruleRoles, $rules['approval_required']);
+            }
+        }
+        $missingRuleRoles = array_diff(array_unique($ruleRoles), $allDbRoles);
+        if (!empty($missingRuleRoles)) {
+            $issues[] = $this->formatIssue(
+                'missing_rule_role',
+                'medium',
+                'Des rôles des règles spéciales (config/smartstore.php) n\'existent pas dans la base de données.',
+                $missingRuleRoles
+            );
+        }
+
+        // 5. Check roles in discounts config
+        $discountRoles = array_keys($this->discounts);
+        // 'default' is a special key, not a role.
+        $discountRoles = array_filter($discountRoles, fn($role) => $role !== 'default');
+        $missingDiscountRoles = array_diff($discountRoles, $allDbRoles);
+        if (!empty($missingDiscountRoles)) {
+            $issues[] = $this->formatIssue(
+                'missing_discount_role',
+                'low',
+                'Des rôles de la configuration des remises (config/smartstore.php) n\'existent pas dans la base de données.',
+                $missingDiscountRoles
+            );
+        }
 
         return $issues;
+    }
+
+    /**
+     * Helper method to format an issue array.
+     *
+     * @param string $type
+     * @param string $severity
+     * @param string $message
+     * @param array $details
+     * @return array
+     */
+    private function formatIssue(string $type, string $severity, string $message, array $details): array
+    {
+        return [
+            'type' => $type,
+            'severity' => $severity,
+            'message' => $message,
+            'details' => array_values($details), // Re-index array for clean JSON
+        ];
     }
 
     /**

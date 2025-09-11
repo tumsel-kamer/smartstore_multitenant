@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\Sale;
 use App\Models\Customer;
 use App\Models\Product;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Role;
 use Carbon\Carbon;
 
 class DashboardService
@@ -18,6 +20,13 @@ class DashboardService
     {
         return Cache::remember('dashboard_data', now()->addMinutes(5), function () {
             try {
+                $roleDistribution = [];
+                if (class_exists(Role::class) && Schema::hasTable('roles')) {
+                    $roleDistribution = Role::withCount('users')->get()->map(function ($role) {
+                        return ['name' => $role->name, 'count' => $role->users_count];
+                    })->toArray();
+                }
+
                 return [
                     'financialStats' => $this->getFinancialStats(),
                     'quickStats' => $this->getQuickStats(),
@@ -26,6 +35,7 @@ class DashboardService
                     'topSellingProducts' => $this->getTopSellingProducts(),
                     'recentActivity' => $this->getRecentActivity(),
                     'alerts' => $this->getAlerts(),
+                    'role_distribution' => $roleDistribution,
                 ];
             } catch (\Exception $e) {
                 Log::error('DashboardService error: ' . $e->getMessage());
@@ -108,22 +118,53 @@ class DashboardService
     private function getQuickStats(): array
     {
         $today = Carbon::today();
-        
+
         try {
+            // Common calculations
+            $todaySalesCount = $this->getTodaySalesCount($today);
+            $lowStockProductsCount = Product::where('quantity', '<', 10)->count();
+
+            // Stats for commands
+            $totalUsers = class_exists(User::class) ? User::count() : 0;
+
+            $activeSessions = 0;
+            if (Schema::hasTable('audit_sessions')) {
+                $activeSessions = DB::table('audit_sessions')
+                    ->where('last_activity', '>', now()->subMinutes(30))
+                    ->count();
+            }
+
+            $permissionsGrantedToday = 0;
+            if (Schema::hasTable('temporal_permissions')) {
+                $permissionsGrantedToday = DB::table('temporal_permissions')
+                    ->whereDate('created_at', $today)
+                    ->count();
+            }
+
             return [
+                // For commands
+                'total_users' => $totalUsers,
+                'active_sessions' => $activeSessions,
+                'sales_today' => $todaySalesCount,
+                'products_low_stock' => $lowStockProductsCount,
+                'permissions_granted_today' => $permissionsGrantedToday,
+
+                // For dashboard view
                 'total_products' => Product::count(),
                 'total_customers' => Customer::count(),
                 'pending_orders' => Order::where('status', 'pending')->count(),
-                'low_stock_products' => Product::where('quantity', '<', 10)->count(),
-                'today_sales' => $this->getTodaySalesCount($today),
+                'low_stock_products' => $lowStockProductsCount, // alias for dashboard
+                'today_sales' => $todaySalesCount, // alias for dashboard
                 'new_customers' => Customer::whereDate('created_at', $today)->count(),
             ];
         } catch (\Exception $e) {
             Log::error('Error in getQuickStats: ' . $e->getMessage());
             return [
-                'total_products' => 0,
-                'total_customers' => 0,
-                'pending_orders' => 0,
+                'total_users' => 0,
+                'active_sessions' => 0,
+                'sales_today' => 0,
+                'products_low_stock' => 0,
+                'permissions_granted_today' => 0,
                 'low_stock_products' => 0,
                 'today_sales' => 0,
                 'new_customers' => 0,
@@ -428,6 +469,7 @@ class DashboardService
             'topSellingProducts' => collect(),
             'recentActivity' => [],
             'alerts' => [],
+            'role_distribution' => [],
         ];
     }
 

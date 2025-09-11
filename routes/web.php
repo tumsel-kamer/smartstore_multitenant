@@ -52,8 +52,8 @@ Route::middleware(['auth'])->group(function () {
     // Dashboard Routes
     Route::get('/dashboard', DashboardController::class)
         ->name('dashboard')
-        ->middleware([\App\Http\Middleware\AuditAccess::class . ':dashboard']);
-        
+        ->middleware('audit.access:dashboard');
+
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');
         Route::get('/stats', [DashboardController::class, 'getQuickStats'])->name('stats');
@@ -86,7 +86,7 @@ Route::middleware(['auth'])->group(function () {
         // Standard CRUD routes
         Route::get('/', [ProductController::class, 'index'])
             ->name('index')
-            ->middleware(['resource.permission:produits,voir']);
+            ->middleware('can:gerer-produits,voir');
         Route::get('create', [ProductController::class, 'create'])
             ->name('create')
             ->middleware(['can:creer-produits']);
@@ -96,7 +96,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('{product}', [ProductController::class, 'show'])->name('show');
         Route::get('{product}/edit', [ProductController::class, 'edit'])
             ->name('edit')
-            ->middleware(['ownership:Product,user_id,modifier-produits']);
+            ->middleware('can:modifier-produits');
         Route::put('{product}', [ProductController::class, 'update'])
             ->name('update')
             ->middleware(['ownership:Product,user_id,modifier-produits', 'audit.access:product_modification']);
@@ -126,10 +126,11 @@ Route::middleware(['auth'])->group(function () {
             Route::get('reports', [SaleReturnController::class, 'reports'])->name('reports');
 
             // API routes
-            Route::get('ajax/sale/{sale}', [SaleReturnController::class, 'getSaleDetails'])
-                ->name('getSaleDetails');
-            Route::get('api/statistics', [SaleReturnController::class, 'getReturnStatistics'])
-                ->name('api.statistics');
+            Route::prefix('api')->name('api.')->middleware('throttle:api')->group(function () {
+                Route::get('dashboard/stats', [DashboardController::class, 'getStats'])
+                    ->name('dashboard.stats')
+                    ->middleware(['can:voir-tableau-bord', 'audit.access:dashboard_api']);
+            });
             
             // CRUD routes
             Route::get('/', [SaleReturnController::class, 'index'])->name('index');
@@ -143,10 +144,10 @@ Route::middleware(['auth'])->group(function () {
         // Standard CRUD routes
         Route::get('/', [SaleController::class, 'index'])
             ->name('index')
-            ->middleware(['resource.permission:ventes,voir']);
+            ->middleware('can:gerer-ventes,voir');
         Route::get('create', [SaleController::class, 'create'])
             ->name('create')
-            ->middleware(['can:creer-ventes']);
+            ->middleware('can:creer-ventes');
         Route::post('/', [SaleController::class, 'store'])
             ->name('store')
             ->middleware(['can:creer-ventes', 'audit.access:sale_creation']);
@@ -155,7 +156,7 @@ Route::middleware(['auth'])->group(function () {
             ->middleware(['ownership:Sale,user_id,voir-ventes']);
         Route::get('{sale}/edit', [SaleController::class, 'edit'])
             ->name('edit')
-            ->middleware(['ownership:Sale,user_id,modifier-ventes', 'time.permission:modifier-ventes,24']);
+            ->middleware('can:modifier-ventes');
         Route::put('{sale}', [SaleController::class, 'update'])
             ->name('update')
             ->middleware(['ownership:Sale,user_id,modifier-ventes', 'time.permission:modifier-ventes,24', 'audit.access:sale_modification']);
@@ -409,29 +410,17 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('admin')->name('admin.')->middleware('can:gerer-utilisateurs')->group(function () {
         
         // User Management Routes
-        Route::prefix('users')->name('users.')->middleware(['can:gerer-utilisateurs-systeme', 'critical.action.monitor:users'])->group(function () {
-            // Special routes
-            Route::get('export', [UserController::class, 'export'])->name('export');
+        Route::prefix('users')->name('users.')->middleware('can:gerer-utilisateurs-systeme')->group(function () {
             Route::patch('{user}/toggle-status', [UserController::class, 'toggleStatus'])
-                ->name('toggle-status')
-                ->middleware('critical.action.monitor:status_change');
-            Route::patch('{user}/toggle-email-verification', [UserController::class, 'toggleEmailVerification'])
-                ->name('toggle-email-verification');
+                ->name('toggle-status');
                 
-            // Standard CRUD routes
-            Route::get('/', [UserController::class, 'index'])->name('index');
-            Route::get('create', [UserController::class, 'create'])->name('create');
             Route::post('/', [UserController::class, 'store'])
                 ->name('store')
                 ->middleware('audit.access:user_creation');
-            Route::get('{user}', [UserController::class, 'show'])->name('show');
-            Route::get('{user}/edit', [UserController::class, 'edit'])->name('edit');
-            Route::put('{user}', [UserController::class, 'update'])
-                ->name('update')
-                ->middleware('critical.action.monitor:update');
+                
             Route::delete('{user}', [UserController::class, 'destroy'])
                 ->name('destroy')
-                ->middleware(['critical.action.monitor:delete', 'audit.access:user_deletion']);
+                ->middleware('audit.access:user_deletion');
         });
 
         // Roles & Permissions Routes
@@ -446,6 +435,8 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('{role}', [RolePermissionController::class, 'destroyRole'])
                 ->name('destroy')
                 ->middleware('critical.action.monitor:delete');
+            Route::get('integrity-check', [RolePermissionController::class, 'integrityCheck'])
+                ->name('integrity-check');
         });
 
         // Permission-specific routes
