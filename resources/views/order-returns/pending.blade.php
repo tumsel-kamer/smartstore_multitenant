@@ -187,7 +187,7 @@
                     @csrf
                     <div class="row align-items-end g-3">
                         <div class="col-md-4">
-                            <label class="form-label">Action à effectuer</label>
+                            <label for="bulk-action" class="form-label">Action à effectuer</label>
                             <select class="form-select" name="action" id="bulk-action">
                                 <option value="">Choisir une action...</option>
                                 <option value="approve">Approuver les retours sélectionnés</option>
@@ -240,7 +240,7 @@
                             @foreach($pendingReturns as $return)
                                 <tr>
                                     <td>
-                                        <input type="checkbox" class="form-check-input return-checkbox" value="{{ $return->id }}">
+                                        <input type="checkbox" class="form-check-input return-checkbox" name="selected_returns[]" value="{{ $return->id }}">
                                     </td>
                                     <td>
                                         <span class="badge bg-primary">#{{ $return->id }}</span>

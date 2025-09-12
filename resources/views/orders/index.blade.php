@@ -118,8 +118,8 @@
         <div class="card-body">
             <form method="GET" class="row g-3">
                 <div class="col-md-3">
-                    <label class="form-label">Période</label>
-                    <select name="period" class="form-select form-select-sm">
+                    <label for="filter-period" class="form-label">Période</label>
+                    <select name="period" id="filter-period" class="form-select form-select-sm">
                         <option value="">Toutes</option>
                         <option value="today" {{ request('period') == 'today' ? 'selected' : '' }}>Aujourd'hui</option>
                         <option value="yesterday" {{ request('period') == 'yesterday' ? 'selected' : '' }}>Hier</option>
@@ -128,8 +128,8 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label">Paiement</label>
-                    <select name="payment_method" class="form-select form-select-sm">
+                    <label for="filter-payment-method" class="form-label">Paiement</label>
+                    <select name="payment_method" id="filter-payment-method" class="form-select form-select-sm">
                         <option value="">Tous</option>
                         <option value="cash" {{ request('payment_method') == 'cash' ? 'selected' : '' }}>Espèces</option>
                         <option value="card" {{ request('payment_method') == 'card' ? 'selected' : '' }}>Carte</option>
@@ -137,8 +137,8 @@
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">Client</label>
-                    <select name="customer_id" class="form-select form-select-sm">
+                    <label for="filter-customer" class="form-label">Client</label>
+                    <select name="customer_id" id="filter-customer" class="form-select form-select-sm">
                         <option value="">Tous</option>
                         <option value="anonymous" {{ request('customer_id') == 'anonymous' ? 'selected' : '' }}>Ventes anonymes</option>
                         @foreach($customers ?? [] as $customer)
@@ -149,8 +149,8 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label">Montant min.</label>
-                    <input type="number" name="min_amount" class="form-control form-control-sm" 
+                    <label for="filter-min-amount" class="form-label">Montant min.</label>
+                    <input type="number" name="min_amount" id="filter-min-amount" class="form-control form-control-sm" 
                            value="{{ request('min_amount') }}" step="0.01">
                 </div>
                 <div class="col-md-2">

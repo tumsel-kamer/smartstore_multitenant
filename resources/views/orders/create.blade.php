@@ -32,13 +32,17 @@
                 </p>
             </div>
             <div class="col-md-4 text-end">
-                <button type="button" class="btn btn-outline-primary btn-sm" 
+                <button type="button" class="btn btn-outline-primary btn-sm me-2" 
                         onclick="window.omsManager?.saveOrderDraft()">
                     <i class="fas fa-save"></i> Sauvegarder brouillon
                 </button>
-                <button type="button" class="btn btn-outline-info btn-sm" 
+                <button type="button" class="btn btn-outline-info btn-sm me-2" 
                         onclick="window.omsManager?.debugOrderState()">
                     <i class="fas fa-bug"></i> Debug
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" 
+                        onclick="window.omsManager?.resetOrder()">
+                    <i class="fas fa-trash"></i> Reset
                 </button>
             </div>
         </div>
@@ -76,16 +80,6 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label for="billing_address" class="form-label">Adresse de facturation</label>
-                        <textarea class="form-control @error('billing_address') is-invalid @enderror" 
-                                  name="billing_address" id="billing_address" rows="3"
-                                  placeholder="Adresse complète de facturation">{{ old('billing_address') }}</textarea>
-                        @error('billing_address')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-6 mb-3">
                         <label for="delivery_date" class="form-label">Date de livraison souhaitée</label>
                         <input type="date" class="form-control @error('delivery_date') is-invalid @enderror" 
                                name="delivery_date" id="delivery_date" 
@@ -98,7 +92,17 @@
                 </div>
 
                 <div class="row">
-                    <div class="col-md-12 mb-3">
+                    <div class="col-md-6 mb-3">
+                        <label for="billing_address" class="form-label">Adresse de facturation</label>
+                        <textarea class="form-control @error('billing_address') is-invalid @enderror" 
+                                  name="billing_address" id="billing_address" rows="3"
+                                  placeholder="Adresse complète de facturation">{{ old('billing_address') }}</textarea>
+                        @error('billing_address')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3">
                         <label for="delivery_address" class="form-label">Adresse de livraison</label>
                         <textarea class="form-control @error('delivery_address') is-invalid @enderror" 
                                   name="delivery_address" id="delivery_address" rows="3"
@@ -118,18 +122,21 @@
                     <div class="row mb-3">
                         <div class="col-md-8">
                             <input type="text" id="product-search-oms" class="form-control" 
-                                   placeholder="Rechercher un produit (nom, référence, code-barres)..."
-                                   data-search-url="{{ route('orders.search-products') }}">
+                                   placeholder="Rechercher un produit (nom, référence, code-barres)...">
                         </div>
                         <div class="col-md-4">
-                            <button type="button" class="btn btn-info" 
+                            <button type="button" class="btn btn-info me-2" 
                                     onclick="window.omsManager?.showAdvancedSearch()">
                                 <i class="fas fa-filter"></i> Recherche avancée
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" 
+                                    onclick="window.omsManager?.clearSearchResults()">
+                                <i class="fas fa-eraser"></i> Effacer
                             </button>
                         </div>
                     </div>
                     
-                    <div id="product-search-results-oms"></div>
+                    <div id="product-search-results-oms" class="mb-3"></div>
                     
                     @include('orders.partials.oms-form')
                 </div>
@@ -139,7 +146,9 @@
                     <div class="col-md-8">
                         <div class="card">
                             <div class="card-header">
-                                <h6 class="mb-0">Notes et instructions</h6>
+                                <h6 class="mb-0">
+                                    <i class="fas fa-clipboard-list"></i> Notes et instructions
+                                </h6>
                             </div>
                             <div class="card-body">
                                 <div class="mb-3">
@@ -174,7 +183,7 @@
                                 <div id="order-summary-oms">
                                     <div class="d-flex justify-content-between mb-2">
                                         <span>Sous-total :</span>
-                                        <span id="subtotal-oms">0,00 €</span>
+                                        <span id="subtotal-oms">0,00 FCFA</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-2">
                                         <span>Frais de livraison :</span>
@@ -211,12 +220,20 @@
                                         onclick="window.omsManager?.saveOrderDraft()">
                                     <i class="fas fa-save"></i> Sauvegarder brouillon
                                 </button>
-                                <button type="button" class="btn btn-outline-info" 
+                                <button type="button" class="btn btn-outline-info me-2" 
                                         onclick="window.omsManager?.previewOrder()">
                                     <i class="fas fa-eye"></i> Aperçu
                                 </button>
+                                <button type="button" class="btn btn-outline-success" 
+                                        onclick="window.omsManager?.exportOrderData()">
+                                    <i class="fas fa-download"></i> Exporter
+                                </button>
                             </div>
                             <div>
+                                <button type="button" class="btn btn-outline-warning me-2" 
+                                        onclick="window.omsManager?.resetOrder()">
+                                    <i class="fas fa-undo"></i> Réinitialiser
+                                </button>
                                 <a href="{{ route('orders.index') }}" class="btn btn-secondary me-2">
                                     <i class="fas fa-times"></i> Annuler
                                 </a>
@@ -235,7 +252,7 @@
 <!-- Scripts OMS -->
 <script>
 // Configuration des produits pour OMS avec informations étendues
-window.productsDataOMS = @json($products->map(function($product) {
+window.productsDataOMS = {!! json_encode($products->map(function($product) {
     return [
         'id' => $product->id,
         'name' => $product->name,
@@ -248,14 +265,17 @@ window.productsDataOMS = @json($products->map(function($product) {
         'lead_time_days' => intval($product->lead_time_days ?? 0),
         'supplier_id' => $product->supplier_id ?? null,
     ];
-}));
+})) !!};
 
-
-// Configuration des frais de livraison -->
-window.shippingConfig = @json($shippingConfig ?? []);
+// Configuration des frais de livraison
+window.shippingConfig = @json($shippingConfig ?? [
+    'standard_rate' => 2500,
+    'free_shipping_threshold' => 50000,
+    'tax_rate' => 19.25
+]);
 </script>
 @endsection
- 
+
 @push('scripts')
 <!-- Chargement des scripts OMS -->
 <script src="{{ asset('js/core/BaseManager.js') }}"></script>

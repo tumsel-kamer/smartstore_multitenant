@@ -1,5 +1,5 @@
 /**
- * OMSManager - Gestionnaire pour le système de commandes (Order Management System)
+ * OMSManager - Version étendue avec recherche avancée et gestion complète
  */
 class OMSManager extends BaseManager {
     constructor() {
@@ -9,6 +9,7 @@ class OMSManager extends BaseManager {
         this.selectedCustomer = null;
         this.shippingConfig = {};
         this.searchTimeout = null;
+        this.advancedSearchModal = null;
     }
 
     /**
@@ -24,6 +25,7 @@ class OMSManager extends BaseManager {
         this.setupOrderForm();
         this.setupProductSearch();
         this.setupCustomerSelection();
+        this.setupAdvancedSearch();
         this.loadDraftOrder();
         
         this.debug('OMS Manager initialized with products:', this.products.length);
@@ -80,6 +82,16 @@ class OMSManager extends BaseManager {
     }
 
     /**
+     * Configure la recherche avancée
+     */
+    setupAdvancedSearch() {
+        const modalElement = document.getElementById('advancedSearchModal');
+        if (modalElement && typeof bootstrap !== 'undefined') {
+            this.advancedSearchModal = new bootstrap.Modal(modalElement);
+        }
+    }
+
+    /**
      * Recherche de produits
      */
     async searchProducts(query) {
@@ -99,46 +111,64 @@ class OMSManager extends BaseManager {
                 (product.reference && product.reference.toLowerCase().includes(query.toLowerCase()))
             );
 
-            if (filteredProducts.length === 0) {
-                resultsContainer.innerHTML = '<div class="alert alert-info">Aucun produit trouvé</div>';
-                return;
-            }
-
-            let html = '<div class="list-group">';
-            filteredProducts.forEach(product => {
-                const stockStatus = this.getStockStatus(product);
-                const stockBadge = this.getStockBadge(product);
-                
-                html += `
-                    <div class="list-group-item list-group-item-action" data-product-id="${product.id}">
-                        <div class="d-flex w-100 justify-content-between align-items-center">
-                            <div class="flex-grow-1">
-                                <h6 class="mb-1">${product.name}</h6>
-                                <p class="mb-1 text-muted small">
-                                    Réf: ${product.reference || 'N/A'} | 
-                                    Prix: ${this.formatCurrency(product.price)}
-                                </p>
-                                <small class="text-muted">${stockStatus}</small>
-                            </div>
-                            <div class="text-end">
-                                ${stockBadge}
-                                <button type="button" class="btn btn-primary btn-sm ms-2" 
-                                        onclick="window.omsManager.addProductToOrder(${product.id})">
-                                    <i class="fas fa-plus"></i> Ajouter
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-            html += '</div>';
-
-            resultsContainer.innerHTML = html;
+            this.displaySearchResults(filteredProducts, resultsContainer);
 
         } catch (error) {
             this.debug('Search failed', error);
             resultsContainer.innerHTML = '<div class="alert alert-danger">Erreur lors de la recherche</div>';
         }
+    }
+
+    /**
+     * Affiche les résultats de recherche
+     */
+    displaySearchResults(products, container) {
+        if (products.length === 0) {
+            container.innerHTML = '<div class="alert alert-info">Aucun produit trouvé</div>';
+            return;
+        }
+
+        const htmlParts = ['<div class="list-group">'];
+        products.forEach(product => {
+            const stockStatus = this.getStockStatus(product);
+            const stockBadge = this.getStockBadge(product);
+            
+            // CORRECTION: La logique de disponibilité
+            // Un produit est disponible si :
+            // 1. Il a du stock disponible OU
+            // 2. Il n'a pas de stock mais le backorder est autorisé
+            const isAvailable = product.available_stock > 0 || product.backorder_allowed;
+            const isDisabled = !isAvailable;
+            
+            htmlParts.push(`
+                <div class="list-group-item list-group-item-action ${isDisabled ? 'list-group-item-light' : ''}" 
+                    data-product-id="${product.id}">
+                    <div class="d-flex w-100 justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="mb-1">${product.name}</h6>
+                            <p class="mb-1 text-muted small">
+                                Réf: ${product.reference || 'N/A'} | 
+                                Prix: ${this.formatCurrency(product.price)}
+                            </p>
+                            <small class="text-muted">${stockStatus}</small>
+                            ${product.lead_time_days > 0 ? `<br><small class="text-info">Délai de livraison: ${product.lead_time_days} jours</small>` : ''}
+                        </div>
+                        <div class="text-end">
+                            ${stockBadge}
+                            <button type="button" 
+                                    class="btn ${isDisabled ? 'btn-secondary' : 'btn-primary'} btn-sm ms-2" 
+                                    ${isDisabled ? 'disabled' : ''}
+                                    onclick="window.omsManager.addProductToOrder(${product.id})">
+                                <i class="fas fa-plus"></i> ${isDisabled ? 'Indisponible' : 'Ajouter'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `);
+        });
+        htmlParts.push('</div>');
+
+        container.innerHTML = htmlParts.join('');
     }
 
     /**
@@ -148,7 +178,7 @@ class OMSManager extends BaseManager {
         if (product.available_stock > 0) {
             return `Stock disponible: ${product.available_stock}`;
         } else if (product.backorder_allowed) {
-            return `Rupture de stock - Backorder possible (Délai: ${product.lead_time_days} jours)`;
+            return `Rupture de stock - Backorder autorisé`;
         } else {
             return 'Rupture de stock - Indisponible';
         }
@@ -161,7 +191,7 @@ class OMSManager extends BaseManager {
         if (product.available_stock > 0) {
             return '<span class="badge bg-success">En stock</span>';
         } else if (product.backorder_allowed) {
-            return '<span class="badge bg-warning">Backorder</span>';
+            return '<span class="badge bg-warning text-dark">Backorder</span>';
         } else {
             return '<span class="badge bg-danger">Indisponible</span>';
         }
@@ -171,30 +201,39 @@ class OMSManager extends BaseManager {
      * Ajoute un produit à la commande
      */
     addProductToOrder(productId) {
-        const product = this.products.find(p => p.id === productId);
-        if (!product) {
-            this.showNotification('Produit introuvable', 'error');
-            return;
-        }
+    const product = this.products.find(p => p.id === productId);
+    if (!product) {
+        this.showNotification('Produit introuvable', 'error');
+        return;
+    }
 
-        // Vérifier si le produit est déjà dans la commande
-        const existingItem = this.orderItems.find(item => item.product_id === productId);
-        if (existingItem) {
-            existingItem.quantity += 1;
-        } else {
-            this.orderItems.push({
-                product_id: productId,
-                product: product,
-                quantity: 1,
-                price: product.price
-            });
-        }
+    // CORRECTION: Vérifier la disponibilité de manière cohérente
+    const isAvailable = product.available_stock > 0 || product.backorder_allowed;
+    if (!isAvailable) {
+        this.showNotification('Ce produit n\'est pas disponible', 'error');
+        return;
+    }
 
-        this.renderOrderItems();
-        this.updateOrderSummary();
-        this.clearSearchResults();
+    // Vérifier si le produit est déjà dans la commande
+    const existingItem = this.orderItems.find(item => item.product_id === productId);
+    if (existingItem) {
+        existingItem.quantity += 1;
+        this.showNotification(`Quantité augmentée pour ${product.name}`, 'info');
+    } else {
+        this.orderItems.push({
+            product_id: productId,
+            product: product,
+            quantity: 1,
+            price: product.price
+        });
         this.showNotification(`${product.name} ajouté à la commande`, 'success');
     }
+
+    this.renderOrderItems();
+    this.updateOrderSummary();
+    this.clearSearchResults();
+    this.checkStockAlerts();
+}
 
     /**
      * Affiche les articles de la commande
@@ -204,61 +243,85 @@ class OMSManager extends BaseManager {
         if (!container) return;
 
         if (this.orderItems.length === 0) {
-            container.innerHTML = '<div class="alert alert-info">Aucun produit ajouté à la commande</div>';
+            container.innerHTML = `
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> Utilisez la recherche ci-dessus pour ajouter des produits à votre commande.
+                    <br><small class="text-muted">Les produits en rupture de stock peuvent être commandés en backorder si autorisé.</small>
+                </div>
+            `;
             return;
         }
 
         let html = '<div class="table-responsive"><table class="table table-bordered">';
         html += `
-            <thead>
+            <thead class="table-light">
                 <tr>
                     <th>Produit</th>
-                    <th>Prix unitaire</th>
-                    <th>Quantité</th>
-                    <th>Sous-total</th>
-                    <th>Stock</th>
-                    <th>Actions</th>
+                    <th class="text-center">Prix unitaire</th>
+                    <th class="text-center">Quantité</th>
+                    <th class="text-center">Sous-total</th>
+                    <th class="text-center">Stock</th>
+                    <th class="text-center">Actions</th>
                 </tr>
             </thead>
             <tbody>
-        `;
+        `);
 
         this.orderItems.forEach((item, index) => {
             const subtotal = item.quantity * item.price;
             const stockBadge = this.getStockBadge(item.product);
+            const stockWarning = this.getStockWarning(item);
 
             html += `
-                <tr>
+                <tr ${stockWarning ? 'class="table-warning"' : ''}>
                     <td>
                         <strong>${item.product.name}</strong><br>
                         <small class="text-muted">Réf: ${item.product.reference || 'N/A'}</small>
+                        ${stockWarning ? `<br><small class="text-warning">${stockWarning}</small>` : ''}
                     </td>
-                    <td>${this.formatCurrency(item.price)}</td>
-                    <td>
-                        <div class="input-group" style="width: 120px;">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" 
-                                    onclick="window.omsManager.updateQuantity(${index}, ${item.quantity - 1})">-</button>
-                            <input type="number" class="form-control form-control-sm text-center" 
+                    <td class="text-center">${this.formatCurrency(item.price)}</td>
+                    <td class="text-center">
+                        <div class="input-group input-group-sm" style="width: 130px; margin: 0 auto;">
+                            <button type="button" class="btn btn-outline-secondary" 
+                                    onclick="window.omsManager.updateQuantity(${index}, ${item.quantity - 1})"
+                                    ${item.quantity <= 1 ? 'disabled' : ''}>-</button>
+                            <input type="number" class="form-control text-center" 
                                    value="${item.quantity}" min="1"
                                    onchange="window.omsManager.updateQuantity(${index}, this.value)">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" 
+                            <button type="button" class="btn btn-outline-secondary" 
                                     onclick="window.omsManager.updateQuantity(${index}, ${item.quantity + 1})">+</button>
                         </div>
                     </td>
-                    <td class="fw-bold">${this.formatCurrency(subtotal)}</td>
-                    <td>${stockBadge}</td>
-                    <td>
+                    <td class="text-center fw-bold">${this.formatCurrency(subtotal)}</td>
+                    <td class="text-center">${stockBadge}</td>
+                    <td class="text-center">
                         <button type="button" class="btn btn-danger btn-sm" 
-                                onclick="window.omsManager.removeOrderItem(${index})">
+                                onclick="window.omsManager.removeOrderItem(${index})"
+                                title="Supprimer cet article">
                             <i class="fas fa-trash"></i>
                         </button>
                     </td>
                 </tr>
-            `;
+            `);
         });
 
         html += '</tbody></table></div>';
         container.innerHTML = html;
+    }
+
+    /**
+     * Vérifie et retourne un message d'avertissement de stock
+     */
+    getStockWarning(item) {
+        if (item.quantity > item.product.available_stock) {
+            const backorderQty = item.quantity - item.product.available_stock;
+            if (item.product.backorder_allowed) {
+                return `${backorderQty} en backorder (délai: ${item.product.lead_time_days || 0} jours)`;
+            } else {
+                return `Stock insuffisant (disponible: ${item.product.available_stock})`;
+            }
+        }
+        return null;
     }
 
     /**
@@ -269,9 +332,23 @@ class OMSManager extends BaseManager {
         if (newQuantity < 1) return;
 
         if (this.orderItems[index]) {
-            this.orderItems[index].quantity = newQuantity;
+            const item = this.orderItems[index];
+            const oldQuantity = item.quantity;
+            
+            // Vérifier les limites de stock si nécessaire
+            if (newQuantity > item.product.available_stock && !item.product.backorder_allowed) {
+                this.showNotification(`Quantité limitée au stock disponible (${item.product.available_stock})`, 'warning');
+                newQuantity = item.product.available_stock;
+            }
+
+            item.quantity = newQuantity;
             this.renderOrderItems();
             this.updateOrderSummary();
+            this.checkStockAlerts();
+
+            if (newQuantity !== oldQuantity) {
+                this.showNotification(`Quantité mise à jour: ${item.product.name}`, 'info');
+            }
         }
     }
 
@@ -284,7 +361,46 @@ class OMSManager extends BaseManager {
             this.orderItems.splice(index, 1);
             this.renderOrderItems();
             this.updateOrderSummary();
+            this.checkStockAlerts();
             this.showNotification(`${productName} retiré de la commande`, 'info');
+        }
+    }
+
+    /**
+     * Vérifie et affiche les alertes de stock
+     */
+    checkStockAlerts() {
+        const alertsContainer = document.getElementById('stock-alerts');
+        if (!alertsContainer) return;
+
+        const alerts = [];
+        
+        this.orderItems.forEach(item => {
+            if (item.quantity > item.product.available_stock) {
+                if (item.product.backorder_allowed) {
+                    const backorderQty = item.quantity - item.product.available_stock;
+                    alerts.push({
+                        type: 'warning',
+                        message: `<strong>${item.product.name}:</strong> ${backorderQty} article(s) en backorder (délai estimé: ${item.product.lead_time_days || 0} jours)`
+                    });
+                } else {
+                    alerts.push({
+                        type: 'danger',
+                        message: `<strong>${item.product.name}:</strong> Stock insuffisant (${item.product.available_stock} disponible)`
+                    });
+                }
+            }
+        });
+
+        if (alerts.length > 0) {
+            const htmlParts = ['<div class="alert alert-warning"><h6><i class="fas fa-exclamation-triangle"></i> Alertes de stock</h6><ul class="mb-0">'];
+            alerts.forEach(alert => {
+                htmlParts.push(`<li class="text-${alert.type}">${alert.message}</li>`);
+            });
+            htmlParts.push('</ul></div>');
+            alertsContainer.innerHTML = htmlParts.join('');
+        } else {
+            alertsContainer.innerHTML = '';
         }
     }
 
@@ -365,6 +481,103 @@ class OMSManager extends BaseManager {
         if (resultsContainer) {
             resultsContainer.innerHTML = '';
         }
+
+        const searchInput = document.getElementById('product-search-oms');
+        if (searchInput) {
+            searchInput.value = '';
+        }
+    }
+
+    /**
+     * Affiche la recherche avancée
+     */
+    showAdvancedSearch() {
+        if (this.advancedSearchModal) {
+            this.advancedSearchModal.show();
+        } else {
+            this.showNotification('Modal de recherche avancée non disponible', 'error');
+        }
+    }
+
+    /**
+     * Effectue la recherche avancée
+     */
+    performAdvancedSearch() {
+        const form = document.getElementById('advancedSearchForm');
+        if (!form) return;
+
+        const criteria = {
+            name: document.getElementById('search_name')?.value?.trim() || '',
+            reference: document.getElementById('search_reference')?.value?.trim() || '',
+            priceMin: parseFloat(document.getElementById('search_price_min')?.value) || 0,
+            priceMax: parseFloat(document.getElementById('search_price_max')?.value) || Infinity,
+            stockStatus: document.getElementById('search_stock_status')?.value || '',
+            backorderOnly: document.getElementById('search_backorder_only')?.checked || false
+        };
+
+        let filteredProducts = this.products.filter(product => {
+            // Filtre par nom
+            if (criteria.name && !product.name.toLowerCase().includes(criteria.name.toLowerCase())) {
+                return false;
+            }
+
+            // Filtre par référence
+            if (criteria.reference && (!product.reference || !product.reference.toLowerCase().includes(criteria.reference.toLowerCase()))) {
+                return false;
+            }
+
+            // Filtre par prix
+            if (product.price < criteria.priceMin || product.price > criteria.priceMax) {
+                return false;
+            }
+
+            // Filtre par statut de stock
+            if (criteria.stockStatus) {
+                switch (criteria.stockStatus) {
+                    case 'in_stock':
+                        if (product.available_stock <= 0) return false;
+                        break;
+                    case 'backorder':
+                        if (!product.backorder_allowed) return false;
+                        break;
+                    case 'out_of_stock':
+                        if (product.available_stock > 0) return false;
+                        break;
+                }
+            }
+
+            // Filtre backorder seulement
+            if (criteria.backorderOnly && !product.backorder_allowed) {
+                return false;
+            }
+
+            return true;
+        });
+
+        const resultsContainer = document.getElementById('advanced-search-results');
+        if (resultsContainer) {
+            if (filteredProducts.length === 0) {
+                resultsContainer.innerHTML = '<div class="alert alert-info">Aucun produit ne correspond aux critères de recherche</div>';
+            } else {
+                resultsContainer.innerHTML = `<h6>Résultats (${filteredProducts.length} produit(s))</h6>`;
+                this.displaySearchResults(filteredProducts, resultsContainer);
+            }
+        }
+    }
+
+    /**
+     * Efface la recherche avancée
+     */
+    clearAdvancedSearch() {
+        const form = document.getElementById('advancedSearchForm');
+        if (form) {
+            form.reset();
+        }
+
+        const resultsContainer = document.getElementById('advanced-search-results');
+        if (resultsContainer) {
+            resultsContainer.innerHTML = '';
+        }
     }
 
     /**
@@ -397,10 +610,18 @@ class OMSManager extends BaseManager {
         const draftData = this.loadFromStorage('oms_order_draft');
         if (!draftData) return;
 
+        // Confirmation avant restauration
+        if (!confirm('Un brouillon de commande a été trouvé. Voulez-vous le restaurer ?')) {
+            return;
+        }
+
         // Restaurer les champs du formulaire
         if (draftData.customer_id) {
             const customerSelect = document.getElementById('customer_id');
-            if (customerSelect) customerSelect.value = draftData.customer_id;
+            if (customerSelect) {
+                customerSelect.value = draftData.customer_id;
+                this.handleCustomerChange(draftData.customer_id);
+            }
         }
 
         // Restaurer les autres champs
@@ -422,9 +643,10 @@ class OMSManager extends BaseManager {
             this.orderItems = draftData.order_items;
             this.renderOrderItems();
             this.updateOrderSummary();
+            this.checkStockAlerts();
         }
 
-        this.showNotification('Brouillon restauré', 'info');
+        this.showNotification('Brouillon restauré avec succès', 'success');
     }
 
     /**
@@ -458,12 +680,30 @@ class OMSManager extends BaseManager {
         const taxAmount = this.calculateTaxAmount(subtotal);
         const total = subtotal + shippingCost + taxAmount;
 
+        const customerInfo = this.selectedCustomer ? `
+            <div class="mb-3">
+                <strong>Client:</strong> ${this.selectedCustomer.name}<br>
+                <strong>Email:</strong> ${this.selectedCustomer.email || 'N/A'}<br>
+                <strong>Téléphone:</strong> ${this.selectedCustomer.phone || 'N/A'}
+            </div>
+        ` : '<div class="alert alert-warning">Aucun client sélectionné</div>';
+
+        const deliveryDate = document.getElementById('delivery_date')?.value;
+        const deliveryAddress = document.getElementById('delivery_address')?.value;
+        const notes = document.getElementById('customer_notes')?.value;
+
         let itemsHtml = '';
         this.orderItems.forEach(item => {
             const itemTotal = item.quantity * item.price;
+            const stockWarning = this.getStockWarning(item);
+            
             itemsHtml += `
-                <tr>
-                    <td>${item.product.name}</td>
+                <tr ${stockWarning ? 'class="table-warning"' : ''}>
+                    <td>
+                        ${item.product.name}
+                        <br><small class="text-muted">Réf: ${item.product.reference || 'N/A'}</small>
+                        ${stockWarning ? `<br><small class="text-warning"><i class="fas fa-exclamation-triangle"></i> ${stockWarning}</small>` : ''}
+                    </td>
                     <td class="text-center">${item.quantity}</td>
                     <td class="text-end">${this.formatCurrency(item.price)}</td>
                     <td class="text-end">${this.formatCurrency(itemTotal)}</td>
@@ -473,15 +713,34 @@ class OMSManager extends BaseManager {
 
         return `
             <div class="modal fade" id="orderPreviewModal" tabindex="-1">
-                <div class="modal-dialog modal-lg">
+                <div class="modal-dialog modal-xl">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title">Aperçu de la commande</h5>
+                            <h5 class="modal-title">
+                                <i class="fas fa-eye"></i> Aperçu de la commande
+                            </h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">
-                            <table class="table">
-                                <thead>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>Informations client</h6>
+                                    ${customerInfo}
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>Informations de livraison</h6>
+                                    <div class="mb-3">
+                                        <strong>Date souhaitée:</strong> ${deliveryDate ? new Date(deliveryDate).toLocaleDateString('fr-FR') : 'Non spécifiée'}<br>
+                                        <strong>Adresse:</strong> ${deliveryAddress || 'Non spécifiée'}
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            ${notes ? `<div class="alert alert-info"><strong>Instructions client:</strong> ${notes}</div>` : ''}
+                            
+                            <h6>Articles commandés</h6>
+                            <table class="table table-bordered">
+                                <thead class="table-light">
                                     <tr>
                                         <th>Produit</th>
                                         <th class="text-center">Quantité</th>
@@ -506,14 +765,19 @@ class OMSManager extends BaseManager {
                                         <td class="text-end">${this.formatCurrency(taxAmount)}</td>
                                     </tr>
                                     <tr class="table-primary">
-                                        <td colspan="3" class="text-end"><strong>Total:</strong></td>
+                                        <td colspan="3" class="text-end"><strong>Total général:</strong></td>
                                         <td class="text-end"><strong>${this.formatCurrency(total)}</strong></td>
                                     </tr>
                                 </tfoot>
                             </table>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fas fa-times"></i> Fermer
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="window.print()">
+                                <i class="fas fa-print"></i> Imprimer
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -528,13 +792,61 @@ class OMSManager extends BaseManager {
         console.log('=== OMS Order State Debug ===');
         console.log('Order Items:', this.orderItems);
         console.log('Selected Customer:', this.selectedCustomer);
-        console.log('Products Data:', this.products);
+        console.log('Products Data:', this.products.length, 'products loaded');
         console.log('Shipping Config:', this.shippingConfig);
         
         const subtotal = this.orderItems.reduce((sum, item) => sum + (item.quantity * item.price), 0);
         console.log('Calculated Subtotal:', subtotal);
         console.log('Calculated Shipping:', this.calculateShippingCost(subtotal));
         console.log('Calculated Tax:', this.calculateTaxAmount(subtotal));
+        
+        // Vérifications de stock
+        const stockIssues = this.orderItems.filter(item => 
+            item.quantity > item.product.available_stock && !item.product.backorder_allowed
+        );
+        console.log('Stock Issues:', stockIssues);
+        
+        // État du DOM
+        console.log('DOM Elements Check:');
+        console.log('- Order form:', !!document.getElementById('orderForm'));
+        console.log('- Customer select:', !!document.getElementById('customer_id'));
+        console.log('- Product search:', !!document.getElementById('product-search-oms'));
+        console.log('- Order items container:', !!document.getElementById('order-items-container'));
+        console.log('- Order summary:', !!document.getElementById('order-summary-oms'));
+    }
+
+    /**
+     * Validation de la commande avant soumission
+     */
+    validateOrder() {
+        const errors = [];
+
+        // Vérifier le client
+        if (!document.getElementById('customer_id')?.value) {
+            errors.push('Veuillez sélectionner un client');
+        }
+
+        // Vérifier les produits
+        if (this.orderItems.length === 0) {
+            errors.push('Veuillez ajouter au moins un produit à la commande');
+        }
+
+        // Vérifier les stocks
+        const stockIssues = this.orderItems.filter(item => 
+            item.quantity > item.product.available_stock && !item.product.backorder_allowed
+        );
+
+        if (stockIssues.length > 0) {
+            errors.push(`Stock insuffisant pour: ${stockIssues.map(item => item.product.name).join(', ')}`);
+        }
+
+        // Vérifier les quantités
+        const invalidQuantities = this.orderItems.filter(item => item.quantity < 1);
+        if (invalidQuantities.length > 0) {
+            errors.push('Toutes les quantités doivent être supérieures à 0');
+        }
+
+        return errors;
     }
 
     /**
@@ -544,59 +856,172 @@ class OMSManager extends BaseManager {
         const form = document.getElementById('orderForm');
         if (!form) return;
 
+        // Validation personnalisée
+        const validationErrors = this.validateOrder();
+        if (validationErrors.length > 0) {
+            this.showNotification(validationErrors.join('<br>'), 'error');
+            return;
+        }
+
+        // Validation du formulaire HTML5
         if (!this.validateForm(form)) {
             this.showNotification('Veuillez corriger les erreurs du formulaire', 'error');
             return;
         }
 
-        if (this.orderItems.length === 0) {
-            this.showNotification('Veuillez ajouter des produits à la commande', 'warning');
+        // Confirmation pour les commandes avec backorder
+        const backorderItems = this.orderItems.filter(item => 
+            item.quantity > item.product.available_stock && item.product.backorder_allowed
+        );
+
+        if (backorderItems.length > 0) {
+            const backorderMessage = backorderItems.map(item => 
+                `${item.product.name}: ${item.quantity - item.product.available_stock} en backorder`
+            ).join('\n');
+
+            if (!confirm(`Cette commande contient des articles en backorder:\n\n${backorderMessage}\n\nConfirmer la commande ?`)) {
+                return;
+            }
+        }
+
+        // Construire le payload JSON au lieu de manipuler le formulaire
+        const formData = new FormData(form);
+        const payload = {
+            customer_id: formData.get('customer_id'),
+            delivery_date: formData.get('delivery_date'),
+            billing_address: formData.get('billing_address'),
+            delivery_address: formData.get('delivery_address'),
+            notes: formData.get('notes'),
+            customer_notes: formData.get('customer_notes'),
+            urgent: formData.get('urgent') ? 1 : 0,
+            order_items: this.orderItems.map(item => ({
+                product_id: item.product_id,
+                quantity: item.quantity,
+                price: item.price
+            })),
+            _token: form.querySelector('input[name="_token"]').value
+        };
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        try {
+            // Désactiver le bouton de soumission
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Création...';
+            }
+
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': payload._token
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const responseData = await response.json();
+
+            if (response.ok) {
+                this.showNotification(responseData.message || 'Commande créée avec succès!', 'success');
+                this.removeFromStorage('oms_order_draft');
+                if (responseData.redirect_url) {
+                    window.location.href = responseData.redirect_url;
+                }
+            } else {
+                let errorMessage = responseData.message || 'Une erreur est survenue.';
+                if (responseData.errors) {
+                    errorMessage += '<br>' + Object.values(responseData.errors).flat().join('<br>');
+                }
+                this.showNotification(errorMessage, 'error');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Créer la commande';
+                }
+            }
+        } catch (error) {
+            this.debug('Order submission failed', error);
+            this.showNotification('Erreur de communication avec le serveur.', 'error');
+            
+            // Réactiver le bouton
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Créer la commande';
+            }
+        }
+    }
+
+    /**
+     * Exporte la commande en JSON
+     */
+    exportOrderData() {
+        const orderData = {
+            customer: this.selectedCustomer,
+            delivery_date: document.getElementById('delivery_date')?.value,
+            delivery_address: document.getElementById('delivery_address')?.value,
+            billing_address: document.getElementById('billing_address')?.value,
+            notes: document.getElementById('notes')?.value,
+            customer_notes: document.getElementById('customer_notes')?.value,
+            urgent: document.getElementById('urgent')?.checked,
+            items: this.orderItems,
+            summary: {
+                subtotal: this.orderItems.reduce((sum, item) => sum + (item.quantity * item.price), 0),
+                shipping: this.calculateShippingCost(this.orderItems.reduce((sum, item) => sum + (item.quantity * item.price), 0)),
+                tax: this.calculateTaxAmount(this.orderItems.reduce((sum, item) => sum + (item.quantity * item.price), 0)),
+                total: 0 // Sera calculé
+            },
+            created_at: new Date().toISOString()
+        };
+
+        orderData.summary.total = orderData.summary.subtotal + orderData.summary.shipping + orderData.summary.tax;
+
+        // Créer et télécharger le fichier
+        const blob = new Blob([JSON.stringify(orderData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `commande-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        this.showNotification('Commande exportée avec succès', 'success');
+    }
+
+    /**
+     * Réinitialise la commande
+     */
+    resetOrder() {
+        if (this.orderItems.length > 0 && !confirm('Êtes-vous sûr de vouloir effacer tous les articles de la commande ?')) {
             return;
         }
 
-        // Ajouter les données des articles au formulaire
-        this.addOrderItemsToForm(form);
-
-        try {
-            this.showNotification('Création de la commande en cours...', 'info');
-            form.submit();
-        } catch (error) {
-            this.debug('Order submission failed', error);
-            this.showNotification('Erreur lors de la création de la commande', 'error');
+        this.orderItems = [];
+        this.selectedCustomer = null;
+        
+        // Réinitialiser le formulaire
+        const form = document.getElementById('orderForm');
+        if (form) {
+            form.reset();
+            // Remettre la date de livraison par défaut
+            const deliveryDate = document.getElementById('delivery_date');
+            if (deliveryDate) {
+                const defaultDate = new Date();
+                defaultDate.setDate(defaultDate.getDate() + 3);
+                deliveryDate.value = defaultDate.toISOString().split('T')[0];
+            }
         }
-    }
 
-    /**
-     * Ajoute les articles de commande au formulaire
-     */
-    addOrderItemsToForm(form) {
-        // Supprimer les anciens champs s'ils existent
-        form.querySelectorAll('[name^="order_items"]').forEach(input => input.remove());
-
-        // Ajouter les nouveaux champs
-        this.orderItems.forEach((item, index) => {
-            const fields = [
-                ['product_id', item.product_id],
-                ['quantity', item.quantity],
-                ['price', item.price]
-            ];
-
-            fields.forEach(([field, value]) => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = `order_items[${index}][${field}]`;
-                input.value = value;
-                form.appendChild(input);
-            });
-        });
-    }
-
-    /**
-     * Affiche la recherche avancée
-     */
-    showAdvancedSearch() {
-        // Implémentation de la recherche avancée (modal avec filtres)
-        this.showNotification('Fonctionnalité de recherche avancée à implémenter', 'info');
+        this.renderOrderItems();
+        this.updateOrderSummary();
+        this.clearSearchResults();
+        this.checkStockAlerts();
+        
+        // Supprimer le brouillon
+        this.removeFromStorage('oms_order_draft');
+        
+        this.showNotification('Commande réinitialisée', 'info');
     }
 }
 
