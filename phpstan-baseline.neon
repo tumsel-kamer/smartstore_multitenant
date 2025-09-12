@@ -1,0 +1,2341 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Console/Commands/CreateAdminUser.php
+
+		-
+			message: '#^Call to an undefined method App\\Services\\DashboardService\:\:getDashboardMetrics\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Console/Commands/DashboardCommand.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''App\\\\Models\\\\Product'' and ''factory'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Console/Commands/DashboardCommand.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Console/Commands/SmartStoreIntegrityCheck.php
+
+		-
+			message: '#^While loop condition is always true\.$#'
+			identifier: while.alwaysTrue
+			count: 1
+			path: app/Console/Commands/SmartStoreMonitor.php
+
+		-
+			message: '#^Class App\\Models\\Customer referenced with incorrect case\: app\\Models\\Customer\.$#'
+			identifier: class.nameCase
+			count: 2
+			path: app/Events/CustomerStatusChanged.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Exports/UsersExport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Exports/UsersExport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Exports/UsersExport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$last_login_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Exports/UsersExport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Exports/UsersExport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Helpers/helpers.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/BlockedIpController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$items\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$product_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$quantity_returned\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Order\>\:\:\$returns\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$items\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\Order\:\:returns\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Relation ''items'' is not found in App\\Models\\Order model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/ReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getActiveUsersCount\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getCriticalActions\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getDeviceTypes\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getFailedAttempts\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getGeographicalAccess\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getSecurityIncidents\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getTopAccessedResources\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Controllers\\Admin\\SecurityAuditController\:\:getTotalSessions\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 5
+			path: app/Http/Controllers/Admin/SecurityAuditController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/UserController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/UserController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$email_verified_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/UserController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/UserController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/UserController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$barcode\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$category_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 8
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$stock_entry_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Api/ProductSearchController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with \$this\(App\\Http\\Controllers\\Auth\\AuthenticatedSessionController\) and ''hasTooManyLoginAtte…'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Http/Controllers/Auth/AuthenticatedSessionController.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(App\\Http\\Controllers\\Auth\\AuthenticatedSessionController\) and ''redirectTo'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Http/Controllers/Auth/AuthenticatedSessionController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Auth/ConfirmablePasswordController.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: app/Http/Controllers/Auth/ConfirmablePasswordController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Auth/ConfirmablePasswordController.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: app/Http/Controllers/Auth/EmailVerificationNotificationController.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: app/Http/Controllers/Auth/EmailVerificationPromptController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Auth/EmailVerificationPromptController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Auth/NewPasswordController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Auth/PasswordResetLinkController.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 2
+			path: app/Http/Controllers/Auth/VerifyEmailController.php
+
+		-
+			message: '#^Parameter \#1 \$user of class Illuminate\\Auth\\Events\\Verified constructor expects Illuminate\\Contracts\\Auth\\MustVerifyEmail, App\\Models\\User\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Auth/VerifyEmailController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankAccount\:\:\$deposits\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankAccountController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankAccount\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/BankAccountController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankAccount\:\:\$current_balance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankAccount\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\BankAccount\>\:\:\$current_balance\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankAccount\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\BankAccount\>\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankDeposit\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankDeposit\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\BankDeposit\>\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankDeposit\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\BankDeposit\>\:\:\$bank_account_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankDeposit\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\BankDeposit\>\:\:\$proof_document\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int\<1, 999\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Relation ''bankAccount'' is not found in App\\Models\\BankDeposit model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Relation ''depositor'' is not found in App\\Models\\BankDeposit model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Relation ''verifier'' is not found in App\\Models\\BankDeposit model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/BankDepositController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankDeposit\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankDeposit\:\:\$deposit_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankReconciliation\:\:\$is_editable\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankReconciliation\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$transaction_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$imported_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\BankAccount\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\BankAccount\>\:\:reconciliations\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\BankReconciliation\:\:getStatistics\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\BankReconciliation\:\:reconciliationDeposits\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Call to an undefined static method App\\Models\\BankReconciliation\:\:completed\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 4
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Relation ''bankAccount'' is not found in App\\Models\\BankReconciliation model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Relation ''customer'' is not found in App\\Models\\BankDeposit model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Relation ''reconciledBy'' is not found in App\\Models\\BankReconciliation model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Relation ''reconciliationDeposits'' is not found in App\\Models\\BankDeposit model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Relation ''sale'' is not found in App\\Models\\BankDeposit model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/BankReconciliationController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Http/Controllers/BankReportController.php
+
+		-
+			message: '#^Relation ''account'' is not found in App\\Models\\BankReconciliation model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/BankReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$customer_code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$interaction_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Customer\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/CustomerController.php
+
+		-
+			message: '#^Relation ''assignedTo'' is not found in App\\Models\\Customer model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/CustomerController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerDocument\:\:\$customer_id\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/CustomerDocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerDocument\:\:\$file_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/CustomerDocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerDocument\:\:\$file_path\.$#'
+			identifier: property.notFound
+			count: 6
+			path: app/Http/Controllers/CustomerDocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerDocument\:\:\$mime_type\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/CustomerDocumentController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/CustomerDocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerInteraction\:\:\$customer_id\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$interaction_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$priority\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$subject\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 4
+			path: app/Http/Controllers/CustomerInteractionController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Document\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Document\:\:\$formatted_size\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Document\:\:\$original_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Document\:\:\$path\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Document\:\:\$type_label\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Document\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\User\:\:documents\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/DocumentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ExpenseCategory\:\:\$budget_limit\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/ExpenseCategoryController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ExpenseCategory\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/ExpenseCategoryController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$expenseCategory\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$expense_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$proof_document\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ExpenseCategory\:\:\$budget_limit\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ExpenseCategory\:\:\$expenses\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Expense\>\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Relation ''expenseCategory'' is not found in App\\Models\\Expense model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Relation ''expenses'' is not found in App\\Models\\ExpenseCategory model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/ExpenseController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/HomeController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/InventoryMovementController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$order_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$shipping_cost\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Order\>\:\:\$cancellation_reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Order\>\:\:\$cancelled_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Order\>\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to protected property Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Order\>\:\:\$items\.$#'
+			identifier: property.protected
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Product\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Relation ''customer'' is not found in App\\Models\\Order model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Relation ''items'' is not found in App\\Models\\Order model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$customer\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$products\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$total_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$order_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$quantity_returned\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\Order\:\:products\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\Order\:\:returns\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\Order\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Order\>\:\:products\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: mixed$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 10
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Relation ''customer'' is not found in App\\Models\\Order model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Relation ''products'' is not found in App\\Models\\Order model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/OrderReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/ProductController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/ProductController.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\Product\:\:saleItems\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/ProductController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$email_verified_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/ProfileController.php
+
+		-
+			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/RolePermissionController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$barcode\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SaleController\:\:generateReceipt\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SaleController\:\:getTopSellingProducts\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Product\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 2
+			path: app/Http/Controllers/SaleController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Customer\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$barcode\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$selling_price\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$unit_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$sale_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$sale_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_discount_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_sales\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_subtotal\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SaleController\:\:exportPdf\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SaleController\:\:generateReceipt\(\) should return Illuminate\\Http\\Response but returns Illuminate\\Http\\RedirectResponse\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Product\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 2
+			path: app/Http/Controllers/SaleController_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleItem\:\:\$product_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleItem\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleItem\:\:\$unit_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\SaleReturn\>\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\SaleReturn\>\:\:\$quantity_returned\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\SaleReturn\>\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Sale\>\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Sale\>\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Access to protected property App\\Models\\Sale\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Sale\>\:\:\$items\.$#'
+			identifier: property.protected
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Relation ''processedBy'' is not found in App\\Models\\SaleReturn model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Relation ''product'' is not found in App\\Models\\SaleReturn model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Relation ''sale'' is not found in App\\Models\\SaleReturn model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Relation ''saleItem'' is not found in App\\Models\\SaleReturn model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/SaleReturnController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Contracts\\Session\\Session\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Middleware/AuditAccess.php
+
+		-
+			message: '#^Parameter \#1 \$name of static method Illuminate\\Support\\Facades\\Auth\:\:guard\(\) expects string\|null, array\<string\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Middleware/Authenticate.php
+
+		-
+			message: '#^Parameter \#1 \$name of static method Illuminate\\Support\\Facades\\Auth\:\:shouldUse\(\) expects string, array\<string\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Middleware/Authenticate.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Sale\>\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/CheckResourcePermission.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Middleware/CriticalActionMonitor.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$store\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/InjectTheme.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>theme" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Middleware/InjectTheme.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/RoleBasedRateLimit.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/StoreOrderRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/StoreOrderRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/StoreSaleRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/StoreSaleRequest.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/StoreSaleReturnRequest.php
+
+		-
+			message: '#^Access to protected property App\\Models\\Sale\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Sale\>\:\:\$items\.$#'
+			identifier: property.protected
+			count: 1
+			path: app/Http/Requests/StoreSaleReturnRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Requests/UpdateSaleReturnStatusRequest.php
+
+		-
+			message: '#^If condition is always true\.$#'
+			identifier: if.alwaysTrue
+			count: 1
+			path: app/Http/Requests/UpdateSaleReturnStatusRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Listeners/LogSaleReturnApproval.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\:\:\$sale_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Listeners/LogSaleReturnApproval.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Activity\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Activity.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\Activity\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/Activity.php
+
+		-
+			message: '#^PHPDoc type array of property App\\Models\\AuditLog\:\:\$timestamps is not covariant with PHPDoc type bool of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$timestamps\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/AuditLog.php
+
+		-
+			message: '#^Property App\\Models\\AuditLog\:\:\$timestamps \(array\) does not accept default value of type false\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: app/Models/AuditLog.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankAccount\:\:\$current_balance\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/BankAccount.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankReconciliationDeposit\:\:\$reconciled_amount\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$is_matched\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$transaction_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$imported_records\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$matched_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$total_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Method App\\Models\\BankStatementImport\:\:getMatchRateAttribute\(\) should return int but returns float\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Method App\\Models\\BankStatementImport\:\:getProgressPercentageAttribute\(\) should return int but returns float\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/BankStatement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankReconciliationDeposit\:\:\$reconciled_amount\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$imported_records\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$matched_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$total_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^Method App\\Models\\BankStatementImport\:\:getMatchRateAttribute\(\) should return int but returns float\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^Method App\\Models\\BankStatementImport\:\:getProgressPercentageAttribute\(\) should return int but returns float\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/BankStatementImport.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\BlockedIp\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/BlockedIp.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\Category\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/Category.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$city\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$company_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$country\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$credit_limit\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$current_balance\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$customer_code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$last_interaction\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$last_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$postal_code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Method App\\Models\\Customer\:\:createWithRelations\(\) should return static\(App\\Models\\Customer\) but returns App\\Models\\Customer\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Models/Customer.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerContact\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/CustomerContact.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerContact\:\:\$last_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/CustomerContact.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerDocument\:\:\$file_size\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/CustomerDocument.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerInteraction\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/CustomerInteraction.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CustomerInteraction\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/CustomerInteraction.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\Document\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/Document.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Expense.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$expense_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Expense.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Expense\:\:\$proof_document\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Expense.php
+
+		-
+			message: '#^Relation ''expenseCategory'' is not found in App\\Models\\Expense model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Models/Expense.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Expense.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ExpenseCategory\:\:\$budget_limit\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/ExpenseCategory.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\InventoryMovement\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/InventoryMovement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Order.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$order_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Order.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$payment_status\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Order.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Order.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Order.php
+
+		-
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Models/Order.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/OrderReturn.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$quantity_returned\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/OrderReturn.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$reason\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/OrderReturn.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\OrderReturn\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Models/OrderReturn.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$selling_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/OrderReturn.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\Product\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/Product.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$discount_percent\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$subtotal\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Parameter \#1 \$string of function str_pad expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/SaleReturn.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$hidden is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$hidden\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Observers/CustomerObserver.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Observers/CustomerObserver.php
+
+		-
+			message: '#^Call to an undefined static method App\\Models\\Activity\:\:createCustomerActivity\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 2
+			path: app/Observers/CustomerObserver.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Observers/ModelAuditObserver.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Contracts\\Session\\Session\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Observers/ModelAuditObserver.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Routing\\Route\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Observers/ModelAuditObserver.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$low_stock_threshold\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Observers/ProductObserver.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Observers/ProductObserver.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Observers/ProductObserver.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SaleReturn\:\:\$formatted_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Observers/SaleReturnObserver.php
+
+		-
+			message: '#^Call to an undefined static method App\\Models\\Activity\:\:createReturnActivity\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: app/Observers/SaleReturnObserver.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$assigned_to\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Policies/CustomerPolicy.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\Customer\>\:\:filter\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Repositories/CustomerRepository.php
+
+		-
+			message: '#^Relation ''assignedTo'' is not found in App\\Models\\Customer model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Repositories/CustomerRepository.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$bank_account_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$transaction_date\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatement\:\:\$transaction_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$batch_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$error_message\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$imported_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$matched_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\BankStatementImport\:\:\$total_records\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Dead catch \- Exception is never thrown in the try block\.$#'
+			identifier: catch.neverThrown
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Relation ''reconciliationDeposits'' is not found in App\\Models\\BankDeposit model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/BankStatementImportService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$order_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 3
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Parameter \#1 \$array of function usort contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function usort contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Relation ''customer'' is not found in App\\Models\\Order model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Services/DashboardService copy.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$total_sold\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$total_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 6
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Relation ''customer'' is not found in App\\Models\\Order model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Services/DashboardService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$items\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/InventoryService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/InventoryService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/InventoryService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/OrderService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:items\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/OrderService.php
+
+		-
+			message: '#^Method App\\Services\\OrderService\:\:createOrder\(\) should return App\\Models\\Order but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/OrderService.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Services/PermissionService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\Sale\:\:calculateTotal\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Services/SaleService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SalesService_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Sale\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SalesService_backup.php
+
+		-
+			message: '#^Call to an undefined method App\\Models\\Sale\:\:calculateTotal\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/SalesService_backup.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$action\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$action_count\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$attempts\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$ip_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$ip_count\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$user_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Called ''count'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 2
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\AuditLog\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 3
+			path: app/Services/SecurityAuditService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$permissions\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SmartStoreRBACService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/SmartStoreRBACService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Services/UserService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Services/UserService.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 3
+			path: app/Services/smartstore.php
+
+		-
+			message: '#^Trait App\\Traits\\DashboardStatsTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Traits/DashboardStatsTrait.php
+
+		-
+			message: '#^Trait EnumHelpers is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Traits/EnumHelpers.php

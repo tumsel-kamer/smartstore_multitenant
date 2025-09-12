@@ -235,7 +235,7 @@
 <!-- Scripts OMS -->
 <script>
 // Configuration des produits pour OMS avec informations étendues
-window.productsDataOMS = {!! json_encode($products->map(function($product) {
+window.productsDataOMS = @json($products->map(function($product) {
     return [
         'id' => $product->id,
         'name' => $product->name,
@@ -248,7 +248,7 @@ window.productsDataOMS = {!! json_encode($products->map(function($product) {
         'lead_time_days' => intval($product->lead_time_days ?? 0),
         'supplier_id' => $product->supplier_id ?? null,
     ];
-})) !!};
+}));
 
 
 // Configuration des frais de livraison -->
