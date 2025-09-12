@@ -11,6 +11,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rules\Enum;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 
@@ -102,93 +103,90 @@ class OrderController extends Controller
     /**
      * Store a newly created order in storage.
      */
-    public function store(Request $request)
-    {
-        $request->validate([
+    public function store(Request $request) {
+        $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
-            'items.*.unit_price' => 'required|numeric|min:0',
-            'shipping_address' => 'required|string',
-            'payment_method' => 'required|string',
-            'shipping_cost' => 'nullable|numeric|min:0',
-            'apply_tax' => 'nullable|boolean',
-            'tax_rate' => 'nullable|numeric|min:0|max:100',
-            'notes' => 'nullable|string',
+            'delivery_date' => 'nullable|date',
+            'billing_address' => 'nullable|string|max:1000',
+            'delivery_address' => 'nullable|string|max:1000',
+            'notes' => 'nullable|string|max:2000',
+            'customer_notes' => 'nullable|string|max:2000',
+            'urgent' => 'nullable|boolean',
+            'order_items' => 'required|array|min:1',
+            'order_items.*.product_id' => 'required|exists:products,id',
+            'order_items.*.quantity' => 'required|integer|min:1',
+            'order_items.*.price' => 'required|numeric|min:0',
         ]);
 
         try {
-            // Déterminer le taux de TVA
-            $taxRate = 0;
-            if ($request->apply_tax) {
-                $taxRate = $request->tax_rate ?? config('app.tax_rate', 19.25);
-            }
-
-            // Créer la commande
-            $order = Order::create([
-                'customer_id' => $request->customer_id,
-                'order_number' => $this->generateOrderNumber(),
-                'status' => 'pending',
-                'payment_status' => 'pending',
-                'payment_method' => $request->payment_method,
-                'shipping_address' => $request->shipping_address,
-                'notes' => $request->notes,
-                'subtotal' => 0,
-                'tax_rate' => $taxRate,
-                'tax_amount' => 0,
-                'shipping_cost' => $request->shipping_cost ?? 0,
-                'total_amount' => 0,
-                'created_by' => Auth::id(),
-            ]);
-
-            $subtotal = 0;
-
-            // Ajouter les items à la commande
-            foreach ($request->items as $item) {
-                $product = Product::findOrFail($item['product_id']);
-                
-                // Vérifier la disponibilité du stock
-                if ($product->quantity < $item['quantity']) {
-                    throw new \Exception("Stock insuffisant pour le produit: {$product->name}");
+            $order = DB::transaction(function () use ($validated) {
+                $subtotal = 0;
+                foreach ($validated['order_items'] as $itemData) {
+                    $subtotal += $itemData['price'] * $itemData['quantity'];
                 }
 
-                $unitPrice = $item['unit_price'];
-                $totalPrice = $unitPrice * $item['quantity'];
-                $subtotal += $totalPrice;
+                // You can implement more complex shipping/tax logic here
+                $shippingCost = $subtotal > 50000 ? 0 : 2500; // Example logic
+                $taxRate = config('app.tax_rate', 19.25);
+                $taxAmount = $subtotal * ($taxRate / 100);
+                $totalAmount = $subtotal + $shippingCost + $taxAmount;
 
-                // Créer l'item de commande
-                $order->items()->create([
-                    'product_id' => $product->id,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $unitPrice,
-                    'total_price' => $totalPrice,
+                $order = Order::create([
+                    'customer_id' => $validated['customer_id'],
+                    'order_number' => $this->generateOrderNumber(),
+                    'status' => OrderStatusEnum::PENDING->value,
+                    'payment_status' => 'pending',
+                    'payment_method' => 'invoice', // Default for OMS
+                    'shipping_address' => $validated['delivery_address'],
+                    'billing_address' => $validated['billing_address'],
+                    'notes' => $validated['notes'],
+                    'customer_notes' => $validated['customer_notes'],
+                    'subtotal' => $subtotal,
+                    'tax_rate' => $taxRate,
+                    'tax_amount' => $taxAmount,
+                    'shipping_cost' => $shippingCost,
+                    'total_amount' => $totalAmount,
+                    'created_by' => Auth::id(),
+                    'is_urgent' => $validated['urgent'] ?? false,
                 ]);
 
-                // Décrémenter le stock
-                $product->decrement('quantity', $item['quantity']);
-            }
+                foreach ($validated['order_items'] as $itemData) {
+                    $product = Product::find($itemData['product_id']);
+                    $quantityToReserve = $itemData['quantity'];
 
-            // Calculer les totaux
-            $taxAmount = ($subtotal * $taxRate) / 100;
-            $totalAmount = $subtotal + $taxAmount + $order->shipping_cost;
+                    if ($product->available_stock < $quantityToReserve && !$product->backorder_allowed) {
+                        throw new \Exception("Stock insuffisant pour le produit: {$product->name}");
+                    }
 
-            // Mettre à jour la commande avec les totaux
-            $order->update([
-                'subtotal' => $subtotal,
-                'tax_amount' => $taxAmount,
-                'total_amount' => $totalAmount,
+                    $order->items()->create([
+                        'product_id' => $itemData['product_id'],
+                        'quantity' => $itemData['quantity'],
+                        'unit_price' => $itemData['price'],
+                        'total_price' => $itemData['price'] * $itemData['quantity'],
+                    ]);
+
+                    // Here you would typically call a service to handle stock reservation
+                    // For simplicity, we'll just decrement stock for now.
+                    $product->decrement('quantity', $quantityToReserve);
+                }
+
+                return $order;
+            });
+
+            return response()->json([
+                'message' => 'Commande créée avec succès!',
+                'redirect_url' => route('orders.show', $order->id)
             ]);
 
-            return redirect()
-                ->route('orders.show', $order->id)
-                ->with('success', 'Commande créée avec succès !');
-
         } catch (\Exception $e) {
-            return redirect()
-                ->back()
-                ->withInput()
-                ->with('error', 'Erreur lors de la création de la commande: ' . $e->getMessage());
+            Log::error('Erreur création commande OMS: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+                'request' => $request->all()
+            ]);
+
+            return response()->json([
+                'message' => 'Erreur lors de la création de la commande: ' . $e->getMessage()
+            ], 500);
         }
     }
 

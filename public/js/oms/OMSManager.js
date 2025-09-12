@@ -123,52 +123,77 @@ class OMSManager extends BaseManager {
      * Affiche les résultats de recherche
      */
     displaySearchResults(products, container) {
+        container.innerHTML = ''; // Vider les résultats précédents
+
         if (products.length === 0) {
-            container.innerHTML = '<div class="alert alert-info">Aucun produit trouvé</div>';
+            const noResultsDiv = document.createElement('div');
+            noResultsDiv.className = 'alert alert-info';
+            noResultsDiv.textContent = 'Aucun produit trouvé';
+            container.appendChild(noResultsDiv);
             return;
         }
 
-        const htmlParts = ['<div class="list-group">'];
-        products.forEach(product => {
-            const stockStatus = this.getStockStatus(product);
-            const stockBadge = this.getStockBadge(product);
-            
-            // CORRECTION: La logique de disponibilité
-            // Un produit est disponible si :
-            // 1. Il a du stock disponible OU
-            // 2. Il n'a pas de stock mais le backorder est autorisé
-            const isAvailable = product.available_stock > 0 || product.backorder_allowed;
-            const isDisabled = !isAvailable;
-            
-            htmlParts.push(`
-                <div class="list-group-item list-group-item-action ${isDisabled ? 'list-group-item-light' : ''}" 
-                    data-product-id="${product.id}">
-                    <div class="d-flex w-100 justify-content-between align-items-center">
-                        <div class="flex-grow-1">
-                            <h6 class="mb-1">${product.name}</h6>
-                            <p class="mb-1 text-muted small">
-                                Réf: ${product.reference || 'N/A'} | 
-                                Prix: ${this.formatCurrency(product.price)}
-                            </p>
-                            <small class="text-muted">${stockStatus}</small>
-                            ${product.lead_time_days > 0 ? `<br><small class="text-info">Délai de livraison: ${product.lead_time_days} jours</small>` : ''}
-                        </div>
-                        <div class="text-end">
-                            ${stockBadge}
-                            <button type="button" 
-                                    class="btn ${isDisabled ? 'btn-secondary' : 'btn-primary'} btn-sm ms-2" 
-                                    ${isDisabled ? 'disabled' : ''}
-                                    onclick="window.omsManager.addProductToOrder(${product.id})">
-                                <i class="fas fa-plus"></i> ${isDisabled ? 'Indisponible' : 'Ajouter'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `);
-        });
-        htmlParts.push('</div>');
+        const listGroup = document.createElement('div');
+        listGroup.className = 'list-group';
 
-        container.innerHTML = htmlParts.join('');
+        products.forEach(product => {
+            const itemElement = this.createSearchResultItem(product);
+            listGroup.appendChild(itemElement);
+        });
+
+        container.appendChild(listGroup);
+    }
+
+    /**
+     * Crée un élément DOM pour un résultat de recherche de produit.
+     * @param {object} product - L'objet produit.
+     * @returns {HTMLElement} L'élément de résultat de recherche.
+     */
+    createSearchResultItem(product) {
+        const stockStatus = this.getStockStatus(product);
+        const stockBadge = this.getStockBadge(product);
+        const isAvailable = product.available_stock > 0 || product.backorder_allowed;
+        const isDisabled = !isAvailable;
+
+        const itemElement = document.createElement('div');
+        itemElement.className = `list-group-item list-group-item-action ${isDisabled ? 'list-group-item-light' : ''}`;
+        itemElement.dataset.productId = product.id;
+
+        const mainDiv = document.createElement('div');
+        mainDiv.className = 'd-flex w-100 justify-content-between align-items-center';
+
+        const infoDiv = document.createElement('div');
+        infoDiv.className = 'flex-grow-1';
+        infoDiv.innerHTML = `
+            <h6 class="mb-1">${product.name}</h6>
+            <p class="mb-1 text-muted small">
+                Réf: ${product.reference || 'N/A'} | 
+                Prix: ${this.formatCurrency(product.price)}
+            </p>
+            <small class="text-muted">${stockStatus}</small>
+            ${product.lead_time_days > 0 ? `<br><small class="text-info">Délai de livraison: ${product.lead_time_days} jours</small>` : ''}
+        `;
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'text-end';
+        actionsDiv.innerHTML = stockBadge; // Ajoute le badge de stock
+
+        const addButton = document.createElement('button');
+        addButton.type = 'button';
+        addButton.className = `btn ${isDisabled ? 'btn-secondary' : 'btn-primary'} btn-sm ms-2`;
+        addButton.disabled = isDisabled;
+        addButton.innerHTML = `<i class="fas fa-plus"></i> ${isDisabled ? 'Indisponible' : 'Ajouter'}`;
+        addButton.addEventListener('click', (e) => {
+            e.stopPropagation(); // Empêche d'autres clics sur l'élément parent
+            this.addProductToOrder(product.id);
+        });
+
+        actionsDiv.appendChild(addButton);
+        mainDiv.appendChild(infoDiv);
+        mainDiv.appendChild(actionsDiv);
+        itemElement.appendChild(mainDiv);
+
+        return itemElement;
     }
 
     /**
@@ -236,77 +261,91 @@ class OMSManager extends BaseManager {
 }
 
     /**
-     * Affiche les articles de la commande
+     * Affiche les articles de la commande en utilisant la manipulation du DOM.
      */
     renderOrderItems() {
         const container = document.getElementById('order-items-container');
         if (!container) return;
 
+        // Vider le conteneur
+        container.innerHTML = '';
+
         if (this.orderItems.length === 0) {
-            container.innerHTML = `
-                <div class="alert alert-info">
-                    <i class="fas fa-info-circle"></i> Utilisez la recherche ci-dessus pour ajouter des produits à votre commande.
-                    <br><small class="text-muted">Les produits en rupture de stock peuvent être commandés en backorder si autorisé.</small>
-                </div>
+            const emptyMessageDiv = document.createElement('div');
+            emptyMessageDiv.className = 'alert alert-info';
+            emptyMessageDiv.innerHTML = `
+                <i class="fas fa-info-circle"></i> Utilisez la recherche ci-dessus pour ajouter des produits à votre commande.
+                <br><small class="text-muted">Les produits en rupture de stock peuvent être commandés en backorder si autorisé.</small>
             `;
+            container.appendChild(emptyMessageDiv);
             return;
         }
 
-        let html = '<div class="table-responsive"><table class="table table-bordered">';
-        html += `
-            <thead class="table-light">
-                <tr>
-                    <th>Produit</th>
-                    <th class="text-center">Prix unitaire</th>
-                    <th class="text-center">Quantité</th>
-                    <th class="text-center">Sous-total</th>
-                    <th class="text-center">Stock</th>
-                    <th class="text-center">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-        `);
+        // Créer la structure de la table
+        const tableWrapper = document.createElement('div');
+        tableWrapper.className = 'table-responsive';
+
+        const table = document.createElement('table');
+        table.className = 'table table-bordered';
+
+        const thead = document.createElement('thead');
+        thead.className = 'table-light';
+        thead.innerHTML = `
+            <tr>
+                <th>Produit</th>
+                <th class="text-center">Prix unitaire</th>
+                <th class="text-center">Quantité</th>
+                <th class="text-center">Sous-total</th>
+                <th class="text-center">Stock</th>
+                <th class="text-center">Actions</th>
+            </tr>
+        `;
+
+        const tbody = document.createElement('tbody');
 
         this.orderItems.forEach((item, index) => {
             const subtotal = item.quantity * item.price;
             const stockBadge = this.getStockBadge(item.product);
             const stockWarning = this.getStockWarning(item);
 
-            html += `
-                <tr ${stockWarning ? 'class="table-warning"' : ''}>
-                    <td>
-                        <strong>${item.product.name}</strong><br>
-                        <small class="text-muted">Réf: ${item.product.reference || 'N/A'}</small>
-                        ${stockWarning ? `<br><small class="text-warning">${stockWarning}</small>` : ''}
-                    </td>
-                    <td class="text-center">${this.formatCurrency(item.price)}</td>
-                    <td class="text-center">
-                        <div class="input-group input-group-sm" style="width: 130px; margin: 0 auto;">
-                            <button type="button" class="btn btn-outline-secondary" 
-                                    onclick="window.omsManager.updateQuantity(${index}, ${item.quantity - 1})"
-                                    ${item.quantity <= 1 ? 'disabled' : ''}>-</button>
-                            <input type="number" class="form-control text-center" 
-                                   value="${item.quantity}" min="1"
-                                   onchange="window.omsManager.updateQuantity(${index}, this.value)">
-                            <button type="button" class="btn btn-outline-secondary" 
-                                    onclick="window.omsManager.updateQuantity(${index}, ${item.quantity + 1})">+</button>
-                        </div>
-                    </td>
-                    <td class="text-center fw-bold">${this.formatCurrency(subtotal)}</td>
-                    <td class="text-center">${stockBadge}</td>
-                    <td class="text-center">
-                        <button type="button" class="btn btn-danger btn-sm" 
-                                onclick="window.omsManager.removeOrderItem(${index})"
-                                title="Supprimer cet article">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `);
+            const row = tbody.insertRow();
+            if (stockWarning) {
+                row.className = 'table-warning';
+            }
+
+            // Cellule Produit
+            row.insertCell().innerHTML = `
+                <strong>${item.product.name}</strong><br>
+                <small class="text-muted">Réf: ${item.product.reference || 'N/A'}</small>
+                ${stockWarning ? `<br><small class="text-warning">${stockWarning}</small>` : ''}
+            `;
+
+            // Cellule Prix Unitaire
+            row.insertCell().outerHTML = `<td class="text-center">${this.formatCurrency(item.price)}</td>`;
+
+            // Cellule Quantité
+            const cellQuantity = row.insertCell();
+            cellQuantity.className = 'text-center';
+            const quantityGroup = this.createQuantityControl(item, index);
+            cellQuantity.appendChild(quantityGroup);
+
+            // Cellule Sous-total
+            row.insertCell().outerHTML = `<td class="text-center fw-bold">${this.formatCurrency(subtotal)}</td>`;
+
+            // Cellule Stock
+            row.insertCell().outerHTML = `<td class="text-center">${stockBadge}</td>`;
+
+            // Cellule Actions
+            const cellActions = row.insertCell();
+            cellActions.className = 'text-center';
+            const btnDelete = this.createDeleteButton(index);
+            cellActions.appendChild(btnDelete);
         });
 
-        html += '</tbody></table></div>';
-        container.innerHTML = html;
+        table.appendChild(thead);
+        table.appendChild(tbody);
+        tableWrapper.appendChild(table);
+        container.appendChild(tableWrapper);
     }
 
     /**
@@ -322,6 +361,57 @@ class OMSManager extends BaseManager {
             }
         }
         return null;
+    }
+
+    /**
+     * Crée les contrôles de quantité pour une ligne d'article.
+     * @param {object} item - L'article de commande.
+     * @param {number} index - L'index de l'article.
+     * @returns {HTMLElement} Le groupe d'éléments de contrôle.
+     */
+    createQuantityControl(item, index) {
+        const quantityGroup = document.createElement('div');
+        quantityGroup.className = 'input-group input-group-sm';
+        quantityGroup.style.width = '130px';
+        quantityGroup.style.margin = '0 auto';
+
+        const btnMinus = document.createElement('button');
+        btnMinus.type = 'button';
+        btnMinus.className = 'btn btn-outline-secondary';
+        btnMinus.textContent = '-';
+        btnMinus.disabled = item.quantity <= 1;
+        btnMinus.addEventListener('click', () => this.updateQuantity(index, item.quantity - 1));
+
+        const inputQty = document.createElement('input');
+        inputQty.type = 'number';
+        inputQty.className = 'form-control text-center';
+        inputQty.value = item.quantity;
+        inputQty.min = '1';
+        inputQty.addEventListener('change', (e) => this.updateQuantity(index, e.target.value));
+
+        const btnPlus = document.createElement('button');
+        btnPlus.type = 'button';
+        btnPlus.className = 'btn btn-outline-secondary';
+        btnPlus.textContent = '+';
+        btnPlus.addEventListener('click', () => this.updateQuantity(index, item.quantity + 1));
+
+        quantityGroup.append(btnMinus, inputQty, btnPlus);
+        return quantityGroup;
+    }
+
+    /**
+     * Crée le bouton de suppression pour une ligne d'article.
+     * @param {number} index - L'index de l'article.
+     * @returns {HTMLElement} Le bouton de suppression.
+     */
+    createDeleteButton(index) {
+        const btnDelete = document.createElement('button');
+        btnDelete.type = 'button';
+        btnDelete.className = 'btn btn-danger btn-sm';
+        btnDelete.title = 'Supprimer cet article';
+        btnDelete.innerHTML = '<i class="fas fa-trash"></i>';
+        btnDelete.addEventListener('click', () => this.removeOrderItem(index));
+        return btnDelete;
     }
 
     /**
@@ -583,23 +673,39 @@ class OMSManager extends BaseManager {
     /**
      * Sauvegarde le brouillon de commande
      */
-    saveOrderDraft() {
-        const draftData = {
-            customer_id: document.getElementById('customer_id')?.value,
-            delivery_address: document.getElementById('delivery_address')?.value,
-            billing_address: document.getElementById('billing_address')?.value,
-            delivery_date: document.getElementById('delivery_date')?.value,
-            notes: document.getElementById('notes')?.value,
-            customer_notes: document.getElementById('customer_notes')?.value,
-            urgent: document.getElementById('urgent')?.checked,
-            order_items: this.orderItems,
-            timestamp: new Date().toISOString()
-        };
+    saveOrderDraft(showNotification = true) {
+        if (this.orderItems.length === 0) {
+            if (showNotification) {
+                this.showNotification('Aucun article à sauvegarder en brouillon.', 'warning');
+            }
+            return;
+        }
 
-        if (this.saveToStorage('oms_order_draft', draftData)) {
-            this.showNotification('Brouillon sauvegardé avec succès', 'success');
-        } else {
-            this.showNotification('Erreur lors de la sauvegarde', 'error');
+        try {
+            const draftData = {
+                id: Date.now(), // Unique ID for the draft
+                customer_id: document.getElementById('customer_id')?.value,
+                delivery_address: document.getElementById('delivery_address')?.value,
+                billing_address: document.getElementById('billing_address')?.value,
+                delivery_date: document.getElementById('delivery_date')?.value,
+                notes: document.getElementById('notes')?.value,
+                customer_notes: document.getElementById('customer_notes')?.value,
+                urgent: document.getElementById('urgent')?.checked,
+                order_items: this.orderItems,
+                timestamp: new Date().toISOString()
+            };
+
+            let drafts = this.loadFromStorage('oms_order_drafts') || [];
+            drafts.push(draftData);
+
+            // Keep only the last 10 drafts
+            if (drafts.length > 10) drafts.shift();
+
+            this.saveToStorage('oms_order_drafts', drafts);
+            if (showNotification) this.showNotification('Brouillon sauvegardé avec succès', 'success');
+        } catch (error) {
+            if (showNotification) this.showNotification('Erreur lors de la sauvegarde du brouillon.', 'error');
+            this.debug('Draft save error:', error);
         }
     }
 
@@ -607,46 +713,101 @@ class OMSManager extends BaseManager {
      * Charge le brouillon de commande
      */
     loadDraftOrder() {
-        const draftData = this.loadFromStorage('oms_order_draft');
-        if (!draftData) return;
-
-        // Confirmation avant restauration
-        if (!confirm('Un brouillon de commande a été trouvé. Voulez-vous le restaurer ?')) {
-            return;
+        // This method is now intended to be called when the page loads to check for an auto-saved draft.
+        // The main loading is handled by loadDraftById from the modal.
+        const drafts = this.loadFromStorage('oms_order_drafts');
+        if (drafts && drafts.length > 0) {
+            this.debug(`Found ${drafts.length} drafts in localStorage.`);
         }
+    }
 
-        // Restaurer les champs du formulaire
-        if (draftData.customer_id) {
-            const customerSelect = document.getElementById('customer_id');
-            if (customerSelect) {
-                customerSelect.value = draftData.customer_id;
-                this.handleCustomerChange(draftData.customer_id);
+    /**
+     * Loads a specific draft by its ID.
+     * @param {number} draftId The ID of the draft to load.
+     */
+    loadDraftById(draftId) {
+        try {
+            const drafts = this.loadFromStorage('oms_order_drafts') || [];
+            const draftToLoad = drafts.find(d => d.id === draftId);
+
+            if (!draftToLoad) {
+                this.showNotification('Brouillon introuvable.', 'error');
+                return;
             }
-        }
 
-        // Restaurer les autres champs
-        const fields = ['delivery_address', 'billing_address', 'delivery_date', 'notes', 'customer_notes'];
-        fields.forEach(field => {
-            const element = document.getElementById(field);
-            if (element && draftData[field]) {
-                element.value = draftData[field];
+            if (this.orderItems.length > 0 && !confirm('Restaurer ce brouillon remplacera la commande actuelle. Continuer ?')) {
+                return;
             }
-        });
 
-        if (draftData.urgent) {
-            const urgentCheckbox = document.getElementById('urgent');
-            if (urgentCheckbox) urgentCheckbox.checked = true;
-        }
+            // Restore form fields
+            this.setInputValue('customer_id', draftToLoad.customer_id);
+            this.setInputValue('delivery_address', draftToLoad.delivery_address);
+            this.setInputValue('billing_address', draftToLoad.billing_address);
+            this.setInputValue('delivery_date', draftToLoad.delivery_date);
+            this.setInputValue('notes', draftToLoad.notes);
+            this.setInputValue('customer_notes', draftToLoad.customer_notes);
+            this.setInputValue('urgent', draftToLoad.urgent, 'checked');
 
-        // Restaurer les articles de la commande
-        if (draftData.order_items && Array.isArray(draftData.order_items)) {
-            this.orderItems = draftData.order_items;
+            // Restore order items
+            this.orderItems = draftToLoad.order_items || [];
             this.renderOrderItems();
             this.updateOrderSummary();
             this.checkStockAlerts();
-        }
 
-        this.showNotification('Brouillon restauré avec succès', 'success');
+            this.showNotification('Brouillon restauré avec succès.', 'success');
+        } catch (error) {
+            this.showNotification('Erreur lors de la restauration du brouillon.', 'error');
+            this.debug('Draft load error:', error);
+        }
+    }
+
+    /**
+     * Helper to set input values.
+     * @param {string} id The element ID.
+     * @param {*} value The value to set.
+     * @param {string} property The property to set (e.g., 'value', 'checked').
+     */
+    setInputValue(id, value, property = 'value') {
+        const element = document.getElementById(id);
+        if (element && value !== undefined && value !== null) {
+            element[property] = value;
+        }
+    }
+
+    /**
+     * Deletes a specific draft by its ID.
+     * @param {number} draftId The ID of the draft to delete.
+     */
+    deleteDraftById(draftId) {
+        try {
+            let drafts = this.loadFromStorage('oms_order_drafts') || [];
+            const updatedDrafts = drafts.filter(d => d.id !== draftId);
+            this.saveToStorage('oms_order_drafts', updatedDrafts);
+            this.showNotification('Brouillon supprimé.', 'info');
+        } catch (error) {
+            this.showNotification('Erreur lors de la suppression du brouillon.', 'error');
+            this.debug('Draft delete error:', error);
+        }
+    }
+
+    /**
+     * Gets all saved drafts.
+     * @returns {Array} An array of draft objects.
+     */
+    getDrafts() {
+        return this.loadFromStorage('oms_order_drafts') || [];
+    }
+
+    /**
+     * Gets customer name by ID from the select options.
+     * @param {string|number} customerId
+     * @returns {string}
+     */
+    getCustomerNameById(customerId) {
+        if (!customerId) return 'Client non spécifié';
+        const customerSelect = document.getElementById('customer_id');
+        const option = customerSelect?.querySelector(`option[value="${customerId}"]`);
+        return option ? option.textContent.trim() : 'Client inconnu';
     }
 
     /**
@@ -990,6 +1151,15 @@ class OMSManager extends BaseManager {
     }
 
     /**
+     * Placeholder for a potentially deprecated or old method call.
+     * The error "can't access property 'debugProductAvailability'" suggests this might be called somewhere.
+     */
+    debugProductAvailability() {
+        console.warn('The method `debugProductAvailability` was called, but it is deprecated or unknown. Please check your custom scripts. Use `debugOrderState()` for debugging.');
+        this.debugOrderState(); // Call the existing debug method as a fallback.
+    }
+
+    /**
      * Réinitialise la commande
      */
     resetOrder() {
@@ -1025,11 +1195,32 @@ class OMSManager extends BaseManager {
     }
 }
 
-// Initialisation automatique quand le DOM est prêt
-document.addEventListener('DOMContentLoaded', function() {
-    if (typeof window.omsManager === 'undefined') {
-        window.omsManager = new OMSManager();
-        window.omsManager.debugMode = true; // Activer le debug en développement
-        window.omsManager.init();
+function initializeOmsManager() {
+    // Only initialize on the order creation page, which has the orderForm
+    if (!document.getElementById('orderForm')) {
+        return;
     }
-});
+
+    if (typeof OMSManager === 'undefined') {
+        console.error('OMSManager class is not defined. Check if oms/OMSManager.js is loaded.');
+        return;
+    }
+
+    if (typeof window.omsManager === 'undefined') {
+        try {
+            window.omsManager = new OMSManager();
+            window.omsManager.debugMode = true;
+            window.omsManager.init();
+            console.log('OMSManager initialized successfully.');
+        } catch (error) {
+            console.error('Failed to initialize OMSManager:', error);
+        }
+    }
+}
+
+// Initialisation automatique quand le DOM est prêt ou déjà prêt
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeOmsManager);
+} else {
+    initializeOmsManager();
+}
