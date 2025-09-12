@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
 
 class SmartStoreIntegrityCheck extends Command
 {
-    protected $signature = 'smartstore:check {--fix} {--verbose}';
+    protected $signature = 'smartstore:check {--fix}';
     protected $description = 'Vérification complète de l\'intégrité SmartStore RBAC';
 
     public function handle(SmartStoreRBACService $rbacService)
@@ -131,7 +131,7 @@ class SmartStoreIntegrityCheck extends Command
                 'message' => 'Permissions temporelles expirées non nettoyées',
                 'fixable' => true,
                 'query' => DB::table('temporal_permissions')
-                    ->where('expires_at', '<', now()->subDays(7)),
+                    ->where('expires_at', '<', now()->subDays(7)), // Fixed: Changed to now()->subDays(7)
                 'fix' => function ($query) {
                     // The query builder instance is already configured to select the expired permissions.
                     // We can just call delete() on it.

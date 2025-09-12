@@ -23,6 +23,12 @@ return [
     'security' => [
         'suspicious_activity_threshold' => 10,
         'log_permission_checks' => env('SMARTSTORE_LOG_CHECKS', false),
+        'protected_roles' => [
+            'super-admin',
+            'Administrateur',
+            'Gérant',
+            'Comptable',
+        ],
     ],
 
     'rules' => [

@@ -93,7 +93,7 @@
                     <li><a class="dropdown-item" href="{{ route('expenses.export.pdf') }}"><i class="fas fa-file-pdf me-2"></i>Exporter PDF</a></li>
                 </x-nav-dropdown>
 
-                @can('gerer-utilisateurs')
+                @can('gerer-utilisateurs-systeme')
                 <x-nav-dropdown title="Administration" icon="fa-cogs" :routes="['admin.*']">
                     <li><a class="dropdown-item" href="{{ route('admin.users.index') }}"><i class="fas fa-users me-2"></i>Liste des utilisateurs</a></li>
                     <li><a class="dropdown-item" href="{{ route('admin.roles.index') }}"><i class="fas fa-user-shield me-2"></i>Rôles & Permissions</a></li>

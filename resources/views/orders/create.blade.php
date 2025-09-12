@@ -235,27 +235,27 @@
 <!-- Scripts OMS -->
 <script>
 // Configuration des produits pour OMS avec informations étendues
-window.productsDataOMS = @json($products->map(function($product) {
+window.productsDataOMS = {!! json_encode($products->map(function($product) {
     return [
         'id' => $product->id,
         'name' => $product->name,
-        'reference' => $product->reference,
-        'price' => $product->price,
-        'current_stock' => $product->current_stock,
-        'reserved_stock' => $product->reserved_stock,
-        'available_stock' => $product->available_stock,
-        'backorder_allowed' => $product->backorder_allowed,
-        'lead_time_days' => $product->lead_time_days,
-        'supplier_id' => $product->supplier_id,
-        'category' => $product->category->name ?? null
+        'reference' => $product->reference ?? '',
+        'price' => floatval($product->price ?? 0),
+        'current_stock' => intval($product->current_stock ?? 0),
+        'reserved_stock' => intval($product->reserved_stock ?? 0),
+        'available_stock' => intval($product->available_stock ?? 0),
+        'backorder_allowed' => boolval($product->backorder_allowed ?? false),
+        'lead_time_days' => intval($product->lead_time_days ?? 0),
+        'supplier_id' => $product->supplier_id ?? null,
     ];
-}));
+})) !!};
 
-// Configuration des frais de livraison
+
+// Configuration des frais de livraison -->
 window.shippingConfig = @json($shippingConfig ?? []);
 </script>
 @endsection
-
+ 
 @push('scripts')
 <!-- Chargement des scripts OMS -->
 <script src="{{ asset('js/core/BaseManager.js') }}"></script>

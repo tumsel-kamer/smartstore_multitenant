@@ -19,8 +19,8 @@ class UserController extends Controller
 {
     public function __construct()
     {
-        // Permissions can be checked here or in the route file
-        $this->middleware('can:gerer-utilisateurs');
+        // La permission est 'gerer-utilisateurs-systeme' comme défini dans le seeder
+        $this->middleware('can:gerer-utilisateurs-systeme');
     }
 
     /**
@@ -156,7 +156,7 @@ class UserController extends Controller
     public function destroy(User $user): RedirectResponse
     {
         // Prevent deleting the currently logged-in user
-        if (isset($user->id) && $user->id === auth()->id()) {
+        if (auth()->id() === $user->id) {
             return redirect()->route('admin.users.index')->with('error', 'Vous ne pouvez pas supprimer votre propre compte.');
         }
 

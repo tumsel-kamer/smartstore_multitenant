@@ -16,7 +16,6 @@ class SmartStoreCommand extends Command
                             {--fix : Tente de réparer automatiquement les problèmes (pour diagnostic, check).}
                             {--export : Exporte les statistiques (pour stats).}
                             {--period=30 : Période en jours pour les statistiques (pour stats).}
-                            {--verbose : Affiche des informations détaillées (pour check).}
                             {--alerts : Vérifie et affiche les alertes (pour monitor).}
                             {--live : Active le monitoring en temps réel (pour monitor).}
                             {--auto : Exécute la maintenance complète (pour maintenance).}

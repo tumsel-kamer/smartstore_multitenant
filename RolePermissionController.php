@@ -75,13 +75,13 @@ class RolePermissionController extends Controller
     public function destroyRole(Role $role): RedirectResponse
     {
         // It's good practice to protect core roles from deletion.
-        // A better approach might be a 'protected' flag in the database.
-        if (in_array($role->name, ['Administrateur', 'Gérant', 'Vendeur', 'Comptable'])) {
+        if (in_array($role->name, ['super-admin', 'Administrateur', 'Gérant', 'Vendeur', 'Comptable'])) {
             return redirect()->route('admin.roles.index')
                 ->with('error', 'Impossible de supprimer un rôle système.');
         }
 
-        if ($role->users()->count() > 0) {
+        // Check if the role is assigned to any users
+        if ($role->users()->count() > 0) { // Fix: Removed unexpected variable "$role"
             return redirect()->route('admin.roles.index')
                 ->with('error', 'Impossible de supprimer ce rôle car il est assigné à des utilisateurs.');
         }

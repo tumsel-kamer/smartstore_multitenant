@@ -1,0 +1,17 @@
+includes:
+    - ./vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app/
+
+    # Le niveau d'analyse (0 = le plus laxiste, 9 = le plus strict)
+    # Commencez avec un niveau comme 5 et augmentez progressivement.
+    level: 5
+
+    # Exclure des fichiers ou des messages d'erreur spécifiques si nécessaire
+    # excludePaths:
+    #     - ./*/*/FileToExclude.php
+
+    # ignoreErrors:
+    #     - '#PHPDoc tag @var for variable \$user is missing\.#'

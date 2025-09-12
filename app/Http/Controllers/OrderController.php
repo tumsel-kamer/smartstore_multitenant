@@ -11,6 +11,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rules\Enum;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 
 class OrderController extends Controller
@@ -214,6 +215,51 @@ class OrderController extends Controller
         }
 
         return $prefix . '-' . $year . $month . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Search for products for the order creation screen.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function searchProducts(Request $request)
+    {
+        try {
+            $request->validate([
+                'q' => 'sometimes|string|min:1|max:255',
+            ]);
+
+            $query = trim($request->get('q', ''));
+
+            $products = Product::query();
+            
+            if ($query) {
+                $products->where(function($q) use ($query) {
+                    $q->where('name', 'LIKE', "%{$query}%")
+                      ->orWhere('code', 'LIKE', "%{$query}%")
+                      ->orWhere('barcode', 'LIKE', "%{$query}%");
+                });
+            }
+
+            $results = $products
+                ->limit(20)
+                ->get(['id', 'name', 'code', 'price', 'quantity'])
+                ->map(function ($product) {
+                    return [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'sku' => $product->code,
+                        'price' => (float) ($product->price ?? 0),
+                        'quantity' => (int) ($product->quantity ?? 0),
+                    ];
+                });
+            
+            return response()->json($results);
+        } catch (\Exception $e) {
+            Log::error('Erreur recherche produits OMS: ' . $e->getMessage());
+            return response()->json([], 500);
+        }
     }
 
     /**

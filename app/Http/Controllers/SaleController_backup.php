@@ -15,6 +15,7 @@ use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Manages Point-of-Sale (POS) transactions.
@@ -81,14 +82,13 @@ public function create(Request $request)
         try {
             $this->saleService->createSale($request->validated());
 
-            return redirect()->route('sales.index')
-                ->with('success', 'Vente enregistrée avec succès');
-
+            return redirect()->route('sales.index')->with('success', 'Vente enregistrée avec succès');
+        } catch (\Throwable $e) {
             Log::error('Erreur création vente: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
                 'request' => $request->all()
             ]);
-            
+
             return back()
                 ->withInput()
                 ->with('error', 'Erreur lors de la création de la vente: ' . $e->getMessage());

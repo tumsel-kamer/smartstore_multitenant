@@ -273,6 +273,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('orders')->name('orders.')->group(function () {
         // Special routes
         Route::get('export', [OrderController::class, 'export'])->name('export');
+        Route::get('search-products', [OrderController::class, 'searchProducts'])->name('search-products');
         Route::get('{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('details');
 
         // Order actions
