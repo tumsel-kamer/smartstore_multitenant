@@ -28,7 +28,7 @@ class AuthServiceProvider extends ServiceProvider
         // Add this block to grant all permissions to superadmins
         Gate::before(function ($user, $ability) {
             // Make sure your role check method is correct (e.g., hasRole, isSuperAdmin, etc.)
-            if ($user->hasRole('superadmin')) {
+            if ($user->hasRole('super-admin')) {
                 return true;
             }
         });

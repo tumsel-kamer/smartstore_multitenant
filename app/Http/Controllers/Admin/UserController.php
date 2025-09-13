@@ -19,8 +19,12 @@ class UserController extends Controller
 {
     public function __construct()
     {
-        // La permission est 'gerer-utilisateurs-systeme' comme défini dans le seeder
-        $this->middleware('can:gerer-utilisateurs-systeme');
+        // Utilisation de permissions granulaires pour un contrôle plus fin
+        $this->middleware('can:voir-utilisateurs')->only(['index', 'show', 'export']);
+        $this->middleware('can:creer-utilisateurs')->only(['create', 'store']);
+        $this->middleware('can:modifier-utilisateurs')->only(['edit', 'update', 'toggleStatus', 'toggleEmailVerification']);
+        $this->middleware('can:supprimer-utilisateurs')->only('destroy');
+        $this->middleware('can:gerer-roles-permissions')->only(['index', 'show', 'edit', 'update']); // Pour la gestion des rôles dans la vue
     }
 
     /**

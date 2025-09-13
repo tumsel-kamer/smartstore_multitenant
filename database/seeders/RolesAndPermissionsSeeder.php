@@ -27,6 +27,7 @@ class RolesAndPermissionsSeeder extends Seeder
             // Rôles & Utilisateurs
             'gerer-roles-permissions',
             'voir-utilisateurs', 'creer-utilisateurs', 'modifier-utilisateurs', 'supprimer-utilisateurs',
+            'gerer-utilisateurs-systeme', // Permission manquante pour le menu admin
 
             // Produits & Catégories
             'voir-produits', 'creer-produits', 'modifier-produits', 'supprimer-produits',
@@ -73,6 +74,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $managerRole = Role::firstOrCreate(['name' => 'gerant', 'guard_name' => 'web']);
         $managerRole->syncPermissions([
             'acceder-dashboard',
+            'gerer-utilisateurs-systeme', // Donner l'accès au menu
             'voir-utilisateurs', 'creer-utilisateurs', 'modifier-utilisateurs',
             'voir-produits', 'creer-produits', 'modifier-produits', 'supprimer-produits',
             'gerer-categories',
@@ -113,10 +115,5 @@ class RolesAndPermissionsSeeder extends Seeder
         // Assigner le rôle Super-Admin
         $superAdminUser->assignRole($superAdminRole);
         $this->command->info('Utilisateur Super-Admin créé et rôle assigné.');
-
-        // Définir une Gate pour que le Super-Admin outrepasse toutes les permissions
-        Gate::before(function ($user, $ability) {
-            return $user->hasRole('super-admin') ? true : null;
-        });
     }
 }
