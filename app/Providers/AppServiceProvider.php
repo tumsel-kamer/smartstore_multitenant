@@ -66,23 +66,23 @@ class AppServiceProvider extends ServiceProvider
             CustomerFormComposer::class
         );
 
-        // Directive Blade pour formater les devises
-        Blade::directive('currency', function ($amount) {
-            return "<?php echo format_currency($amount); ?>";
+        // Directive Blade pour formater les montants
+        \Blade::directive('currency', function ($expression) {
+            return "<?php echo format_currency($expression); ?>";
         });
-
-        // Directive pour afficher juste le symbole de devise
-        Blade::directive('currencySymbol', function () {
-            return "<?php echo config('app_settings.currency_symbol', 'FCFA'); ?>";
+        
+        // Directive pour le symbole seul
+        \Blade::directive('currencySymbol', function () {
+            return "<?php echo currency_symbol(); ?>";
         });
 
         // Register custom Blade directive for currency formatting
-        Blade::directive('fcfa', function ($expression) {
+        \Blade::directive('fcfa', function ($expression) {
             return "<?php echo number_format((float)($expression), 0, '.', ' ') . ' FCFA'; ?>";
         });
         
         // Alternative directive for amounts without currency symbol
-        Blade::directive('amount', function ($expression) {
+        \Blade::directive('amount', function ($expression) {
             return "<?php echo number_format((float)($expression), 0, '.', ' '); ?>";
         });
     }

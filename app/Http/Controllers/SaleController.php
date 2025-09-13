@@ -25,6 +25,23 @@ class SaleController extends Controller
     public function __construct(SaleService $saleService)
     {
         $this->saleService = $saleService;
+        $this->middleware('auth');
+
+        // Appliquer les permissions granulaires par action
+        $this->middleware('can:voir-ventes')->only(['index', 'show', 'generateReceipt']);
+        $this->middleware('can:creer-ventes')->only(['create', 'store', 'searchProducts']);
+        $this->middleware('can:modifier-ventes')->only(['edit', 'update']);
+        $this->middleware('can:supprimer-ventes')->only('destroy');
+        // La permission 'gerer-ventes' peut être utilisée pour des actions globales si nécessaire
+        // ou pour donner un accès complet à un rôle.
+    }
+
+    /**
+     * Obtenir la permission nécessaire selon l'action
+     */
+    private function getPermissionForAction($action): string
+    {
+        // Cette méthode n'est plus nécessaire
     }
 
     /**

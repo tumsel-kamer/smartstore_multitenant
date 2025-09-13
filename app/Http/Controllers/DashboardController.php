@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\DashboardService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -21,6 +22,7 @@ class DashboardController extends Controller
      */
     public function __construct(DashboardService $dashboardService)
     {
+        $this->middleware('auth');
         $this->dashboardService = $dashboardService;
     }
 
@@ -32,21 +34,23 @@ class DashboardController extends Controller
     public function __invoke(): View
     {
         $data = [];
+        $user = Auth::user();
         $usingFallbackData = false;
 
         try {
             // Attempt to get the fresh, cached data from the service.
-            $data = $this->dashboardService->getDashboardData();
+            $data = $this->dashboardService->getDashboardData($user);
         } catch (Throwable $e) {
             // If any error occurs (e.g., database timeout), log it and set a flag.
-            Log::error('DashboardService failed: ' . $e->getMessage());
+            Log::error('DashboardService failed for user ' . $user->id, ['exception' => $e]);
             $usingFallbackData = true;
             
             // Get minimal data for fallback
-            $data = $this->getFallbackData();
+            $data = $this->dashboardService->getFallbackData($user);
         }
 
         return view('dashboard.index', [
+            'user' => $user,
             ...$data, // Spread the fetched data into individual variables for the view
             'isCachedData' => $usingFallbackData, // Let the view know if data is missing
         ]);

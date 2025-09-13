@@ -109,7 +109,7 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('categories', CategoryController::class)->middleware('can:gerer-produits');
 
     // === SALES MANAGEMENT ===
-    Route::prefix('sales')->name('sales.')->middleware('can:gerer-ventes')->group(function () {
+    Route::prefix('sales')->name('sales.')->group(function () {
         // Special routes
         Route::get('{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('receipt');
         Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
@@ -143,23 +143,19 @@ Route::middleware(['auth'])->group(function () {
 
         // Standard CRUD routes
         Route::get('/', [SaleController::class, 'index'])
-            ->name('index')
-            ->middleware('can:gerer-ventes,voir');
+            ->name('index');
         Route::get('create', [SaleController::class, 'create'])
-            ->name('create')
-            ->middleware('can:creer-ventes');
+            ->name('create');
         Route::post('/', [SaleController::class, 'store'])
             ->name('store')
-            ->middleware(['can:creer-ventes', 'audit.access:sale_creation']);
+            ->middleware('audit.access:sale_creation');
         Route::get('{sale}', [SaleController::class, 'show'])
-            ->name('show')
-            ->middleware(['ownership:Sale,user_id,voir-ventes']);
+            ->name('show');
         Route::get('{sale}/edit', [SaleController::class, 'edit'])
-            ->name('edit')
-            ->middleware('can:modifier-ventes');
+            ->name('edit');
         Route::put('{sale}', [SaleController::class, 'update'])
             ->name('update')
-            ->middleware(['ownership:Sale,user_id,modifier-ventes', 'time.permission:modifier-ventes,24', 'audit.access:sale_modification']);
+            ->middleware(['ownership:Sale,user_id', 'time.permission:modifier-ventes,24', 'audit.access:sale_modification']);
         Route::delete('{sale}', [SaleController::class, 'destroy'])
             ->name('destroy')
             ->middleware(['ownership:Sale,user_id,supprimer-ventes', 'critical.action.monitor:delete']);
@@ -476,7 +472,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])
             ->name('orders.details');
     });
-});
+
+}); // <-- This closing brace was missing!
 
 // === GUEST AUTHENTICATION ROUTES ===
 Route::middleware(['guest'])->group(function () {

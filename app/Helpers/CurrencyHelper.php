@@ -1,63 +1,54 @@
 <?php
-// Create this file: app/Helpers/CurrencyHelper.php
 
 namespace App\Helpers;
 
 class CurrencyHelper
 {
-    const CURRENCY_SYMBOL = 'FCFA';
-    const CURRENCY_CODE = 'XAF';
-    
     /**
-     * Format amount with FCFA currency
-     * @param float|int $amount
-     * @param bool $showSymbol
-     * @return string
+     * Formate un montant avec la devise configurée
      */
-    public static function format($amount, $showSymbol = true)
+    public static function format($amount, $currency = null)
     {
-        $formattedAmount = number_format((float)$amount, 0, '.', ' ');
-        
-        return $showSymbol ? $formattedAmount . ' ' . self::CURRENCY_SYMBOL : $formattedAmount;
+        $currency = $currency ?? config('currency.default');
+        $currencyConfig = config("currency.currencies.{$currency}");
+
+        if (!$currencyConfig) {
+            return number_format($amount, 2) . ' €'; // Fallback
+        }
+
+        $formattedAmount = number_format(
+            $amount,
+            $currencyConfig['precision'],
+            $currencyConfig['decimal_separator'],
+            $currencyConfig['thousand_separator']
+        );
+
+        return $currencyConfig['symbol_placement'] === 'before' 
+            ? $currencyConfig['symbol'] . ' ' . $formattedAmount
+            : $formattedAmount . ' ' . $currencyConfig['symbol'];
     }
-    
+
     /**
-     * Format amount for JavaScript/JSON
-     * @param float|int $amount
-     * @return string
+     * Retourne le symbole de la devise
      */
-    public static function formatJs($amount)
+    public static function symbol($currency = null)
     {
-        return number_format((float)$amount, 0, '.', '');
+        $currency = $currency ?? config('currency.default');
+        return config("currency.currencies.{$currency}.symbol", 'FCFA');
     }
-    
-    /**
-     * Get currency symbol
-     * @return string
-     */
-    public static function symbol()
+}
+
+// Fonction helper globale
+if (!function_exists('format_currency')) {
+    function format_currency($amount, $currency = null)
     {
-        return self::CURRENCY_SYMBOL;
+        return CurrencyHelper::format($amount, $currency);
     }
-    
-    /**
-     * Get currency code
-     * @return string
-     */
-    public static function code()
+}
+
+if (!function_exists('currency_symbol')) {
+    function currency_symbol($currency = null)
     {
-        return self::CURRENCY_CODE;
-    }
-    
-    /**
-     * Parse amount from formatted string
-     * @param string $formattedAmount
-     * @return float
-     */
-    public static function parse($formattedAmount)
-    {
-        // Remove currency symbol and spaces
-        $cleaned = str_replace([self::CURRENCY_SYMBOL, ' ', ','], '', $formattedAmount);
-        return (float) $cleaned;
+        return CurrencyHelper::symbol($currency);
     }
 }

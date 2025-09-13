@@ -226,11 +226,11 @@ class OMSManager extends BaseManager {
      * Ajoute un produit à la commande
      */
     addProductToOrder(productId) {
-    const product = this.products.find(p => p.id === productId);
-    if (!product) {
-        this.showNotification('Produit introuvable', 'error');
-        return;
-    }
+        const product = this.products.find(p => p.id === productId);
+        if (!product) {
+            this.showNotification('Produit introuvable', 'error');
+            return;
+        }
 
     // CORRECTION: Vérifier la disponibilité de manière cohérente
     const isAvailable = product.available_stock > 0 || product.backorder_allowed;
@@ -238,27 +238,31 @@ class OMSManager extends BaseManager {
         this.showNotification('Ce produit n\'est pas disponible', 'error');
         return;
     }
+        
+        const existingItem = this.orderItems.find(item => item.product_id === productId);
+        if (existingItem) {
+            // CORRECTION: Use available_stock for the check, not current_stock
+            if (existingItem.quantity < product.available_stock || product.backorder_allowed) {
+                existingItem.quantity += 1;
+                this.showNotification(`Quantité augmentée pour ${product.name}`, 'info');
+            } else {
+                this.showNotification(`Stock disponible maximum atteint pour ${product.name}`, 'warning');
+            }
+        } else {
+            this.orderItems.push({
+                product_id: productId,
+                product: product,
+                quantity: 1,
+                price: product.price
+            });
+            this.showNotification(`${product.name} ajouté à la commande`, 'success');
+        }
 
-    // Vérifier si le produit est déjà dans la commande
-    const existingItem = this.orderItems.find(item => item.product_id === productId);
-    if (existingItem) {
-        existingItem.quantity += 1;
-        this.showNotification(`Quantité augmentée pour ${product.name}`, 'info');
-    } else {
-        this.orderItems.push({
-            product_id: productId,
-            product: product,
-            quantity: 1,
-            price: product.price
-        });
-        this.showNotification(`${product.name} ajouté à la commande`, 'success');
+        this.renderOrderItems();
+        this.updateOrderSummary();
+        this.clearSearchResults();
+        this.checkStockAlerts();
     }
-
-    this.renderOrderItems();
-    this.updateOrderSummary();
-    this.clearSearchResults();
-    this.checkStockAlerts();
-}
 
     /**
      * Affiche les articles de la commande en utilisant la manipulation du DOM.
@@ -813,137 +817,156 @@ class OMSManager extends BaseManager {
     /**
      * Aperçu de la commande
      */
-    previewOrder() {
+    async previewOrder() {
         if (this.orderItems.length === 0) {
-            this.showNotification('Aucun produit dans la commande', 'warning');
+            Swal.fire({
+                icon: 'warning',
+                title: 'Commande vide',
+                text: 'Veuillez ajouter au moins un produit pour générer un aperçu.',
+            });
             return;
         }
 
-        // Créer une fenêtre d'aperçu (modal)
-        const modalHtml = this.generatePreviewModal();
-        document.body.insertAdjacentHTML('beforeend', modalHtml);
-        
-        const modal = new bootstrap.Modal(document.getElementById('orderPreviewModal'));
-        modal.show();
+        const previewHtml = this.generatePreviewHtml();
 
-        // Supprimer le modal après fermeture
-        document.getElementById('orderPreviewModal').addEventListener('hidden.bs.modal', (e) => {
-            e.target.remove();
+        const result = await Swal.fire({
+            title: '<i class="fas fa-eye"></i> Aperçu de la commande',
+            html: previewHtml,
+            width: '80%',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fas fa-print"></i> Imprimer',
+            cancelButtonText: '<i class="fas fa-times"></i> Fermer',
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#6c757d',
         });
+
+        if (result.isConfirmed) {
+            this.printPreview(previewHtml);
+        }
     }
 
     /**
      * Génère le HTML pour l'aperçu
      */
-    generatePreviewModal() {
+    generatePreviewHtml() {
         const subtotal = this.orderItems.reduce((sum, item) => sum + (item.quantity * item.price), 0);
         const shippingCost = this.calculateShippingCost(subtotal);
         const taxAmount = this.calculateTaxAmount(subtotal);
         const total = subtotal + shippingCost + taxAmount;
 
         const customerInfo = this.selectedCustomer ? `
-            <div class="mb-3">
+            <div class="mb-3 text-start">
                 <strong>Client:</strong> ${this.selectedCustomer.name}<br>
                 <strong>Email:</strong> ${this.selectedCustomer.email || 'N/A'}<br>
                 <strong>Téléphone:</strong> ${this.selectedCustomer.phone || 'N/A'}
             </div>
-        ` : '<div class="alert alert-warning">Aucun client sélectionné</div>';
+        ` : '<div class="alert alert-warning text-start">Aucun client sélectionné</div>';
 
         const deliveryDate = document.getElementById('delivery_date')?.value;
         const deliveryAddress = document.getElementById('delivery_address')?.value;
         const notes = document.getElementById('customer_notes')?.value;
 
-        let itemsHtml = '';
-        this.orderItems.forEach(item => {
+        const itemsHtml = this.orderItems.map(item => {
             const itemTotal = item.quantity * item.price;
             const stockWarning = this.getStockWarning(item);
             
-            itemsHtml += `
+            return `
                 <tr ${stockWarning ? 'class="table-warning"' : ''}>
-                    <td>
+                    <td class="text-start">
                         ${item.product.name}
                         <br><small class="text-muted">Réf: ${item.product.reference || 'N/A'}</small>
                         ${stockWarning ? `<br><small class="text-warning"><i class="fas fa-exclamation-triangle"></i> ${stockWarning}</small>` : ''}
                     </td>
                     <td class="text-center">${item.quantity}</td>
-                    <td class="text-end">${this.formatCurrency(item.price)}</td>
-                    <td class="text-end">${this.formatCurrency(itemTotal)}</td>
+                    <td class="text-end" style="white-space: nowrap;">${this.formatCurrency(item.price)}</td>
+                    <td class="text-end" style="white-space: nowrap;">${this.formatCurrency(itemTotal)}</td>
                 </tr>
             `;
-        });
+        }).join('');
 
         return `
-            <div class="modal fade" id="orderPreviewModal" tabindex="-1">
-                <div class="modal-dialog modal-xl">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">
-                                <i class="fas fa-eye"></i> Aperçu de la commande
-                            </h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <h6>Informations client</h6>
-                                    ${customerInfo}
-                                </div>
-                                <div class="col-md-6">
-                                    <h6>Informations de livraison</h6>
-                                    <div class="mb-3">
-                                        <strong>Date souhaitée:</strong> ${deliveryDate ? new Date(deliveryDate).toLocaleDateString('fr-FR') : 'Non spécifiée'}<br>
-                                        <strong>Adresse:</strong> ${deliveryAddress || 'Non spécifiée'}
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            ${notes ? `<div class="alert alert-info"><strong>Instructions client:</strong> ${notes}</div>` : ''}
-                            
-                            <h6>Articles commandés</h6>
-                            <table class="table table-bordered">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Produit</th>
-                                        <th class="text-center">Quantité</th>
-                                        <th class="text-end">Prix unitaire</th>
-                                        <th class="text-end">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${itemsHtml}
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <td colspan="3" class="text-end"><strong>Sous-total:</strong></td>
-                                        <td class="text-end"><strong>${this.formatCurrency(subtotal)}</strong></td>
-                                    </tr>
-                                    <tr>
-                                        <td colspan="3" class="text-end">Frais de livraison:</td>
-                                        <td class="text-end">${this.formatCurrency(shippingCost)}</td>
-                                    </tr>
-                                    <tr>
-                                        <td colspan="3" class="text-end">TVA:</td>
-                                        <td class="text-end">${this.formatCurrency(taxAmount)}</td>
-                                    </tr>
-                                    <tr class="table-primary">
-                                        <td colspan="3" class="text-end"><strong>Total général:</strong></td>
-                                        <td class="text-end"><strong>${this.formatCurrency(total)}</strong></td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                <i class="fas fa-times"></i> Fermer
-                            </button>
-                            <button type="button" class="btn btn-primary" onclick="window.print()">
-                                <i class="fas fa-print"></i> Imprimer
-                            </button>
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-start">Informations client</h6>
+                        ${customerInfo}
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-start">Informations de livraison</h6>
+                        <div class="mb-3 text-start">
+                            <strong>Date souhaitée:</strong> ${deliveryDate ? new Date(deliveryDate).toLocaleDateString('fr-FR') : 'Non spécifiée'}<br>
+                            <strong>Adresse:</strong> ${deliveryAddress || 'Non spécifiée'}
                         </div>
                     </div>
                 </div>
+                
+                ${notes ? `<div class="alert alert-info text-start"><strong>Instructions client:</strong> ${notes}</div>` : ''}
+                
+                <h6 class="text-start mt-3">Articles commandés</h6>
+                <table class="table table-bordered table-sm">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Produit</th>
+                            <th class="text-center">Qté</th>
+                            <th class="text-end">Prix Unit.</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="text-end"><strong>Sous-total:</strong></td>
+                            <td class="text-end"><strong>${this.formatCurrency(subtotal)}</strong></td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end">Frais de livraison:</td>
+                            <td class="text-end">${this.formatCurrency(shippingCost)}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end">TVA:</td>
+                            <td class="text-end">${this.formatCurrency(taxAmount)}</td>
+                        </tr>
+                        <tr class="table-primary">
+                            <td colspan="3" class="text-end"><strong>Total général:</strong></td>
+                            <td class="text-end"><strong>${this.formatCurrency(total)}</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         `;
+    }
+
+    /**
+     * Ouvre une nouvelle fenêtre pour l'impression de l'aperçu.
+     * @param {string} previewHtml - Le contenu HTML de l'aperçu.
+     */
+    printPreview(previewHtml) {
+        const printWindow = window.open('', '_blank', 'width=800,height=600');
+        printWindow.document.write(`
+            <html>
+                <head>
+                    <title>Aperçu de la commande</title>
+                    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+                    <style>
+                        body { padding: 20px; }
+                        @media print {
+                            .no-print { display: none; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <button class="btn btn-primary no-print" onclick="window.print()">Imprimer</button>
+                    <hr>
+                    ${previewHtml}
+                    <script>
+                        setTimeout(() => window.print(), 500);
+                    </script>
+                </body>
+            </html>
+        `);
+        printWindow.document.close();
     }
 
     /**
@@ -1016,61 +1039,81 @@ class OMSManager extends BaseManager {
     async submitOrder() {
         const form = document.getElementById('orderForm');
         if (!form) return;
-
-        // Validation personnalisée
+    
+        const submitBtn = form.querySelector('button[type="submit"]');
+    
+        // 1. Validation personnalisée
         const validationErrors = this.validateOrder();
         if (validationErrors.length > 0) {
-            this.showNotification(validationErrors.join('<br>'), 'error');
+            Swal.fire({
+                icon: 'error',
+                title: 'Erreurs de validation',
+                html: validationErrors.join('<br>'),
+            });
             return;
         }
-
-        // Validation du formulaire HTML5
+    
+        // 2. Validation du formulaire HTML5
         if (!this.validateForm(form)) {
-            this.showNotification('Veuillez corriger les erreurs du formulaire', 'error');
+            this.showNotification('Veuillez corriger les erreurs dans le formulaire.', 'warning');
             return;
         }
-
-        // Confirmation pour les commandes avec backorder
+    
+        // 3. Confirmation pour les commandes avec backorder
         const backorderItems = this.orderItems.filter(item => 
             item.quantity > item.product.available_stock && item.product.backorder_allowed
         );
-
+    
         if (backorderItems.length > 0) {
             const backorderMessage = backorderItems.map(item => 
                 `${item.product.name}: ${item.quantity - item.product.available_stock} en backorder`
             ).join('\n');
-
-            if (!confirm(`Cette commande contient des articles en backorder:\n\n${backorderMessage}\n\nConfirmer la commande ?`)) {
+    
+            const confirmation = await Swal.fire({
+                title: 'Articles en Backorder',
+                html: `
+                    <p>Cette commande contient des articles qui seront en backorder :</p>
+                    <ul class="text-start">${backorderMessage}</ul>
+                    <p class="mt-3">Voulez-vous confirmer la commande ?</p>
+                `,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Oui, confirmer',
+                cancelButtonText: 'Annuler',
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+            });
+    
+            if (!confirmation.isConfirmed) {
                 return;
             }
         }
-
-        // Construire le payload JSON au lieu de manipuler le formulaire
-        const formData = new FormData(form);
-        const payload = {
-            customer_id: formData.get('customer_id'),
-            delivery_date: formData.get('delivery_date'),
-            billing_address: formData.get('billing_address'),
-            delivery_address: formData.get('delivery_address'),
-            notes: formData.get('notes'),
-            customer_notes: formData.get('customer_notes'),
-            urgent: formData.get('urgent') ? 1 : 0,
-            order_items: this.orderItems.map(item => ({
-                product_id: item.product_id,
-                quantity: item.quantity,
-                price: item.price
-            })),
-            _token: form.querySelector('input[name="_token"]').value
-        };
-
-        const submitBtn = form.querySelector('button[type="submit"]');
+    
+        // 4. Désactiver le bouton et afficher l'état de chargement
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Création en cours...';
+        }
+    
         try {
-            // Désactiver le bouton de soumission
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Création...';
-            }
-
+            // 5. Construire le payload et envoyer la requête
+            const formData = new FormData(form);
+            const payload = {
+                customer_id: formData.get('customer_id'),
+                delivery_date: formData.get('delivery_date'),
+                billing_address: formData.get('billing_address'),
+                delivery_address: formData.get('delivery_address'),
+                notes: formData.get('notes'),
+                customer_notes: formData.get('customer_notes'),
+                urgent: formData.get('urgent') ? 1 : 0,
+                order_items: this.orderItems.map(item => ({
+                    product_id: item.product_id,
+                    quantity: item.quantity,
+                    price: item.price
+                })),
+                _token: form.querySelector('input[name="_token"]').value
+            };
+    
             const response = await fetch(form.action, {
                 method: 'POST',
                 headers: {
@@ -1080,31 +1123,33 @@ class OMSManager extends BaseManager {
                 },
                 body: JSON.stringify(payload)
             });
-
+    
             const responseData = await response.json();
-
+    
             if (response.ok) {
-                this.showNotification(responseData.message || 'Commande créée avec succès!', 'success');
-                this.removeFromStorage('oms_order_draft');
-                if (responseData.redirect_url) {
-                    window.location.href = responseData.redirect_url;
-                }
+                // 6. Succès : Nettoyer les brouillons et afficher un message avant la redirection
+                this.removeFromStorage('oms_order_drafts'); // Nettoie tous les brouillons
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Succès!',
+                    text: responseData.message || 'Commande créée avec succès!',
+                    timer: 2000,
+                    showConfirmButton: false,
+                });
+                window.location.href = responseData.redirect_url;
             } else {
+                // 7. Erreur : Afficher un message d'erreur détaillé
                 let errorMessage = responseData.message || 'Une erreur est survenue.';
                 if (responseData.errors) {
-                    errorMessage += '<br>' + Object.values(responseData.errors).flat().join('<br>');
+                    errorMessage += '<ul class="text-start mt-2">' + Object.values(responseData.errors).flat().map(e => `<li>${e}</li>`).join('') + '</ul>';
                 }
-                this.showNotification(errorMessage, 'error');
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Créer la commande';
-                }
+                Swal.fire({ icon: 'error', title: 'Erreur de soumission', html: errorMessage });
             }
         } catch (error) {
             this.debug('Order submission failed', error);
-            this.showNotification('Erreur de communication avec le serveur.', 'error');
-            
-            // Réactiver le bouton
+            Swal.fire({ icon: 'error', title: 'Erreur de communication', text: 'Impossible de contacter le serveur. Veuillez vérifier votre connexion.' });
+        } finally {
+            // 8. Toujours réactiver le bouton à la fin
             if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Créer la commande';
@@ -1162,19 +1207,31 @@ class OMSManager extends BaseManager {
     /**
      * Réinitialise la commande
      */
-    resetOrder() {
-        if (this.orderItems.length > 0 && !confirm('Êtes-vous sûr de vouloir effacer tous les articles de la commande ?')) {
-            return;
+    async resetOrder() {
+        if (this.orderItems.length > 0) {
+            const result = await Swal.fire({
+                title: 'Réinitialiser la commande ?',
+                text: "Toutes les informations et les articles ajoutés seront perdus. Cette action est irréversible.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Oui, réinitialiser !',
+                cancelButtonText: 'Annuler'
+            });
+
+            if (!result.isConfirmed) {
+                return;
+            }
         }
 
+        // Logique de réinitialisation
         this.orderItems = [];
         this.selectedCustomer = null;
         
-        // Réinitialiser le formulaire
         const form = document.getElementById('orderForm');
         if (form) {
             form.reset();
-            // Remettre la date de livraison par défaut
             const deliveryDate = document.getElementById('delivery_date');
             if (deliveryDate) {
                 const defaultDate = new Date();
@@ -1188,8 +1245,7 @@ class OMSManager extends BaseManager {
         this.clearSearchResults();
         this.checkStockAlerts();
         
-        // Supprimer le brouillon
-        this.removeFromStorage('oms_order_draft');
+        this.removeFromStorage('oms_order_drafts');
         
         this.showNotification('Commande réinitialisée', 'info');
     }

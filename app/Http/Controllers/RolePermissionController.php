@@ -64,6 +64,12 @@ class RolePermissionController extends Controller
     public function update(UpdateRoleRequest $request, Role $role): RedirectResponse
     {
         $validated = $request->validated();
+
+        // Prevent renaming of the super-admin role
+        if ($role->name === 'super-admin' && $validated['name'] !== 'super-admin') {
+            return redirect()->back()->withErrors(['name' => 'Le rôle super-admin ne peut pas être renommé.']);
+        }   
+        
         $role->update(['name' => $validated['name']]);
         $role->syncPermissions($validated['permissions'] ?? []);
  
