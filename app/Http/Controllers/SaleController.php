@@ -39,7 +39,7 @@ class SaleController extends Controller
     /**
      * Obtenir la permission nécessaire selon l'action
      */
-    private function getPermissionForAction($action): string
+    private function getPermissionForAction($action)
     {
         // Cette méthode n'est plus nécessaire
     }
@@ -77,11 +77,21 @@ class SaleController extends Controller
         $formData = $this->getFormData();
         
         // Ajouter des statistiques rapides pour le POS
-        $formData['stats'] = $this->getPOSStats();
+        $stats = $this->getPOSStats();
         
-        return view('sales.create', [
-            'formData' => $formData
-        ]);
+        // Extract variables so they're directly accessible in the view
+        $customers = $formData['customers'];
+        $products = $formData['products'];
+        $payment_methods = $formData['payment_methods'];
+        $statuses = $formData['statuses'];
+        
+        return view('sales.create', compact(
+            'customers', 
+            'products', 
+            'payment_methods', 
+            'statuses', 
+            'stats'
+        ));
     }
 
     /**
@@ -209,9 +219,20 @@ class SaleController extends Controller
         $sale->load('items.product');
 
         $formData = $this->getFormData();
-        $formData['sale'] = $sale;
+        
+        // Extract variables for consistency with create method
+        $customers = $formData['customers'];
+        $products = $formData['products'];
+        $payment_methods = $formData['payment_methods'];
+        $statuses = $formData['statuses'];
 
-        return view('sales.edit', $formData);
+        return view('sales.edit', compact(
+            'sale',
+            'customers', 
+            'products', 
+            'payment_methods', 
+            'statuses'
+        ));
     }
 
     /**
@@ -324,7 +345,7 @@ class SaleController extends Controller
                         'selling_price' => (float) $price,
                         'unit_price' => (float) $price,
                         'stock_quantity' => (int) $stock,
-                        'formatted_price' => number_format($price, 2, ',', ' ') . ' €',
+                        'formatted_price' => number_format($price, 0, ',', ' ') . ' FCFA',
                         'is_available' => $stock > 0,
                         'low_stock' => $stock <= 5 // Alerte stock faible
                     ];
@@ -443,8 +464,9 @@ class SaleController extends Controller
             'payment_methods' => [
                 'cash' => 'Espèces',
                 'card' => 'Carte bancaire', 
+                'mobile_money' => 'Mobile Money',
                 'check' => 'Chèque',
-                'transfer' => 'Virement'
+                'bank_transfer' => 'Virement bancaire'
             ]
         ];
     }

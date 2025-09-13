@@ -2,9 +2,18 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\ProductSearchController;
-use App\Http\Controllers\Api\Banking\BankAccountApiController;
-use App\Http\Controllers\SaleReturnController;
+use App\Http\Controllers\{
+    Api\ProductSearchController,
+    Api\Banking\BankAccountApiController,
+    SaleReturnController,
+    CustomerInteractionController,
+    CustomerController,
+    DashboardController,
+    ExpenseController, 
+    SaleController,
+    OrderReturnController,
+    ProductController
+};
 
 /*
 |--------------------------------------------------------------------------
@@ -17,72 +26,52 @@ use App\Http\Controllers\SaleReturnController;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    Route::prefix('sales')->name('api.sales.')->group(function () {
-        Route::get('/{sale}/details', [SaleReturnController::class, 'getSaleDetails'])->name('details');
+/**
+ * Toutes les routes API sont protégées par Sanctum et préfixées par /api/v1/
+ * Les permissions granulaires sont gérées dans les constructeurs des contrôleurs.
+ */
+Route::middleware('auth:sanctum')->prefix('v1')->name('api.v1.')->group(function () {
+
+    // Route pour obtenir l'utilisateur authentifié
+    Route::get('/user', fn(Request $request) => $request->user())->name('user');
+
+    // --- DASHBOARD ---
+    Route::get('dashboard/stats', [DashboardController::class, 'getQuickStats'])->name('dashboard.stats');
+    Route::get('dashboard/chart', [DashboardController::class, 'getSalesChart'])->name('dashboard.chart');
+
+    // --- PRODUCTS ---
+    Route::prefix('products')->name('products.')->group(function () {
+        Route::get('search', [ProductController::class, 'searchApi'])->name('search');
+        Route::get('suggestions', [ProductController::class, 'getSuggestionsApi'])->name('suggestions');
     });
 
-    return $request->user();
-});
+    // --- SALES & RETURNS ---
+    Route::prefix('sales')->name('sales.')->group(function () {
+        Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
 
-Route::middleware(['auth:sanctum'])->group(function () {
-    
-    // API Banking routes
-    Route::prefix('banking')->name('api.banking.')->group(function () {
-        
-        // Bank Accounts API
-        Route::prefix('accounts')->name('accounts.')->group(function () {
-            Route::get('/', [BankAccountApiController::class, 'index'])->name('index');
-            Route::post('/', [BankAccountApiController::class, 'store'])->name('store');
-            Route::get('/stats', [BankAccountApiController::class, 'getStats'])->name('stats');
-            Route::get('/{account}', [BankAccountApiController::class, 'show'])->name('show');
-            Route::put('/{account}', [BankAccountApiController::class, 'update'])->name('update');
-            Route::delete('/{account}', [BankAccountApiController::class, 'destroy'])->name('destroy');
-            
-            // Actions spÃ©cifiques
-            Route::get('/{account}/balance', [BankAccountApiController::class, 'getBalance'])->name('balance');
-            Route::patch('/{account}/toggle-status', [BankAccountApiController::class, 'toggleStatus'])->name('toggle-status');
+        Route::prefix('returns')->name('returns.')->group(function () {
+            Route::get('statistics', [SaleReturnController::class, 'getReturnStatistics'])->name('statistics');
+            Route::get('{sale}/details', [SaleReturnController::class, 'getSaleDetails'])->name('details');
         });
-        
     });
-    
-    // Sale Returns API
-    Route::prefix('sales')->name('api.sales.')->group(function () {
-        Route::get('/{sale}/details', [SaleReturnController::class, 'getSaleDetails'])->name('details');
+
+    // --- CUSTOMERS & INTERACTIONS ---
+    Route::prefix('customers')->name('customers.')->group(function () {
+        Route::get('search', [CustomerController::class, 'searchApi'])->name('search');
+        Route::get('quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
+        Route::get('{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('stats');
+        Route::get('{customer}/interactions/stats', [CustomerInteractionController::class, 'getInteractionStats'])->name('interactions.stats');
+        Route::get('{customer}/interactions/recent', [CustomerInteractionController::class, 'getRecentInteractions'])->name('interactions.recent');
     });
-    
-});
 
-/*
-|--------------------------------------------------------------------------
-| Product Search API Routes
-|--------------------------------------------------------------------------
-*/
+    // --- EXPENSES ---
+    Route::get('expenses/stats', [ExpenseController::class, 'getStats'])->name('expenses.stats');
 
-Route::prefix('products')->name('api.products.')->group(function () {
-    
-    // Recherche générale
-    Route::get('search', [ProductSearchController::class, 'search'])
-         ->name('search');
-    
-    // Recherche spécialisÃ©e pour les ventes
-    Route::get('search/sales', [ProductSearchController::class, 'searchForSales'])
-         ->name('search.sales');
-    
-    // Recherche par code-barres
-    Route::get('search/barcode', [ProductSearchController::class, 'searchByBarcode'])
-         ->name('search.barcode');
-    
-    // Suggestions de produits
-    Route::get('suggestions', [ProductSearchController::class, 'getSuggestions'])
-         ->name('suggestions');
-    
-    // Vérification de disponibilité
-    Route::get('{product}/availability', [ProductSearchController::class, 'checkAvailability'])
-         ->name('availability');
-    
-    // Administration - Clear cache (protégé par middleware admin)
-    Route::delete('search/cache', [ProductSearchController::class, 'clearCache'])
-         ->name('search.cache.clear')
-         ->middleware('auth', 'can:admin');
+    // --- ORDERS ---
+    Route::get('order-returns/statistics', [OrderReturnController::class, 'getReturnStatistics'])->name('order-returns.statistics');
+
+    // --- BANKING ---
+    Route::apiResource('banking/accounts', BankAccountApiController::class);
+    Route::get('banking/accounts/{account}/balance', [BankAccountApiController::class, 'getBalance'])->name('banking.accounts.balance');
+    Route::patch('banking/accounts/{account}/toggle-status', [BankAccountApiController::class, 'toggleStatus'])->name('banking.accounts.toggle-status');
 });

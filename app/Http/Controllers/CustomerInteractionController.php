@@ -10,6 +10,17 @@ use Illuminate\Validation\Rule;
 
 class CustomerInteractionController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('auth');
+
+        // Appliquer les permissions. Le middleware 'can' gère automatiquement les réponses JSON pour les requêtes API.
+        $this->middleware('can:voir-interactions-client')->only(['index', 'show', 'getInteractionStats', 'getRecentInteractions']);
+        $this->middleware('can:creer-interactions-client')->only(['create', 'store']);
+        $this->middleware('can:modifier-interactions-client')->only(['edit', 'update']);
+        $this->middleware('can:supprimer-interactions-client')->only('destroy');
+    }
+
     /**
      * Afficher toutes les interactions d'un client
      */

@@ -9,11 +9,13 @@
         <h1 class="h3 mb-0 text-gray-800">
             <i class="fas fa-undo me-2"></i>Retours de vente
         </h1>
+        @can('creer-retours-ventes')
         <div>
             <a href="{{ route('sales.returns.create') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-2"></i>Nouveau retour
             </a>
         </div>
+        @endcan
     </div>
 
     {{-- It's good practice to move alerts to a partial for reusability --}}
@@ -227,11 +229,14 @@
                                     </td>
                                     <td>
                                         <div class="btn-group" role="group">
+                                            @can('voir-retours-ventes', $return)
                                             <a href="{{ route('sales.returns.show', $return) }}" 
                                                class="btn btn-outline-info btn-sm" title="Voir les détails">
                                                 <i class="fas fa-eye"></i>
                                             </a>
-                                            @if($return->status === 'pending')
+                                            @endcan
+                                            @can('modifier-retours-ventes', $return)
+                                            @if($return->status === 'pending') {{-- La logique métier reste --}}
                                                 <div class="btn-group" role="group">
                                                     <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" 
                                                             data-bs-toggle="dropdown" title="Changer le statut">
@@ -263,6 +268,7 @@
                                                     </ul>
                                                 </div>
                                             @endif
+                                            @endcan
                                         </div>
                                     </td>
                                 </tr>

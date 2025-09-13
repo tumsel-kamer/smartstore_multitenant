@@ -54,11 +54,6 @@ Route::middleware(['auth'])->group(function () {
         ->name('dashboard')
         ->middleware('audit.access:dashboard');
 
-    Route::prefix('dashboard')->name('dashboard.')->group(function () {
-        Route::get('/chart', [DashboardController::class, 'getSalesChart'])->name('chart');
-        Route::get('/stats', [DashboardController::class, 'getQuickStats'])->name('stats');
-    });
-
     // Profile Routes
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -105,8 +100,7 @@ Route::middleware(['auth'])->group(function () {
     // === SALES MANAGEMENT ===
     Route::prefix('sales')->name('sales.')->group(function () {
         // Special routes
-        Route::get('{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('receipt');
-        Route::get('search-products', [SaleController::class, 'searchProducts'])->name('search-products');
+        Route::get('{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('receipt'); // Gardé car génère un PDF, pas du JSON
         Route::post('generate-quote', [SaleController::class, 'generateQuote'])->name('generateQuote');
         Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');
         Route::post('{sale}/apply-discount', [SaleController::class, 'applyDiscount'])
@@ -117,14 +111,6 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('returns')->name('returns.')->group(function () {
             // Special routes
             Route::get('pending', [SaleReturnController::class, 'pending'])->name('pending');
-            Route::get('reports', [SaleReturnController::class, 'reports'])->name('reports');
-
-            // API routes
-            Route::prefix('api')->name('api.')->middleware('throttle:api')->group(function () {
-                Route::get('dashboard/stats', [DashboardController::class, 'getStats'])
-                    ->name('dashboard.stats')
-                    ->middleware(['can:voir-tableau-bord', 'audit.access:dashboard_api']);
-            });
             
             // CRUD routes
             Route::get('/', [SaleReturnController::class, 'index'])->name('index');
@@ -176,9 +162,6 @@ Route::middleware(['auth'])->group(function () {
             Route::get('pdf', [ExpenseController::class, 'exportPdf'])->name('pdf');
             Route::get('excel', [ExpenseController::class, 'exportExcel'])->name('excel');
         });
-
-        // API routes
-        Route::get('api/stats', [ExpenseController::class, 'getStats'])->name('api.stats');
 
         // Standard CRUD routes
         Route::get('/', [ExpenseController::class, 'index'])->name('index');
@@ -298,11 +281,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('pending', [OrderReturnController::class, 'showGlobalPending'])->name('pending');
         Route::get('reports', [OrderReturnController::class, 'reports'])->name('reports');
         Route::post('bulk-action', [OrderReturnController::class, 'bulkAction'])->name('bulk-action');
-
-        // API routes
-        Route::get('api/statistics', [OrderReturnController::class, 'getReturnStatistics'])
-            ->name('api.statistics');
-
         // CRUD routes
         Route::get('/', [OrderReturnController::class, 'indexAll'])->name('index');
         Route::get('create', [OrderReturnController::class, 'createGlobal'])->name('create');
@@ -328,13 +306,6 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('{customer}/credit-limit', [CustomerController::class, 'updateCreditLimit'])
             ->name('update-credit-limit')
             ->middleware(['can:gerer-credit-clients', 'audit.access:credit_modification']);
-
-        // API routes
-        Route::prefix('api')->name('api.')->group(function () {
-            Route::get('search', [CustomerController::class, 'search'])->name('search');
-            Route::get('quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
-            Route::get('{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('stats');
-        });
 
         // Customer Interactions (nested)
         Route::prefix('{customer}/interactions')->name('interactions.')->group(function () {
@@ -433,33 +404,7 @@ Route::middleware(['auth'])->group(function () {
             ->except(['show', 'edit', 'update'])
             ->middleware(['critical.action.monitor:security']);
     });
-
-    // === CONSOLIDATED API ROUTES ===
-    Route::prefix('api')->name('api.')->middleware(['throttle:api', 'role.rate.limit'])->group(function () {
-        // Product search routes
-        Route::get('products/search', [ProductController::class, 'searchApi'])
-            ->name('products.search')
-            ->middleware(['can:voir-produits']);
-        Route::get('products/search/sales', [SaleController::class, 'searchProducts'])
-            ->name('products.search.sales');
-        Route::get('products/suggestions', [ProductController::class, 'getSuggestionsApi'])
-            ->name('products.suggestions');
-        
-        // Customer search
-        Route::get('customers/search', [CustomerController::class, 'searchApi'])
-            ->middleware(['resource.permission:clients,voir']);
-        
-        // Dashboard stats
-        Route::get('dashboard/stats', [DashboardController::class, 'getStats'])
-            ->name('dashboard.stats')
-            ->middleware(['can:voir-tableau-bord', 'audit.access:dashboard_api']);
-        
-        // Order details API
-        Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])
-            ->name('orders.details');
-    });
-
-}); // <-- This closing brace was missing!
+});
 
 // === GUEST AUTHENTICATION ROUTES ===
 Route::middleware(['guest'])->group(function () {

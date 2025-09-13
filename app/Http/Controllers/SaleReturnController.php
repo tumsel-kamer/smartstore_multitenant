@@ -14,6 +14,15 @@ use App\Http\Requests\StoreSaleReturnRequest;
 
 class SaleReturnController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('auth');
+        $this->middleware('can:voir-retours-ventes')->only(['index', 'pending', 'show', 'reports', 'getSaleDetails', 'getReturnStatistics']);
+        $this->middleware('can:creer-retours-ventes')->only(['create', 'store']);
+        $this->middleware('can:modifier-retours-ventes')->only('updateStatus');
+        // Il n'y a pas de méthode destroy, donc pas de permission 'supprimer-retours-ventes' ici.
+    }
+
     public function index(Request $request)
     {
         $query = SaleReturn::with(['sale', 'product', 'processedBy', 'saleItem']);

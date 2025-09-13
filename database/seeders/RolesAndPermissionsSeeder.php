@@ -39,6 +39,7 @@ class RolesAndPermissionsSeeder extends Seeder
             // Clients & Groupes
             'voir-clients', 'creer-clients', 'modifier-clients', 'supprimer-clients',
             'gerer-groupes-clients',
+            'voir-interactions-client', 'creer-interactions-client', 'modifier-interactions-client', 'supprimer-interactions-client',
 
             // Dépenses
             'voir-depenses', 'creer-depenses', 'modifier-depenses', 'supprimer-depenses',
@@ -51,7 +52,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'voir-rapports-financiers',
 
             // Permissions génériques (à utiliser avec prudence)
-            'gerer-ventes',   // Peut servir de permission "joker"
+            'gerer-ventes', // Peut servir de permission "joker"
             'gerer-produits',
             'gerer-clients',
             'gerer-depenses',
@@ -79,6 +80,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'gerer-retours-ventes',
             'voir-clients', 'creer-clients', 'modifier-clients', 'supprimer-clients',
             'gerer-groupes-clients',
+            'voir-interactions-client', 'creer-interactions-client', 'modifier-interactions-client', 'supprimer-interactions-client',
             'voir-depenses', 'creer-depenses', 'modifier-depenses', 'supprimer-depenses',
             'gerer-categories-depenses',
             'voir-commandes', 'creer-commandes', 'modifier-commandes', 'supprimer-commandes',
@@ -92,7 +94,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'acceder-dashboard',
             'voir-produits',
             'voir-ventes', 'creer-ventes',
-            'voir-clients', 'creer-clients', 'modifier-clients',
+            'voir-clients', 'creer-clients', 'modifier-clients', 'voir-interactions-client', 'creer-interactions-client',
         ]);
         $this->command->info('Rôle Vendeur créé et permissions assignées.');
 
@@ -103,7 +105,7 @@ class RolesAndPermissionsSeeder extends Seeder
             ['email' => 'admin@smartstore.com'],
             [
                 'name' => 'Super Admin',
-                'password' => Hash::make('password'), // ⚠️ Changez ce mot de passe !
+                'password' => Hash::make('password'), // Changez ce mot de passe !
                 'email_verified_at' => now(),
             ]
         );
