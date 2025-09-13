@@ -1,6 +1,6 @@
 /**
- * POSManager.js - Version corrigée
- * Corrige les problèmes d'affichage et de calculs du panier POS
+ * POSManager.js - Fixed Version
+ * Fixes display and calculation issues in the POS cart system
  */
 
 class POSManager {
@@ -66,7 +66,6 @@ class POSManager {
         }
     }
 
-    
     bindEvents() {
         // Recherche de produits
         const searchInput = document.getElementById('product-search');
@@ -115,7 +114,6 @@ class POSManager {
             if (productId) {
                 this.addProductToCart(productId);
             }
-            return;
         }
 
         // Boutons de quantité
@@ -190,46 +188,175 @@ class POSManager {
 
     async searchProducts(query) {
         try {
-            const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl;
+            // Get search URL from multiple possible sources
+            const form = document.getElementById('sale-form');
+            let searchUrl = '/api/v1/sales/search-products'; // Default
+            
+            // Try to get from form data attribute first
+            if (form && form.dataset.searchUrl) {
+                searchUrl = form.dataset.searchUrl;
+            }
+            
             const resultsContainer = document.getElementById('product-search-results');
+            if (!resultsContainer) {
+                console.error('Element product-search-results non trouvé');
+                return;
+            }
 
-            if (!resultsContainer) return;
-
-            // Afficher l'indicateur de chargement
+            // Show loading
             resultsContainer.innerHTML = `
-                <div class="search-loading-spinner">
-                    <div class="spinner-border text-primary" role="status">
+                <div class="search-loading-spinner p-3 text-center">
+                    <div class="spinner-border text-primary" role="status" style="width: 1.5rem; height: 1.5rem;">
                         <span class="visually-hidden">Chargement...</span>
                     </div>
-                    <span class="ms-2">Recherche en cours...</span>
+                    <div class="mt-2">Recherche en cours...</div>
                 </div>`;
             resultsContainer.classList.remove('d-none');
 
-            if (searchUrl) {
-                const response = await fetch(`${searchUrl}?q=${encodeURIComponent(query)}`, {
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json'
-                    }
-                });
+            // Make the API request with proper headers for Laravel session auth
+            const response = await fetch(`${searchUrl}?q=${encodeURIComponent(query)}`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                credentials: 'same-origin', // Important for session-based auth
+            });
 
-                if (response.ok) {
-                    const serverResults = await response.json();
-                    // Mettre en cache les résultats pour une utilisation ultérieure
-                    this.cacheProducts(serverResults);
-                    this.showSearchResults(serverResults);
-                } else {
-                    this.showNotification('Erreur de recherche sur le serveur.', 'error');
-                    this.hideSearchResults();
+            // Handle response
+            if (!response.ok) {
+                let errorMessage = `Erreur HTTP ${response.status}`;
+                try {
+                    const errorData = await response.json();
+                    if (errorData.error) {
+                        errorMessage = errorData.error;
+                    } else if (errorData.message) {
+                        errorMessage = errorData.message;
+                    }
+                    
+                    // Log detailed error for debugging
+                    console.error('API Error Details:', {
+                        status: response.status,
+                        statusText: response.statusText,
+                        errorData: errorData,
+                        url: `${searchUrl}?q=${encodeURIComponent(query)}`
+                    });
+                } catch (parseError) {
+                    console.error('Failed to parse error response:', parseError);
                 }
+                throw new Error(errorMessage);
+            }
+
+            const responseData = await response.json();
+            let products = [];
+
+            // Handle different response formats
+            if (Array.isArray(responseData)) {
+                products = responseData;
+            } else if (responseData.data && Array.isArray(responseData.data)) {
+                products = responseData.data;
+            } else if (responseData.success && responseData.data) {
+                products = Array.isArray(responseData.data) ? responseData.data : [responseData.data];
             } else {
-                this.showNotification('URL de recherche non configurée.', 'error');
+                console.warn('Format de réponse inattendu:', responseData);
+                products = [];
+            }
+
+            // Cache products and show results
+            this.cacheProducts(products);
+            this.showSearchResults(products);
+
+            console.log(`Recherche terminée: ${products.length} produits trouvés`);
+
+        } catch (error) {
+            console.error('Erreur recherche produits:', error);
+            
+            // Show more specific error messages
+            let errorMsg = 'Erreur de recherche';
+            if (error.message.includes('401')) {
+                errorMsg = 'Session expirée. Veuillez vous reconnecter.';
+            } else if (error.message.includes('403')) {
+                errorMsg = 'Accès non autorisé à la recherche de produits.';
+            } else if (error.message.includes('500')) {
+                errorMsg = 'Erreur serveur. Vérifiez les logs Laravel.';
+            } else if (error.message) {
+                errorMsg = error.message;
+            }
+            
+            this.showNotification(errorMsg, 'error');
+            this.hideSearchResults();
+            
+            // Show debug info in console for development
+            if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+                console.log('Debug info - Current user authenticated?', document.body.dataset.authenticated);
+                console.log('Debug info - CSRF token present?', !!document.querySelector('meta[name="csrf-token"]'));
+            }
+        }
+    }
+
+    async handleBarcodeScan(code) {
+        console.log(`Recherche par code-barres : ${code}`);
+        this.hideSearchResults();
+        
+        const searchInput = document.getElementById('product-search');
+        if (searchInput) searchInput.value = '';
+
+        try {
+            const form = document.getElementById('sale-form');
+            let searchUrl = '/api/v1/sales/search-products';
+            
+            if (form && form.dataset.searchUrl) {
+                searchUrl = form.dataset.searchUrl;
+            }
+
+            const response = await fetch(`${searchUrl}?barcode=${encodeURIComponent(code)}`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) {
+                let errorMessage = `Erreur HTTP ${response.status}`;
+                try {
+                    const errorData = await response.json();
+                    errorMessage = errorData.error || errorData.message || errorMessage;
+                } catch (e) {
+                    // Can't parse error
+                }
+                throw new Error(errorMessage);
+            }
+
+            const responseData = await response.json();
+            let products = [];
+
+            if (Array.isArray(responseData)) {
+                products = responseData;
+            } else if (responseData.data) {
+                products = Array.isArray(responseData.data) ? responseData.data : [responseData.data];
+            }
+
+            if (products.length === 1) {
+                this.cacheProducts(products);
+                this.addProductToCart(products[0].id);
+                this.showNotification(`Produit ajouté: ${products[0].name}`, 'success');
+            } else if (products.length > 1) {
+                this.showNotification('Plusieurs produits correspondent à ce code.', 'warning');
+                this.cacheProducts(products);
+                this.showSearchResults(products);
+            } else {
+                this.showNotification('Aucun produit trouvé pour ce code-barres.', 'error');
             }
 
         } catch (error) {
-            console.error('Erreur recherche:', error);
-            this.showNotification('Une erreur est survenue lors de la recherche.', 'error');
-            this.hideSearchResults();
+            console.error('Erreur recherche par code-barres:', error);
+            this.showNotification(`Erreur de recherche: ${error.message}`, 'error');
         }
     }
 
@@ -239,8 +366,37 @@ class POSManager {
      */
     cacheProducts(products) {
         if (!Array.isArray(products)) return;
+        
         products.forEach(product => {
-            this.products.set(product.id, product);
+            // Ensure we have all required fields with proper defaults
+            const cacheProduct = {
+                id: product.id,
+                name: product.name || 'Produit sans nom',
+                code: product.code || '',
+                barcode: product.barcode || '',
+                description: product.description || '',
+                
+                // Handle multiple price fields from your database
+                selling_price: product.selling_price || product.unit_price || product.price || 0,
+                unit_price: product.unit_price || product.price || product.selling_price || 0,
+                price: product.price || product.unit_price || product.selling_price || 0,
+                
+                // Handle multiple stock fields from your database
+                stock_quantity: product.stock_quantity || product.quantity || product.stock || 0,
+                quantity: product.quantity || product.stock_quantity || product.stock || 0,
+                stock: product.stock || product.stock_quantity || product.quantity || 0,
+                
+                // Status and availability
+                status: product.status || 'active',
+                is_available: product.is_available !== undefined ? product.is_available : (product.stock_quantity || product.quantity || 0) > 0,
+                low_stock: product.low_stock !== undefined ? product.low_stock : false,
+                
+                // Category info
+                category_name: product.category_name || (product.category && product.category.name) || 'Non catégorisé',
+                category_id: product.category_id || null
+            };
+            
+            this.products.set(product.id, cacheProduct);
         });
     }
 
@@ -249,24 +405,32 @@ class POSManager {
         if (!container) return;
 
         if (products.length === 0) {
-            container.innerHTML = '<div class="p-3 text-muted">Aucun produit trouvé</div>';
+            container.innerHTML = '<div class="p-3 text-muted text-center">Aucun produit trouvé</div>';
         } else {
-            container.innerHTML = products.map(product => `
-                <div class="product-search-result" data-product-id="${product.id}">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <strong>${product.name}</strong><br>
-                            <small class="text-muted">Code: ${product.code || 'N/A'}</small>
-                        </div>
-                        <div class="text-end">
-                            <div class="fw-bold">${this.formatPrice(product.selling_price || product.price || 0)}</div>
-                            <small class="text-${(product.stock_quantity || product.stock || 0) > 0 ? 'success' : 'danger'}">
-                                Stock: ${product.stock_quantity || product.stock || 0}
-                            </small>
+            container.innerHTML = products.map(product => {
+                const stock = product.stock_quantity || product.quantity || product.stock || 0;
+                const price = product.selling_price || product.unit_price || product.price || 0;
+                const stockClass = stock > 0 ? 'success' : 'danger';
+                const lowStockWarning = (stock > 0 && stock <= 5) ? ' ⚠️' : '';
+                
+                return `
+                    <div class="product-search-result" data-product-id="${product.id}" style="cursor: pointer; padding: 10px; border-bottom: 1px solid #eee;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>${product.name}</strong><br>
+                                <small class="text-muted">Code: ${product.code || 'N/A'}</small>
+                                ${product.barcode ? `<br><small class="text-muted">CB: ${product.barcode}</small>` : ''}
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">${this.formatPrice(price)}</div>
+                                <small class="text-${stockClass}">
+                                    Stock: ${stock}${lowStockWarning}
+                                </small>
+                            </div>
                         </div>
                     </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         container.classList.remove('d-none');
@@ -283,45 +447,6 @@ class POSManager {
         const firstResult = document.querySelector('.product-search-result');
         if (firstResult) {
             firstResult.click();
-        }
-    }
-
-    /**
-     * Gère un scan de code-barres ou une entrée rapide
-     * @param {string} code - Le code-barres ou la référence scannée
-     */
-    async handleBarcodeScan(code) {
-        console.log(`Recherche par code-barres : ${code}`);
-        this.hideSearchResults();
-        const searchInput = document.getElementById('product-search');
-        if (searchInput) searchInput.value = '';
-
-        try {
-            const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl;
-            if (!searchUrl) return;
-
-            // Appel API spécifique pour le code-barres
-            const response = await fetch(`${searchUrl}?barcode=${encodeURIComponent(code)}`);
-            if (!response.ok) {
-                throw new Error('La réponse du serveur n\'est pas valide.');
-            }
-            
-            const products = await response.json();
-
-            if (products.length === 1) {
-                // Mettre en cache le produit trouvé avant de l'ajouter
-                this.cacheProducts(products);
-                // Un seul produit trouvé, on l'ajoute directement
-                this.addProductToCart(products[0].id);
-            } else if (products.length > 1) {
-                this.showNotification('Plusieurs produits correspondent à ce code.', 'warning');
-                this.showSearchResults(products); // Affiche les options
-            } else {
-                this.showNotification('Aucun produit trouvé pour ce code-barres.', 'error');
-            }
-        } catch (error) {
-            console.error('Erreur lors de la recherche par code-barres:', error);
-            this.showNotification('Erreur de communication avec le serveur.', 'error');
         }
     }
 
@@ -663,18 +788,21 @@ class POSManager {
                 subtotal: subtotal
             };
 
-            // Utiliser localStorage pour une liste de sauvegardes persistantes
-            let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
+            // Use in-memory storage instead of localStorage
+            if (!window.posDrafts) {
+                window.posDrafts = [];
+            }
             
-            // Ajouter un identifiant unique basé sur le timestamp
+            // Add unique identifier based on timestamp
             draft.id = Date.now();
             
-            drafts.push(draft);
+            window.posDrafts.push(draft);
             
-            // Limiter à 5 brouillons pour ne pas surcharger le localStorage
-            if (drafts.length > 5) drafts.shift();
+            // Limit to 5 drafts
+            if (window.posDrafts.length > 5) {
+                window.posDrafts.shift();
+            }
             
-            localStorage.setItem('posDrafts', JSON.stringify(drafts));
             this.showNotification('Brouillon sauvegardé', 'success');
         } catch (error) {
             this.showNotification('Erreur lors de la sauvegarde', 'error');
@@ -810,7 +938,6 @@ class POSManager {
         // S'assurer que la date de vente est présente
         const saleDateInput = document.getElementById('sale_date');
         if (saleDateInput && saleDateInput.value) {
-            // La date est déjà dans le formulaire avec le bon name, pas besoin de la dupliquer
             console.log('Date de vente incluse:', saleDateInput.value);
         } else {
             // Fallback: ajouter la date du jour si pas de date sélectionnée
@@ -824,7 +951,7 @@ class POSManager {
      */
     async loadDraftById(draftId) {
         try {
-            let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
+            let drafts = window.posDrafts || [];
             const draftToLoad = drafts.find(d => d.id === draftId);
 
             if (!draftToLoad) {
@@ -886,18 +1013,28 @@ class POSManager {
      */
     async fetchProductById(productId) {
         try {
-            const searchUrl = document.getElementById('sale-form')?.dataset.searchUrl;
-            if (!searchUrl) return false;
+            const form = document.getElementById('sale-form');
+            const searchUrl = form?.dataset.searchUrl || '/api/v1/sales/search-products';
 
             const response = await fetch(`${searchUrl}?product_id=${productId}`, {
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                credentials: 'same-origin'
             });
 
             if (response.ok) {
-                const products = await response.json();
+                const responseData = await response.json();
+                let products = [];
+                
+                if (Array.isArray(responseData)) {
+                    products = responseData;
+                } else if (responseData.data) {
+                    products = Array.isArray(responseData.data) ? responseData.data : [responseData.data];
+                }
+                
                 if (products.length > 0) {
                     this.cacheProducts(products);
                     return true;
@@ -959,9 +1096,8 @@ class POSManager {
      */
     deleteDraftById(draftId) {
         try {
-            let drafts = JSON.parse(localStorage.getItem('posDrafts') || '[]');
-            const updatedDrafts = drafts.filter(d => d.id !== draftId);
-            localStorage.setItem('posDrafts', JSON.stringify(updatedDrafts));
+            let drafts = window.posDrafts || [];
+            window.posDrafts = drafts.filter(d => d.id !== draftId);
             this.showNotification('Brouillon supprimé.', 'info');
             return true;
         } catch (error) {
@@ -1016,7 +1152,47 @@ class POSManager {
             }
         }, 3000);
     }
+
+    // Test function to verify API connectivity
+    testApiConnection() {
+        const form = document.getElementById('sale-form');
+        const searchUrl = form?.dataset.searchUrl || '/api/v1/sales/search-products';
+        
+        fetch(`${searchUrl}?q=test`, {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+            },
+            credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log('API Test Result:', data);
+            if (data.success || Array.isArray(data)) {
+                const count = Array.isArray(data) ? data.length : (data.data ? data.data.length : 0);
+                this.showNotification(`API OK - ${count} produits trouvés`, 'success');
+            } else {
+                this.showNotification(`API Error: ${data.error || 'Unknown error'}`, 'error');
+                console.error('API Error Details:', data);
+            }
+        })
+        .catch(error => {
+            console.error('API Test Failed:', error);
+            this.showNotification('Test API échoué - vérifiez la console', 'error');
+        });
+    }
 }
+
+// Add debug method to window for easy testing
+window.testPOSAPI = function() {
+    if (window.posManager) {
+        window.posManager.testApiConnection();
+    } else {
+        console.error('POS Manager not initialized');
+    }
+};
 
 // Fonctions globales pour compatibilité
 window.adjustQuantity = function(productId, change) {

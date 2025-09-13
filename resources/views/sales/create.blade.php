@@ -43,7 +43,7 @@
             <div class="card">
                 <div class="card-body">
                     <form id="sale-form" method="POST" action="{{ route('sales.store') }}" 
-                          data-search-url="{{ route('sales.search-products') }}">
+                          data-search-url="{{ route('api.v1.sales.search-products') }}">
                         @csrf
                         
                         <!-- Zone de recherche de produits optimisée POS -->
@@ -216,11 +216,11 @@
 <script>
 // Exposer les données des clients et produits pour JavaScript
 window.customersData = @json($customers ?? []);
-window.productsData = @json($productsData ?? []); // Rétablir pour compatibilité
+window.productsData = @json($productsData ?? []);
 
 // Configuration POS
 window.posConfig = {
-    searchUrl: '{{ route("sales.search-products") }}',
+    searchUrl: '{{ route("api.v1.sales.search-products") }}',
     taxRate: {{ config('app.tax_rate', 19.25) / 100 }},
     currency: 'FCFA',
     locale: 'fr-FR',

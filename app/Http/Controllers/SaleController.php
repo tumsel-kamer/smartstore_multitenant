@@ -81,13 +81,13 @@ class SaleController extends Controller
         
         // Extract variables so they're directly accessible in the view
         $customers = $formData['customers'];
-        $products = $formData['products'];
+        $productsData = $formData['products']; // Renamed for clarity in POS context
         $payment_methods = $formData['payment_methods'];
         $statuses = $formData['statuses'];
         
         return view('sales.create', compact(
             'customers', 
-            'products', 
+            'productsData', 
             'payment_methods', 
             'statuses', 
             'stats'
@@ -317,62 +317,122 @@ class SaleController extends Controller
      */
     public function searchProducts(Request $request)
     {
+        // Add detailed logging
+        \Log::info('Product search API called', [
+            'user_id' => \Auth::id(),
+            'is_authenticated' => \Auth::check(),
+            'request_params' => $request->all(),
+            'ip' => $request->ip(),
+            'user_agent' => $request->userAgent()
+        ]);
+
         try {
             $request->validate([
-                'q' => 'sometimes|string|min:1|max:255',
-                'barcode' => 'sometimes|string|max:255'
+                'q' => 'nullable|string|max:255',
+                'barcode' => 'nullable|string|max:255',
+                'product_id' => 'nullable|integer|exists:products,id'
             ]);
 
             $query = trim($request->get('q', ''));
             $barcode = trim($request->get('barcode', ''));
+            $productId = $request->get('product_id');
 
-            Log::info('Recherche de produits POS', [
-                'query' => $query,
-                'barcode' => $barcode,
-                'user_id' => Auth::id()
-            ]);
+            // If no search parameters provided, return empty result
+            if (empty($query) && empty($barcode) && empty($productId)) {
+                return response()->json([]);
+            }
 
-            $products = Product::query();
+            // Build query step by step with error checking
+            $productsQuery = \App\Models\Product::query();
             
-            if ($barcode) {
-                $products->where('barcode', $barcode);
-            } elseif ($query) {
-                $products->where(function($q) use ($query) {
+            // Test if Product model exists and table is accessible
+            try {
+                $testCount = $productsQuery->count();
+                \Log::info("Products table accessible, total count: {$testCount}");
+            } catch (\Exception $e) {
+                \Log::error('Products table not accessible: ' . $e->getMessage());
+                throw new \Exception('Database access error: ' . $e->getMessage());
+            }
+
+            // Add search conditions
+            if ($productId) {
+                $productsQuery->where('id', $productId);
+            } elseif ($barcode) {
+                $productsQuery->where('barcode', $barcode);
+            } else {
+                $productsQuery->where(function($q) use ($query) {
                     $q->where('name', 'LIKE', "%{$query}%")
                       ->orWhere('code', 'LIKE', "%{$query}%")
                       ->orWhere('barcode', 'LIKE', "%{$query}%");
                 });
             }
 
-            $results = $products
-                ->where('quantity', '>', 0) // Stock disponible uniquement
+            // Add filters
+            $productsQuery->where('status', 'active')
+                         ->where(function($q) {
+                             $q->where('quantity', '>', 0)
+                               ->orWhere('stock_quantity', '>', 0);
+                         });
+
+            // Execute query
+            $products = $productsQuery
+                ->select([
+                    'id', 'name', 'code', 'barcode', 
+                    'price', 'selling_price', 'unit_price',
+                    'quantity', 'stock_quantity', 'status'
+                ])
                 ->limit(20)
-                ->get(['id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity'])
-                ->map(function ($product) {
-                    $price = $product->selling_price ?? $product->unit_price ?? 0;
-                    $stock = $product->quantity ?? 0;
-                    
-                    return [
-                        'id' => $product->id,
-                        'name' => $product->name,
-                        'code' => $product->code,
-                        'barcode' => $product->barcode,
-                        'selling_price' => (float) $price,
-                        'unit_price' => (float) $price,
-                        'stock_quantity' => (int) $stock,
-                        'formatted_price' => number_format($price, 0, ',', ' ') . ' FCFA',
-                        'is_available' => $stock > 0,
-                        'low_stock' => $stock <= 5 // Alerte stock faible
-                    ];
-                });
+                ->get();
 
-            Log::info('Produits trouvés', ['count' => $results->count()]);
+            // Transform results
+            $results = $products->map(function ($product) {
+                $availableStock = max($product->quantity ?? 0, $product->stock_quantity ?? 0);
+                $sellingPrice = $product->selling_price ?? $product->unit_price ?? $product->price ?? 0;
+                
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name ?? 'Produit sans nom',
+                    'code' => $product->code ?? '',
+                    'barcode' => $product->barcode ?? '',
+                    'selling_price' => (float) $sellingPrice,
+                    'unit_price' => (float) ($product->unit_price ?? $sellingPrice),
+                    'price' => (float) ($product->price ?? $sellingPrice),
+                    'stock_quantity' => $availableStock,
+                    'quantity' => $availableStock,
+                    'stock' => $availableStock,
+                    'is_available' => $availableStock > 0,
+                    'low_stock' => $availableStock > 0 && $availableStock <= 5,
+                    'formatted_price' => number_format($sellingPrice, 0, ',', ' ') . ' FCFA',
+                ];
+            });
+
+            \Log::info('Product search completed', [
+                'results_count' => $results->count(),
+                'query' => $query,
+                'barcode' => $barcode
+            ]);
             
-            return response()->json($results);
+            return response()->json($results->values()->toArray());
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            \Log::warning('Product search validation failed', ['errors' => $e->errors()]);
+            return response()->json([
+                'error' => 'Paramètres de recherche invalides',
+                'details' => $e->errors()
+            ], 422);
+            
         } catch (\Exception $e) {
-            Log::error('Erreur recherche produits POS: ' . $e->getMessage());
-            return response()->json([], 500);
+            \Log::error('Product search failed', [
+                'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            return response()->json([
+                'error' => 'Erreur lors de la recherche de produits',
+                'message' => config('app.debug') ? $e->getMessage() : 'Erreur interne du serveur'
+            ], 500);
         }
     }
 
@@ -448,26 +508,32 @@ class SaleController extends Controller
             return Customer::orderBy('name')->get(['id', 'name', 'email']);
         });
 
-        // Cache products with POS-optimized structure
-        $products = Cache::remember('sales.form.products.pos', 600, function () {
+        // PERFORMANCE: Cache a smaller, representative set of products for initial page load.
+        // The full product search is handled by the async search endpoint.
+        // We'll load the 50 most recently updated products that are in stock.
+        $products = Cache::remember('sales.form.products.pos_initial', 600, function () {
             return Product::select(
                 'id', 'name', 'code', 'barcode', 'selling_price', 'unit_price', 'quantity'
             )
             ->where('quantity', '>', 0) // Seulement produits en stock
-            ->orderBy('name')
+            ->orderByDesc('updated_at') // Prioritize recently updated items
+            ->limit(50) // Limit the initial payload
             ->get()
             ->map(function ($product) {
+                $sellingPrice = $product->selling_price ?? $product->unit_price ?? 0;
+                $quantity = $product->quantity ?? 0;
+
                 return (object) [
                     'id' => $product->id,
                     'name' => $product->name,
                     'code' => $product->code ?? '',
                     'barcode' => $product->barcode ?? '',
-                    'selling_price' => (float) ($product->selling_price ?? $product->unit_price ?? 0),
-                    'unit_price' => (float) ($product->unit_price ?? $product->selling_price ?? 0),
-                    'stock_quantity' => (int) ($product->quantity ?? 0),
-                    'quantity' => (int) ($product->quantity ?? 0), // Alias pour compatibilité
-                    'is_available' => ($product->quantity ?? 0) > 0,
-                    'low_stock' => ($product->quantity ?? 0) <= 5
+                    'selling_price' => (float) $sellingPrice,
+                    'unit_price' => (float) ($product->unit_price ?? $sellingPrice),
+                    'stock_quantity' => (int) $quantity,
+                    'quantity' => (int) $quantity, // Alias for compatibility
+                    'is_available' => $quantity > 0,
+                    'low_stock' => $quantity > 0 && $quantity <= 5
                 ];
             });
         });

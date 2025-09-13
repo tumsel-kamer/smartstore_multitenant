@@ -111,6 +111,7 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('returns')->name('returns.')->group(function () {
             // Special routes
             Route::get('pending', [SaleReturnController::class, 'pending'])->name('pending');
+            Route::get('reports', [SaleReturnController::class, 'reports'])->name('reports');
             
             // CRUD routes
             Route::get('/', [SaleReturnController::class, 'index'])->name('index');

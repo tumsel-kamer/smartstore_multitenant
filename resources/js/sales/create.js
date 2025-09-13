@@ -1,5 +1,3 @@
-//import '../../css/sales/create.css';
-
 /**
  * Sales Create Page JavaScript
  * Handles product search, adding/removing items, and form validation
