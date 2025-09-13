@@ -105,7 +105,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('export/pdf', [SaleController::class, 'exportPdf'])->name('export.pdf');
         Route::post('{sale}/apply-discount', [SaleController::class, 'applyDiscount'])
             ->name('apply-discount')
-            ->middleware(['ownership:Sale,user_id,appliquer-remises-ventes']);
+            ->middleware('can:appliquer-remises-ventes'); // La policy gère la possession
 
         // Sales Returns (nested)
         Route::prefix('returns')->name('returns.')->group(function () {
@@ -135,10 +135,10 @@ Route::middleware(['auth'])->group(function () {
             ->name('edit');
         Route::put('{sale}', [SaleController::class, 'update'])
             ->name('update')
-            ->middleware(['ownership:Sale,user_id', 'time.permission:modifier-ventes,24', 'audit.access:sale_modification']);
+            ->middleware(['time.permission:modifier-ventes,24', 'audit.access:sale_modification']);
         Route::delete('{sale}', [SaleController::class, 'destroy'])
             ->name('destroy')
-            ->middleware(['ownership:Sale,user_id,supprimer-ventes', 'critical.action.monitor:delete']);
+            ->middleware(['can:supprimer-ventes', 'critical.action.monitor:delete']);
     });
 
     // === EXPENSE MANAGEMENT ===

@@ -28,12 +28,12 @@ class SaleController extends Controller
         $this->middleware('auth');
 
         // Appliquer les permissions granulaires par action
-        $this->middleware('can:voir-ventes')->only(['index', 'show', 'generateReceipt']);
-        $this->middleware('can:creer-ventes')->only(['create', 'store', 'searchProducts']);
-        $this->middleware('can:modifier-ventes')->only(['edit', 'update']);
-        $this->middleware('can:supprimer-ventes')->only('destroy');
-        // La permission 'gerer-ventes' peut être utilisée pour des actions globales si nécessaire
-        // ou pour donner un accès complet à un rôle.
+        // Les permissions générales sont vérifiées ici.
+        // La logique de possession sera gérée par la Policy dans chaque méthode.
+        $this->middleware('can:voir-ventes')->only(['index']);
+        $this->middleware('can:creer-ventes')->only(['create', 'store']);
+        // Les permissions pour show, edit, update, destroy, generateReceipt seront vérifiées avec $this->authorize()
+        // sur l'instance de la vente.
     }
 
     /**
@@ -210,6 +210,9 @@ class SaleController extends Controller
      */
     public function show(Sale $sale)
     {
+        // Utilise la méthode 'view' de SalePolicy
+        $this->authorize('view', $sale);
+
         $sale->load('customer', 'user', 'items.product');
         return view('sales.show', compact('sale'));
     }
@@ -217,6 +220,9 @@ class SaleController extends Controller
     public function edit(Sale $sale)
     {
         $sale->load('items.product');
+
+        // Utilise la méthode 'update' de SalePolicy
+        $this->authorize('update', $sale);
 
         $formData = $this->getFormData();
         
@@ -243,6 +249,9 @@ class SaleController extends Controller
      */
     public function update(UpdateSaleRequest $request, Sale $sale)
     {
+        // Utilise la méthode 'update' de SalePolicy
+        $this->authorize('update', $sale);
+
         try {
             $this->saleService->updateSale($sale, $request->validated());
 
@@ -261,6 +270,9 @@ class SaleController extends Controller
 
     public function destroy(Sale $sale)
     {
+        // Utilise la méthode 'delete' de SalePolicy
+        $this->authorize('delete', $sale);
+
         try {
             $this->saleService->deleteSale($sale);
 
@@ -283,6 +295,9 @@ class SaleController extends Controller
      */
     public function generateReceipt(Sale $sale)
     {
+        // Utilise la méthode 'view' de SalePolicy pour le reçu
+        $this->authorize('view', $sale);
+
         try {
             $sale->load('customer', 'items.product');
             $pdf = PDF::loadView('sales.receipt', compact('sale'));
