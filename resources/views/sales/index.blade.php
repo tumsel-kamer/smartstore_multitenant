@@ -29,7 +29,7 @@
                                 Ventes aujourd'hui
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($todaySales ?? 0, 2) }} €
+                                {{ format_currency($todaySales ?? 0) }}
                             </div>
                         </div>
                         <div class="col-auto">
@@ -69,7 +69,7 @@
                                 Panier moyen
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($averageBasket ?? 0, 2) }} €
+                                {{ format_currency($averageBasket ?? 0) }}
                             </div>
                         </div>
                         <div class="col-auto">
@@ -89,7 +89,7 @@
                                 Ventes du mois
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($monthlySales ?? 0, 2) }} €
+                                {{ format_currency($monthlySales ?? 0) }}
                             </div>
                         </div>
                         <div class="col-auto">
@@ -211,10 +211,10 @@
                                     <small class="text-muted">{{ $sale->total_quantity }} unités</small>
                                 </td>
                                 <td class="text-end">
-                                    <strong class="text-success">{{ number_format($sale->total_amount, 2) }} €</strong>
+                                    <strong class="text-success">{{ format_currency($sale->total_amount) }}</strong>
                                     @if($sale->tax_amount > 0)
                                         <br>
-                                        <small class="text-muted">dont TVA: {{ number_format($sale->tax_amount, 2) }} €</small>
+                                        <small class="text-muted">dont TVA: {{ format_currency($sale->tax_amount) }}</small>
                                     @endif
                                 </td>
                                 <td>

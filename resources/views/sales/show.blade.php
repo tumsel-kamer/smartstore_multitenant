@@ -79,7 +79,7 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="refund_amount" class="form-label fw-bold">
-                                        <i class="fas fa-money-bill-wave me-2"></i>Montant remboursé (FCFA) *
+                                        <i class="fas fa-money-bill-wave me-2"></i>Montant remboursé ({{ currency_symbol() }}) *
                                     </label>
                                     <input type="number" 
                                            class="form-control @error('refund_amount') is-invalid @enderror" 
@@ -90,7 +90,7 @@
                                            step="0.01"
                                            required>
                                     <div class="form-text">
-                                        Prix unitaire: {{ number_format($return->saleItem?->unit_price ?? 0, 2) }} FCFA
+                                        Prix unitaire: {{ format_currency($return->saleItem?->unit_price ?? 0) }}
                                     </div>
                                     @error('refund_amount')
                                         <div class="invalid-feedback">{{ $message }}</div>

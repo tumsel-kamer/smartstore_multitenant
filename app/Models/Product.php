@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProductStatusEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ class Product extends Model
     protected $fillable = [
         'name',
         'code',
+        'barcode',
         'description',
         'price',
         'selling_price',
@@ -40,15 +42,14 @@ class Product extends Model
      * @var array<string, string>
      */
     protected $casts = [
-        'price'            => 'decimal:2',
-        'selling_price'    => 'decimal:2',
-        'quantity'         => 'integer',
-        'status'           => 'string',
+        'price' => 'decimal:2',
+        'selling_price' => 'decimal:2',
+        'quantity' => 'integer',
+        'stock_quantity' => 'integer',
+        'status' => ProductStatusEnum::class,
         'stock_entry_date' => 'date',
-        'stock_entry_date',
-        'created_at',
-        'updated_at', 
-        'deleted_at' => 'datetime',
+        'restricted' => 'boolean',
+        'min_stock_alert' => 'integer',
     ];
 
     /**
@@ -60,7 +61,7 @@ class Product extends Model
     }
 
     // Relationship with Sale Items
-    public function saleItems()
+    public function saleItems(): HasMany
     {
         return $this->hasMany(SaleItem::class);
     }
@@ -89,7 +90,7 @@ class Product extends Model
      */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('status', 'active');
+        return $query->where('status', ProductStatusEnum::ACTIVE);
     }
 
     /**
@@ -100,7 +101,7 @@ class Product extends Model
      */
     public function scopeInactive(Builder $query): Builder
     {
-        return $query->where('status', 'inactive');
+        return $query->where('status', ProductStatusEnum::INACTIVE);
     }
 
     /**
@@ -124,7 +125,7 @@ class Product extends Model
     public function scopeOutOfStock(Builder $query): Builder
     {
         return $query->where('quantity', '<=', 0)
-            ->where('stock_quantity', 0);;
+            ->where('stock_quantity', 0);
     }
 
     // Accessors for computed values
@@ -140,7 +141,7 @@ class Product extends Model
 
     public function getIsAvailableAttribute()
     {
-        return $this->available_stock > 0 && $this->status === 'active';
+        return $this->available_stock > 0 && $this->status === ProductStatusEnum::ACTIVE;
     }
 
     public function getIsLowStockAttribute()
@@ -192,7 +193,7 @@ class Product extends Model
             ", [$term . '%', $term . '%', $term . '%', '%' . $term . '%']);
     }
     
-    public function returns()
+    public function returns(): HasMany
     {
         return $this->hasMany(OrderReturn::class);
     }

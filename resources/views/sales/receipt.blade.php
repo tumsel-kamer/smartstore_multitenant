@@ -173,8 +173,8 @@
                     @endif
                 </td>
                 <td class="text-center">{{ $item->quantity }}</td>
-                <td class="text-right">{{ number_format($item->unit_price, 2, ',', ' ') }} €</td>
-                <td class="text-right">{{ number_format($item->total_price, 2, ',', ' ') }} €</td>
+                <td class="text-right">{{ format_currency($item->unit_price) }}</td>
+                <td class="text-right">{{ format_currency($item->total_price) }}</td>
             </tr>
             @endforeach
         </tbody>
@@ -184,17 +184,17 @@
         @if($sale->subtotal_amount && $sale->tax_amount)
             <div class="total-row">
                 <span>Sous-total:</span>
-                <span>{{ number_format($sale->subtotal_amount, 2, ',', ' ') }} €</span>
+                <span>{{ format_currency($sale->subtotal_amount) }}</span>
             </div>
             <div class="total-row">
                 <span>TVA:</span>
-                <span>{{ number_format($sale->tax_amount, 2, ',', ' ') }} €</span>
+                <span>{{ format_currency($sale->tax_amount) }}</span>
             </div>
         @endif
         
         <div class="total-row grand-total">
             <span>TOTAL:</span>
-            <span>{{ number_format($sale->total_amount, 2, ',', ' ') }} €</span>
+            <span>{{ format_currency($sale->total_amount) }}</span>
         </div>
     </div>
 
