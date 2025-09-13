@@ -69,7 +69,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/settings', fn() => view('settings.index'))->name('settings.index');
 
     // === PRODUCT MANAGEMENT ===
-    Route::prefix('products')->name('products.')->middleware('can:gerer-produits')->group(function () {
+    Route::prefix('products')->name('products.')->group(function () {
         // Special routes
         Route::get('trashed', [ProductController::class, 'trashed'])->name('trashed');
         Route::post('{product}/restore', [ProductController::class, 'restore'])
@@ -81,28 +81,22 @@ Route::middleware(['auth'])->group(function () {
         Route::post('{product}/sell', [ProductController::class, 'sell'])->name('sell');
         Route::post('{product}/adjust-stock', [ProductController::class, 'adjustStock'])
             ->name('adjust-stock')
-            ->middleware(['can:gerer-stock-produits', 'audit.access:stock_adjustment']);
+            ->middleware('audit.access:stock_adjustment');
             
         // Standard CRUD routes
-        Route::get('/', [ProductController::class, 'index'])
-            ->name('index')
-            ->middleware('can:gerer-produits,voir');
-        Route::get('create', [ProductController::class, 'create'])
-            ->name('create')
-            ->middleware(['can:creer-produits']);
+        Route::get('/', [ProductController::class, 'index'])->name('index');
+        Route::get('create', [ProductController::class, 'create'])->name('create');
         Route::post('/', [ProductController::class, 'store'])
             ->name('store')
-            ->middleware(['can:creer-produits', 'audit.access:product_creation']);
+            ->middleware('audit.access:product_creation');
         Route::get('{product}', [ProductController::class, 'show'])->name('show');
-        Route::get('{product}/edit', [ProductController::class, 'edit'])
-            ->name('edit')
-            ->middleware('can:modifier-produits');
+        Route::get('{product}/edit', [ProductController::class, 'edit'])->name('edit');
         Route::put('{product}', [ProductController::class, 'update'])
             ->name('update')
-            ->middleware(['ownership:Product,user_id,modifier-produits', 'audit.access:product_modification']);
+            ->middleware(['ownership:Product,user_id', 'audit.access:product_modification']);
         Route::delete('{product}', [ProductController::class, 'destroy'])
             ->name('destroy')
-            ->middleware(['ownership:Product,user_id,supprimer-produits', 'critical.action.monitor:delete']);
+            ->middleware(['ownership:Product,user_id', 'critical.action.monitor:delete']);
     });
 
     // Category Routes
@@ -162,7 +156,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // === EXPENSE MANAGEMENT ===
-    Route::prefix('expenses')->name('expenses.')->middleware('can:gerer-depenses')->group(function () {
+    Route::prefix('expenses')->name('expenses.')->group(function () {
         // Special routes
         Route::get('{expense}/download-proof', [ExpenseController::class, 'downloadProof'])
             ->name('download-proof');
@@ -187,22 +181,18 @@ Route::middleware(['auth'])->group(function () {
         Route::get('api/stats', [ExpenseController::class, 'getStats'])->name('api.stats');
 
         // Standard CRUD routes
-        Route::get('/', [ExpenseController::class, 'index'])
-            ->name('index')
-            ->middleware(['resource.permission:depenses,voir']);
-        Route::get('create', [ExpenseController::class, 'create'])
-            ->name('create')
-            ->middleware(['can:creer-depenses,creer-limitees-depenses']);
+        Route::get('/', [ExpenseController::class, 'index'])->name('index');
+        Route::get('create', [ExpenseController::class, 'create'])->name('create');
         Route::post('/', [ExpenseController::class, 'store'])
             ->name('store')
-            ->middleware(['can:creer-depenses,creer-limitees-depenses', 'audit.access:expense_creation']);
+            ->middleware('audit.access:expense_creation');
         Route::get('{expense}', [ExpenseController::class, 'show'])->name('show');
         Route::get('{expense}/edit', [ExpenseController::class, 'edit'])
             ->name('edit')
-            ->middleware(['ownership:Expense,user_id,modifier-depenses']);
+            ->middleware('ownership:Expense,user_id');
         Route::put('{expense}', [ExpenseController::class, 'update'])
             ->name('update')
-            ->middleware(['ownership:Expense,user_id,modifier-depenses', 'audit.access:expense_modification']);
+            ->middleware(['ownership:Expense,user_id', 'audit.access:expense_modification']);
         Route::delete('{expense}', [ExpenseController::class, 'destroy'])->name('destroy');
     });
 
@@ -327,7 +317,7 @@ Route::middleware(['auth'])->group(function () {
         ->only(['create', 'store']);
 
     // === CUSTOMER MANAGEMENT ===
-    Route::prefix('customers')->name('customers.')->middleware('can:gerer-clients')->group(function () {
+    Route::prefix('customers')->name('customers.')->group(function () {
         // Special routes
         Route::get('import', [CustomerController::class, 'import'])->name('import');
         Route::post('import', [CustomerController::class, 'handleImport'])->name('handleImport');
@@ -367,24 +357,20 @@ Route::middleware(['auth'])->group(function () {
         });
 
         // Standard Customer CRUD
-        Route::get('/', [CustomerController::class, 'index'])
-            ->name('index')
-            ->middleware(['resource.permission:clients,voir']);
-        Route::get('create', [CustomerController::class, 'create'])
-            ->name('create')
-            ->middleware(['can:creer-clients']);
+        Route::get('/', [CustomerController::class, 'index'])->name('index');
+        Route::get('create', [CustomerController::class, 'create'])->name('create');
         Route::post('/', [CustomerController::class, 'store'])
             ->name('store')
-            ->middleware(['can:creer-clients', 'audit.access:customer_creation']);
+            ->middleware('audit.access:customer_creation');
         Route::get('{customer}', [CustomerController::class, 'show'])
             ->name('show')
-            ->middleware(['ownership:Customer,user_id,voir-clients']);
+            ->middleware('ownership:Customer,user_id');
         Route::get('{customer}/edit', [CustomerController::class, 'edit'])
             ->name('edit')
-            ->middleware(['ownership:Customer,user_id,modifier-clients']);
+            ->middleware('ownership:Customer,user_id');
         Route::put('{customer}', [CustomerController::class, 'update'])
             ->name('update')
-            ->middleware(['ownership:Customer,user_id,modifier-clients', 'audit.access:customer_modification']);
+            ->middleware(['ownership:Customer,user_id', 'audit.access:customer_modification']);
         Route::delete('{customer}', [CustomerController::class, 'destroy'])
             ->name('destroy')
             ->middleware(['ownership:Customer,user_id,supprimer-clients', 'critical.action.monitor:delete']);
