@@ -7,6 +7,10 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SaleController;
+returns routesuse App\Http\Controllers\SaleReturnController;
+// Correct the namespace for your SaleReturnController.
+// The path below is an example, please adjust it to your actual namespace.
+use App\Http\Controllers\Sales\SaleReturnController;
 use App\Http\Controllers\DashboardController;
 
 /*
@@ -35,6 +39,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('sales', SaleController::class);
     Route::resource('products', ProductController::class);
     Route::resource('customers', CustomerController::class);
+
+    // Sales Returns Routes
+    Route::patch('sales/returns/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('sales.returns.updateStatus');
+    Route::resource('sales/returns', SaleReturnController::class)->names('sales.returns')->except(['edit', 'update']);
+
 
     // --- ADMINISTRATION ROUTES ---
     Route::prefix('admin')
