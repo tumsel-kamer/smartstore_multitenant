@@ -25,6 +25,26 @@ class SaleItem extends Model
     ];
 
     /**
+     * Get the quantity of this item that is still available to be returned.
+     * 
+     * This accessor calculates the quantity available for return by subtracting
+     * non-rejected returns from the original quantity sold.
+     * 
+     * @return int \Illuminate\Database\Eloquent\Casts\Attribute
+     */
+    protected function availableForReturn(): Attribute
+    {
+        return Attribute::make(
+            get: function($value, $attributes) {
+                $alreadyReturned = $this->returns()
+                    ->where('status', '!=', 'rejected')
+                    ->sum('quantity_returned');
+                return max(0, $attributes['quantity'] - $alreadyReturned);
+            }
+        );
+    }
+
+    /**
      * Relation avec la vente
      */
     public function sale(): BelongsTo

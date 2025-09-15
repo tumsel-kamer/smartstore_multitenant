@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use App\Http\Requests\StoreSaleReturnRequest;
+use Carbon\Carbon;
 
 class SaleReturnController extends Controller
 {
@@ -25,57 +26,23 @@ class SaleReturnController extends Controller
 
     public function index(Request $request)
     {
-        $query = SaleReturn::with(['sale', 'product', 'processedBy', 'saleItem']);
-
-        // Filtres optionnels
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('sale_id')) {
-            $query->where('sale_id', $request->sale_id);
-        }
-
-        if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
-
+        $query = SaleReturn::with(['sale.customer', 'product', 'processedBy', 'saleItem']);
+        $this->applyFilters($query, $request);
         $returns = $query->orderBy('created_at', 'desc')->paginate(20);
-
-        // Add these statistics
-        $stats = [
-            'pending_count' => SaleReturn::where('status', 'pending')->count(),
-            'completed_count' => SaleReturn::where('status', 'completed')->count(),
-            'total_refunded' => SaleReturn::where('status', 'completed')->sum('refund_amount'),
-        ];
+        $stats = $this->getStats();
 
         return view('sales.returns.index', compact('returns', 'stats'));
     }
 
     public function pending(Request $request)
     {
-        $query = SaleReturn::with(['sale', 'product', 'processedBy', 'saleItem'])
+        $query = SaleReturn::with(['sale.customer', 'product', 'processedBy', 'saleItem'])
                         ->where('status', 'pending');
 
-        // Filtres optionnels
-        if ($request->filled('sale_id')) {
-            $query->where('sale_id', $request->sale_id);
-        }
-
-        if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
-
+        $this->applyFilters($query, $request);
+        
         $returns = $query->orderBy('created_at', 'desc')->paginate(20);
-
+        
         return view('sales.returns.pending', compact('returns'));
     }
 
@@ -179,13 +146,13 @@ class SaleReturnController extends Controller
                     'quantity_returned' => $quantityToReturn,
                     'refund_amount' => $refundAmount,
                     'reason' => $returnData['reason'],
-                    'status' => 'completed'
+                    'status' => 'pending' // Change status to pending for review
                 ]);
 
-                // Remettre en stock
-                $saleItem->product->increment('quantity', $quantityToReturn);
+                // Stock is no longer incremented here. It will be handled in updateStatus.
+                // $saleItem->product->increment('quantity', $quantityToReturn);
 
-                $processedReturns[] = [
+                 $processedReturns[] = [
                     'product' => $saleItem->product->name,
                     'quantity' => $quantityToReturn,
                     'amount' => $refundAmount
@@ -202,7 +169,7 @@ class SaleReturnController extends Controller
 
             DB::commit();
 
-            $message = "Retours traités avec succès ! " . count($processedReturns) . " article(s) retourné(s) pour un montant total de " . number_format($totalRefundAmount, 2) . " FCFA.";
+            $message = "Demande de retour enregistrée pour " . count($processedReturns) . " article(s). Elle est en attente de traitement.";
 
             return redirect()->route('sales.returns.index')->with('success', $message);
 
@@ -218,27 +185,27 @@ class SaleReturnController extends Controller
         }
     }
 
-    public function show($id)
+    public function show(SaleReturn $return)
     {
-        $return = SaleReturn::with([
+        $return->load([
             'sale.items.product', 
             'product', 
             'saleItem', 
             'processedBy'
-        ])->findOrFail($id);
+        ]);
         
         return view('sales.returns.show', compact('return'));
     }
 
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(Request $request, SaleReturn $return)
     {
         $request->validate([
             'status' => 'required|in:pending,completed,rejected'
         ]);
 
-        $return = SaleReturn::findOrFail($id);
         $oldStatus = $return->status;
-        
+        $newStatus = $request->status;
+
         DB::beginTransaction();
         try {
             // Si on passe de 'completed' à 'rejected', il faut retirer du stock
@@ -246,11 +213,11 @@ class SaleReturnController extends Controller
                 $return->product->decrement('quantity', $return->quantity_returned);
             }
             // Si on passe de 'rejected' à 'completed', il faut remettre en stock
-            elseif ($oldStatus === 'rejected' && $request->status === 'completed') {
+            elseif ($oldStatus !== 'completed' && $newStatus === 'completed') {
                 $return->product->increment('quantity', $return->quantity_returned);
             }
 
-            $return->update(['status' => $request->status]);
+            $return->update(['status' => $newStatus]);
 
             DB::commit();
 
@@ -258,7 +225,7 @@ class SaleReturnController extends Controller
                 'return_id' => $return->id,
                 'old_status' => $oldStatus,
                 'new_status' => $request->status,
-                'user_id' => Auth::id()
+                'user_id' => auth()->id()
             ]);
 
             return redirect()->back()->with('success', 'Statut mis à jour avec succès!');
@@ -279,22 +246,25 @@ class SaleReturnController extends Controller
         try {
             $sale = Sale::with(['items.product', 'returns'])->findOrFail($saleId);
             
+            // Calculate already returned quantities for each sale item
+            $alreadyReturned = 0; // Initialize $alreadyReturned
+            $existingReturns = SaleReturn::where('sale_id', $sale->id)
+                ->where('status', '!=', 'rejected')
+                ->select('sale_item_id', DB::raw('SUM(quantity_returned) as total_returned'))
+                ->groupBy('sale_item_id')->get()->keyBy('sale_item_id');
+
             $items = $sale->items->map(function ($item) use ($sale) {
-                $alreadyReturned = $sale->returns()
-                    ->where('sale_item_id', $item->id)
-                    ->where('status', '!=', 'rejected')
-                    ->sum('quantity_returned');
-                    
-                return [
+                 return [
                     'id' => $item->id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product->name,
                     'product_sku' => $item->product->sku ?? '',
                     'quantity' => $item->quantity,
-                    'unit_price' => $item->unit_price,
+                    'unit_price' => $item->unit_price, // Assuming unit_price is directly on SaleItem
+                    'already_returned' => $existingReturns->get($item->id)->total_returned ?? 0,
                     'already_returned' => $alreadyReturned,
-                    'available_for_return' => max(0, $item->quantity - $alreadyReturned)
-                ];
+                    'available_for_return' => $item->available_for_return
+                 ];
             });
 
             return response()->json([
@@ -318,79 +288,151 @@ class SaleReturnController extends Controller
 
     public function getReturnStatistics()
     {
-        $stats = [
-            'total_returns' => SaleReturn::count(),
-            'pending_returns' => SaleReturn::where('status', 'pending')->count(),
-            'completed_returns' => SaleReturn::where('status', 'completed')->count(),
-            'rejected_returns' => SaleReturn::where('status', 'rejected')->count(),
-            'total_refund_amount' => SaleReturn::where('status', 'completed')->sum('refund_amount'),
-            'returns_this_month' => SaleReturn::whereMonth('created_at', now()->month)
-                                            ->whereYear('created_at', now()->year)
-                                            ->count(),
-        ];
-
-        return response()->json($stats);
+        return response()->json($this->getStats(true));
     }
 
     public function reports(Request $request)
     {
-        // Période d'analyse (par défaut : 30 derniers jours)
-        $startDate = $request->input('start_date', now()->subDays(30)->format('Y-m-d'));
-        $endDate = $request->input('end_date', now()->format('Y-m-d'));
+        // 1. Validate and prepare date range
+        $validated = $request->validate([
+            'start_date' => 'nullable|date|before_or_equal:end_date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ]);
 
-        // Statistiques générales
-        $stats = [
-            'total_returns' => SaleReturn::whereBetween('created_at', [$startDate, $endDate])->count(),
-            'pending_returns' => SaleReturn::whereBetween('created_at', [$startDate, $endDate])
-                                        ->where('status', 'pending')->count(),
-            'completed_returns' => SaleReturn::whereBetween('created_at', [$startDate, $endDate])
-                                            ->where('status', 'completed')->count(),
-            'rejected_returns' => SaleReturn::whereBetween('created_at', [$startDate, $endDate])
-                                        ->where('status', 'rejected')->count(),
-            'total_refund_amount' => SaleReturn::whereBetween('created_at', [$startDate, $endDate])
-                                            ->where('status', 'completed')
-                                            ->sum('refund_amount'),
-            'total_items_returned' => SaleReturn::whereBetween('created_at', [$startDate, $endDate])
-                                            ->where('status', 'completed')
-                                            ->sum('quantity_returned'),
-        ];
+        $startDate = Carbon::parse($validated['start_date'] ?? now()->subDays(29))->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'] ?? now())->endOfDay();
 
-        // Évolution quotidienne des retours
-        $dailyReturns = SaleReturn::selectRaw('DATE(created_at) as date, COUNT(*) as count')
-                                ->whereBetween('created_at', [$startDate, $endDate])
-                                ->groupBy(DB::raw('DATE(created_at)'))
-                                ->orderBy('date')
-                                ->get();
-
-        // Top des produits retournés
-        $topReturnedProducts = SaleReturn::select('product_id')
-                                    ->selectRaw('SUM(quantity_returned) as total_returned')
-                                    ->selectRaw('SUM(refund_amount) as total_refund')
-                                    ->with('product')
-                                    ->whereBetween('created_at', [$startDate, $endDate])
-                                    ->where('status', 'completed')
-                                    ->groupBy('product_id')
-                                    ->orderByDesc('total_returned')
-                                    ->limit(10)
-                                    ->get();
-
-        // Analyse des motifs de retour
-        $returnReasons = SaleReturn::select('reason')
-                                ->selectRaw('COUNT(*) as count')
-                                ->selectRaw('SUM(refund_amount) as total_amount')
-                                ->whereBetween('created_at', [$startDate, $endDate])
-                                ->where('status', 'completed')
-                                ->groupBy('reason')
-                                ->orderByDesc('count')
-                                ->get();
+        // 2. Fetch all data using private helper methods
+        $stats = $this->getGeneralReportStats($startDate, $endDate);
+        $dailyReturns = $this->getDailyReturnsChartData($startDate, $endDate);
+        $topReturnedProducts = $this->getTopReturnedProducts($startDate, $endDate);
+        $returnReasons = $this->getReturnReasonsAnalysis($startDate, $endDate);
 
         return view('sales.returns.reports', compact(
             'stats',
-            'dailyReturns', 
+            'dailyReturns',
             'topReturnedProducts',
             'returnReasons',
             'startDate',
             'endDate'
         ));
+    }
+
+    /**
+     * Get general statistics for the report in a single, efficient query.
+     */
+    private function getGeneralReportStats(Carbon $startDate, Carbon $endDate): array
+    {
+        $stats = SaleReturn::whereBetween('created_at', [$startDate, $endDate])
+            ->selectRaw("
+                COUNT(*) as total_returns,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_returns,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_returns,
+                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_returns,
+                SUM(CASE WHEN status = 'completed' THEN refund_amount ELSE 0 END) as total_refund_amount,
+                SUM(CASE WHEN status = 'completed' THEN quantity_returned ELSE 0 END) as total_items_returned
+            ")
+            ->first();
+
+        // The result will be a single model instance or null. Convert to array and handle null case.
+        return $stats ? (array) $stats->getAttributes() : [
+            'total_returns' => 0,
+            'pending_returns' => 0,
+            'completed_returns' => 0,
+            'rejected_returns' => 0,
+            'total_refund_amount' => 0,
+            'total_items_returned' => 0,
+        ];
+    }
+
+    /**
+     * Get daily return counts for the chart.
+     */
+    private function getDailyReturnsChartData(Carbon $startDate, Carbon $endDate)
+    {
+        return SaleReturn::selectRaw('DATE(created_at) as date, COUNT(*) as count')
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->groupBy(DB::raw('DATE(created_at)'))
+            ->orderBy('date')
+            ->get();
+    }
+
+    /**
+     * Get top returned products.
+     */
+    private function getTopReturnedProducts(Carbon $startDate, Carbon $endDate, int $limit = 10)
+    {
+        return SaleReturn::select('product_id')
+            ->selectRaw('SUM(quantity_returned) as total_returned, SUM(refund_amount) as total_refund')
+            ->with('product:id,name,sku') // Eager load only necessary columns
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->where('status', 'completed')
+            ->groupBy('product_id')
+            ->orderByDesc('total_returned')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Get analysis of return reasons.
+     */
+    private function getReturnReasonsAnalysis(Carbon $startDate, Carbon $endDate)
+    {
+        return SaleReturn::select('reason')
+            ->selectRaw('COUNT(*) as count, SUM(refund_amount) as total_amount')
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->where('status', 'completed')
+            ->whereNotNull('reason') // Good practice to exclude null reasons
+            ->groupBy('reason')
+            ->orderByDesc('count')
+            ->get();
+    }
+
+    /**
+     * Apply common filters to the query.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param \Illuminate\Http\Request $request
+     * @return void
+     */
+    private function applyFilters($query, Request $request): void
+    {
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('sale_id')) {
+            $query->where('sale_id', $request->sale_id);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+    }
+
+    /**
+     * Get common statistics for returns.
+     *
+     * @param bool $includeAllTime
+     * @return array
+     */
+    private function getStats(bool $includeAllTime = false): array
+    {
+        $stats = [
+            'pending_count' => SaleReturn::where('status', 'pending')->count(),
+            'completed_count' => SaleReturn::where('status', 'completed')->count(),
+            'total_refunded' => SaleReturn::where('status', 'completed')->sum('refund_amount'),
+        ];
+
+        if ($includeAllTime) {
+            $stats['total_returns'] = SaleReturn::count();
+            $stats['rejected_returns'] = SaleReturn::where('status', 'rejected')->count();
+        }
+
+        return $stats;
     }
 }

@@ -32,12 +32,12 @@
                 <div class="col-md-4">
                     <label for="start_date" class="form-label">Date de début</label>
                     <input type="date" class="form-control" id="start_date" name="start_date" 
-                           value="{{ $startDate }}" required>
+                           value="{{ $startDate->toDateString() }}" required>
                 </div>
                 <div class="col-md-4">
                     <label for="end_date" class="form-label">Date de fin</label>
                     <input type="date" class="form-control" id="end_date" name="end_date" 
-                           value="{{ $endDate }}" required>
+                           value="{{ $endDate->toDateString() }}" required>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">&nbsp;</label>
@@ -278,267 +278,80 @@
             </div>
         </div>
     </div>
-
-    <!-- Export Options -->
-    <div class="card shadow">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Options d'export</h6>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-12">
-                    <p class="text-muted">Exportez ce rapport dans différents formats :</p>
-                    <div class="btn-group" role="group">
-                        <button type="button" class="btn btn-success" onclick="exportReport('excel')">
-                            <i class="fas fa-file-excel me-1"></i>Excel
-                        </button>
-                        <button type="button" class="btn btn-danger" onclick="exportReport('pdf')">
-                            <i class="fas fa-file-pdf me-1"></i>PDF
-                        </button>
-                        <button type="button" class="btn btn-primary" onclick="window.print()">
-                            <i class="fas fa-print me-1"></i>Imprimer
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 
 @push('scripts')
-<!-- Chart.js - Local -->
-<script src="{{ asset('js/chart.min.js') }}"></script>
+<!-- Make sure you have Chart.js included in your project, e.g., in your main layout or here -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
-    // Prepare data for charts
-    const statsData = {
-        completedReturns: {{ $stats['completed_returns'] ?? 0 }},
-        pendingReturns: {{ $stats['pending_returns'] ?? 0 }},
-        rejectedReturns: {{ $stats['rejected_returns'] ?? 0 }}
-    };
+    document.addEventListener('DOMContentLoaded', function () {
+        // Prepare data for charts
+        const statsData = @json($stats);
+        const dailyReturnsData = @json($dailyReturns);
 
-    const dailyReturnsData = {
-        labels: [
-            @if(isset($dailyReturns))
-                @foreach($dailyReturns as $daily)
-                    "{{ \Carbon\Carbon::parse($daily->date)->format('d/m') }}",
-                @endforeach
-            @endif
-        ],
-        data: [
-            @if(isset($dailyReturns))
-                @foreach($dailyReturns as $daily)
-                    {{ $daily->count ?? 0 }},
-                @endforeach
-            @endif
-        ]
-    };
-
-    // Status Distribution Pie Chart
-    const statusCtx = document.getElementById('statusChart');
-    if (statusCtx) {
-        const statusChart = new Chart(statusCtx, {
-            type: 'doughnut',
-            data: {
-                labels: ['Terminés', 'En attente', 'Rejetés'],
-                datasets: [{
-                    data: [
-                        statsData.completedReturns,
-                        statsData.pendingReturns,
-                        statsData.rejectedReturns
-                    ],
-                    backgroundColor: ['#1cc88a', '#f6c23e', '#e74a3b'],
-                    hoverBackgroundColor: ['#17a673', '#f4b619', '#e02d1b'],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        display: false
-                    }
-                }
-            }
-        });
-    }
-
-    // Daily Trend Line Chart
-    const dailyTrendCtx = document.getElementById('dailyTrendChart');
-    if (dailyTrendCtx) {
-        const dailyTrendChart = new Chart(dailyTrendCtx, {
-            type: 'line',
-            data: {
-                labels: dailyReturnsData.labels,
-                datasets: [{
-                    label: 'Nombre de retours',
-                    tension: 0.3,
-                    backgroundColor: 'rgba(78, 115, 223, 0.05)',
-                    borderColor: 'rgba(78, 115, 223, 1)',
-                    pointRadius: 3,
-                    pointBackgroundColor: 'rgba(78, 115, 223, 1)',
-                    pointBorderColor: 'rgba(78, 115, 223, 1)',
-                    pointHoverRadius: 3,
-                    pointHoverBackgroundColor: 'rgba(78, 115, 223, 1)',
-                    pointHoverBorderColor: 'rgba(78, 115, 223, 1)',
-                    pointHitRadius: 10,
-                    pointBorderWidth: 2,
-                    data: dailyReturnsData.data
-                }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                layout: {
-                    padding: {
-                        left: 10,
-                        right: 25,
-                        top: 25,
-                        bottom: 0
-                    }
+        // Status Distribution Pie Chart
+        const statusCtx = document.getElementById('statusChart');
+        if (statusCtx) {
+            new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Terminés', 'En attente', 'Rejetés'],
+                    datasets: [{
+                        data: [
+                            statsData.completed_returns,
+                            statsData.pending_returns,
+                            statsData.rejected_returns
+                        ],
+                        backgroundColor: ['#1cc88a', '#f6c23e', '#e74a3b'],
+                        hoverBackgroundColor: ['#17a673', '#f4b619', '#e02d1b'],
+                        borderWidth: 0
+                    }]
                 },
-                scales: {
-                    x: {
-                        grid: {
-                            display: false,
-                            drawBorder: false
-                        },
-                        ticks: {
-                            maxTicksLimit: 7
-                        }
-                    },
-                    y: {
-                        ticks: {
-                            maxTicksLimit: 5,
-                            padding: 10,
-                            callback: function(value) {
-                                return value;
-                            }
-                        },
-                        grid: {
-                            color: "rgb(234, 236, 244)",
-                            drawBorder: false,
-                            borderDash: [2]
-                        }
-                    }
-                },
-                plugins: {
-                    legend: {
-                        display: false
-                    },
-                    tooltip: {
-                        backgroundColor: "rgb(255,255,255)",
-                        bodyColor: "#858796",
-                        titleMarginBottom: 10,
-                        titleColor: '#6e707e',
-                        titleFont: {
-                            size: 14
-                        },
-                        borderColor: '#dddfeb',
-                        borderWidth: 1,
-                        displayColors: false,
-                        intersect: false,
-                        mode: 'index',
-                        caretPadding: 10,
-                        callbacks: {
-                            label: function(context) {
-                                return 'Retours: ' + context.parsed.y;
-                            }
-                        }
-                    }
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
                 }
-            }
-        });
-    }
-
-    // Export functionality
-    function exportReport(format) {
-        const startDate = '{{ $startDate }}';
-        const endDate = '{{ $endDate }}';
-        
-        if (format === 'excel') {
-            // You can implement Excel export here
-            alert('Export Excel en cours de développement...');
-        } else if (format === 'pdf') {
-            // You can implement PDF export here
-            alert('Export PDF en cours de développement...');
+            });
         }
-    }
 
-    // Auto-refresh data every 5 minutes
-    setInterval(() => {
-        // You can implement auto-refresh logic here if needed
-        console.log('Auto-refresh data...');
-    }, 300000); // 5 minutes
+        // Daily Trend Line Chart
+        const dailyTrendCtx = document.getElementById('dailyTrendChart');
+        if (dailyTrendCtx) {
+            new Chart(dailyTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: dailyReturnsData.map(item => new Date(item.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })),
+                    datasets: [{
+                        label: 'Nombre de retours',
+                        tension: 0.3,
+                        backgroundColor: 'rgba(78, 115, 223, 0.05)',
+                        borderColor: 'rgba(78, 115, 223, 1)',
+                        data: dailyReturnsData.map(item => item.count)
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    });
 </script>
+@endpush
 
+@push('styles')
 <style>
-    @media print {
-        .btn, .card-header {
-            display: none !important;
-        }
-        .card {
-            border: none !important;
-            box-shadow: none !important;
-        }
-    }
-    
-    .chart-area {
-        position: relative;
-        height: 10rem;
-        width: 100%;
-    }
-    
-    .chart-pie {
-        position: relative;
-        height: 15rem;
-        width: 100%;
-    }
-    
-    .border-left-primary {
-        border-left: 0.25rem solid #4e73df !important;
-    }
-    
-    .border-left-success {
-        border-left: 0.25rem solid #1cc88a !important;
-    }
-    
-    .border-left-info {
-        border-left: 0.25rem solid #36b9cc !important;
-    }
-    
-    .border-left-warning {
-        border-left: 0.25rem solid #f6c23e !important;
-    }
-    
-    .text-xs {
-        font-size: 0.7rem;
-    }
-    
-    .font-weight-bold {
-        font-weight: 700 !important;
-    }
-    
-    .text-uppercase {
-        text-transform: uppercase !important;
-    }
-    
-    .shadow {
-        box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15) !important;
-    }
-    
-    .badge-primary {
-        color: #fff;
-        background-color: #007bff;
-        display: inline-block;
-        padding: 0.25em 0.4em;
-        font-size: 75%;
-        font-weight: 700;
-        line-height: 1;
-        text-align: center;
-        white-space: nowrap;
-        vertical-align: baseline;
-        border-radius: 0.25rem;
-    }
+    .chart-area { position: relative; height: 20rem; width: 100%; }
+    .chart-pie { position: relative; height: 15rem; width: 100%; }
+    .border-left-primary { border-left: 0.25rem solid #4e73df !important; }
+    .border-left-success { border-left: 0.25rem solid #1cc88a !important; }
+    .border-left-info { border-left: 0.25rem solid #36b9cc !important; }
+    .border-left-warning { border-left: 0.25rem solid #f6c23e !important; }
+    .text-xs { font-size: 0.7rem; }
 </style>
 @endpush
 @endsection
