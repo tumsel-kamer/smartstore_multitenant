@@ -13,6 +13,8 @@ use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderReturnController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\CustomerDocumentController;
+use App\Http\Controllers\CustomerInteractionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,32 +38,64 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Profile routes from Laravel Breeze/Jetstream
     Route::resource('profile', \App\Http\Controllers\ProfileController::class)->only(['edit', 'update']);
 
-    // Application Resource Routes
-    Route::resource('sales', SaleController::class);
-    Route::resource('products', ProductController::class);
-    Route::resource('customers', CustomerController::class);
-    Route::resource('categories', CategoryController::class);
-    Route::resource('orders', OrderController::class); 
-
-    // Customer Import/Export Routes (must be before resource routes)
+    // CUSTOMER ROUTES - SPECIFIC ROUTES FIRST, RESOURCE ROUTE LAST
+    
+    // Customer Import/Export Routes (must be BEFORE resource routes)
     Route::get('customers/import', [CustomerController::class, 'import'])->name('customers.import');
     Route::post('customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
     Route::get('customers/export', [CustomerController::class, 'export'])->name('customers.export');
     
-    // Customer Search/Stats Routes (if needed)
+    // Customer Search/Stats Routes 
     Route::get('customers/search', [CustomerController::class, 'search'])->name('customers.search');
     Route::get('customers/quick-stats', [CustomerController::class, 'quickStats'])->name('customers.quickStats');
-    Route::get('customers/{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('customers.getCustomerStats');
-    Route::patch('customers/{customer}/credit-limit', [CustomerController::class, 'updateCreditLimit'])->name('customers.updateCreditLimit');
-    Route::patch('customers/{customer}/status', [CustomerController::class, 'updateStatus'])->name('customers.updateStatus');
     
     // API routes for customers
     Route::get('api/customers/search', [CustomerController::class, 'searchApi'])->name('customers.searchApi');
 
-    // Application Resource Routes
-    Route::resource('customers', CustomerController::class);
+    // Customer Documents Routes (BEFORE resource route)
+    Route::get('customers/{customer}/documents', [CustomerDocumentController::class, 'index'])
+        ->name('customers.documents.index');
+    Route::post('customers/{customer}/documents', [CustomerDocumentController::class, 'store'])
+        ->name('customers.documents.store');
+    Route::get('customers/{customer}/documents/stats', [CustomerDocumentController::class, 'getDocumentStats'])
+        ->name('customers.documents.stats');
+    Route::get('customers/{customer}/documents/search', [CustomerDocumentController::class, 'search'])
+        ->name('customers.documents.search');
+    Route::get('customers/{customer}/documents/{document}/download', [CustomerDocumentController::class, 'download'])
+        ->name('customers.documents.download');
+    Route::get('customers/{customer}/documents/{document}/preview', [CustomerDocumentController::class, 'preview'])
+        ->name('customers.documents.preview');
+    Route::patch('customers/{customer}/documents/{document}', [CustomerDocumentController::class, 'updateMetadata'])
+        ->name('customers.documents.updateMetadata');
+    Route::delete('customers/{customer}/documents/{document}', [CustomerDocumentController::class, 'destroy'])
+        ->name('customers.documents.destroy');
 
-    // Customer Groups Routes
+    // Customer Interactions Routes (BEFORE resource route)
+    Route::get('customers/{customer}/interactions', [CustomerInteractionController::class, 'index'])
+        ->name('customers.interactions.index');
+    Route::get('customers/{customer}/interactions/create', [CustomerInteractionController::class, 'create'])
+        ->name('customers.interactions.create');
+    Route::post('customers/{customer}/interactions', [CustomerInteractionController::class, 'store'])
+        ->name('customers.interactions.store');
+    Route::get('customers/{customer}/interactions/stats', [CustomerInteractionController::class, 'getInteractionStats'])
+        ->name('customers.interactions.stats');
+    Route::get('customers/{customer}/interactions/recent', [CustomerInteractionController::class, 'getRecentInteractions'])
+        ->name('customers.interactions.recent');
+    Route::get('customers/{customer}/interactions/{interaction}', [CustomerInteractionController::class, 'show'])
+        ->name('customers.interactions.show');
+    Route::get('customers/{customer}/interactions/{interaction}/edit', [CustomerInteractionController::class, 'edit'])
+        ->name('customers.interactions.edit');
+    Route::patch('customers/{customer}/interactions/{interaction}', [CustomerInteractionController::class, 'update'])
+        ->name('customers.interactions.update');
+    Route::delete('customers/{customer}/interactions/{interaction}', [CustomerInteractionController::class, 'destroy'])
+        ->name('customers.interactions.destroy');
+    
+    // Customer specific actions (BEFORE resource route)
+    Route::get('customers/{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('customers.getCustomerStats');
+    Route::patch('customers/{customer}/credit-limit', [CustomerController::class, 'updateCreditLimit'])->name('customers.updateCreditLimit');
+    Route::patch('customers/{customer}/status', [CustomerController::class, 'updateStatus'])->name('customers.updateStatus');
+
+    // Customer Groups Routes (BEFORE customers resource route to avoid conflicts)
     Route::prefix('customers/groups')->name('customers.groups.')->group(function () {
         Route::get('/', [CustomerGroupController::class, 'index'])->name('index');
         Route::get('/create', [CustomerGroupController::class, 'create'])->name('create');
@@ -71,6 +105,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/{customerGroup}', [CustomerGroupController::class, 'update'])->name('update');
         Route::delete('/{customerGroup}', [CustomerGroupController::class, 'destroy'])->name('destroy');
     });
+
+    // CUSTOMER RESOURCE ROUTE - MUST BE LAST
+    Route::resource('customers', CustomerController::class);
+
+    // OTHER APPLICATION RESOURCE ROUTES
+    Route::resource('sales', SaleController::class);
+    Route::resource('products', ProductController::class);
+    Route::resource('categories', CategoryController::class);
+    Route::resource('orders', OrderController::class); 
 
     // Global Order Returns Routes
     Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');
@@ -94,7 +137,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('orders/{order}/returns/{return}', [OrderReturnController::class, 'destroy'])->name('orders.returns.destroy');
     Route::post('orders/{order}/returns/bulk-action', [OrderReturnController::class, 'bulkAction'])->name('orders.returns.bulk-action');    
     
-    // Orders specific routes (if you need any custom ones)
+    // Orders specific routes
     Route::post('orders/{order}/update-status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::get('orders/search/products', [OrderController::class, 'searchProducts'])->name('orders.searchProducts');

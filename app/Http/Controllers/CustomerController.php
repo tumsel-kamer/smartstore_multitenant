@@ -162,4 +162,224 @@ class CustomerController extends Controller
         // The view expects a JSON response for AJAX deletion
         return response()->json(['success' => true, 'message' => 'Client supprimé avec succès.']);
     }
+
+    /**
+     * Show the import form
+     */
+    public function import(): View
+    {
+        return view('customers.import');
+    }
+
+    /**
+     * Handle the import process
+     */
+    public function handleImport(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'import_file' => 'required|file|mimes:csv,xlsx|max:2048'
+        ]);
+
+        try {
+            // Add your import logic here
+            // This is a basic example - you'll need to implement the actual import logic
+            
+            return redirect()->route('customers.index')
+                ->with('success', 'Import réalisé avec succès.');
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de l\'import des clients: ' . $e->getMessage());
+            return back()->with('error', 'Une erreur est survenue lors de l\'import.')->withInput();
+        }
+    }
+
+    /**
+     * Export customers
+     */
+    public function export(Request $request)
+    {
+        try {
+            // Add your export logic here
+            // This is a basic example - you'll need to implement the actual export logic
+            
+            $customers = Customer::with(['group', 'assignedTo'])->get();
+            
+            // Return a basic CSV export as an example
+            $headers = [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => 'attachment; filename="customers_export.csv"'
+            ];
+
+            return response()->stream(function() use ($customers) {
+                $file = fopen('php://output', 'w');
+                
+                // CSV headers
+                fputcsv($file, [
+                    'Code Client',
+                    'Type',
+                    'Nom',
+                    'Prénom', 
+                    'Nom de famille',
+                    'Entreprise',
+                    'Email',
+                    'Téléphone',
+                    'Statut',
+                    'Groupe'
+                ]);
+
+                // Data rows
+                foreach ($customers as $customer) {
+                    fputcsv($file, [
+                        $customer->customer_code,
+                        $customer->type,
+                        $customer->name,
+                        $customer->first_name,
+                        $customer->last_name,
+                        $customer->company_name,
+                        $customer->email,
+                        $customer->phone,
+                        $customer->status->value,
+                        $customer->group?->name
+                    ]);
+                }
+                
+                fclose($file);
+            }, 200, $headers);
+            
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de l\'export des clients: ' . $e->getMessage());
+            return back()->with('error', 'Une erreur est survenue lors de l\'export.');
+        }
+    }
+
+    /**
+     * Search customers (for forms/dropdowns)
+     */
+    public function search(Request $request)
+    {
+        $term = $request->get('term', '');
+        
+        $customers = Customer::search($term)
+            ->with(['group'])
+            ->limit(20)
+            ->get()
+            ->map(function ($customer) {
+                return [
+                    'id' => $customer->id,
+                    'text' => $customer->display_name,
+                    'customer_code' => $customer->customer_code,
+                    'type' => $customer->type,
+                    'group' => $customer->group?->name
+                ];
+            });
+
+        return response()->json($customers);
+    }
+
+    /**
+     * Get quick statistics
+     */
+    public function quickStats()
+    {
+        $stats = [
+            'total_customers' => Customer::count(),
+            'active_customers' => Customer::active()->count(),
+            'companies' => Customer::companies()->count(),
+            'individuals' => Customer::individuals()->count(),
+            'with_credit' => Customer::withCredit()->count(),
+            'recent_signups' => Customer::where('created_at', '>=', now()->subDays(30))->count()
+        ];
+
+        return response()->json($stats);
+    }
+
+    /**
+     * Get customer statistics
+     */
+    public function getCustomerStats(Customer $customer)
+    {
+        $stats = [
+            'total_orders' => $customer->orders()->count(),
+            'total_sales' => $customer->sales()->count(),
+            'total_revenue' => $customer->sales()->sum('total_amount'),
+            'total_interactions' => $customer->interactions()->count(),
+            'total_documents' => $customer->documents()->count(),
+            'last_interaction' => $customer->interactions()
+                ->latest('interaction_date')
+                ->first()?->interaction_date,
+            'pending_follow_ups' => $customer->interactions()
+                ->where('follow_up_date', '<=', now())
+                ->where('status', 'pending')
+                ->count()
+        ];
+
+        return response()->json($stats);
+    }
+
+    /**
+     * Update customer credit limit
+     */
+    public function updateCreditLimit(Request $request, Customer $customer): RedirectResponse
+    {
+        $request->validate([
+            'credit_limit' => 'required|numeric|min:0'
+        ]);
+
+        try {
+            $customer->update(['credit_limit' => $request->credit_limit]);
+            
+            return back()->with('success', 'Limite de crédit mise à jour avec succès.');
+        } catch (\Exception $e) {
+            \Log::error("Erreur lors de la mise à jour de la limite de crédit du client #{$customer->id}: " . $e->getMessage());
+            return back()->with('error', 'Une erreur est survenue lors de la mise à jour.');
+        }
+    }
+
+    /**
+     * Update customer status
+     */
+    public function updateStatus(Request $request, Customer $customer): RedirectResponse
+    {
+        $request->validate([
+            'status' => 'required|in:active,inactive,blocked'
+        ]);
+
+        try {
+            $customer->update(['status' => $request->status]);
+            
+            return back()->with('success', 'Statut du client mis à jour avec succès.');
+        } catch (\Exception $e) {
+            \Log::error("Erreur lors de la mise à jour du statut du client #{$customer->id}: " . $e->getMessage());
+            return back()->with('error', 'Une erreur est survenue lors de la mise à jour.');
+        }
+    }
+
+    /**
+     * API search for customers (for AJAX requests)
+     */
+    public function searchApi(Request $request)
+    {
+        $term = $request->get('q', '');
+        $limit = $request->get('limit', 10);
+        
+        $customers = Customer::search($term)
+            ->with(['group'])
+            ->limit($limit)
+            ->get()
+            ->map(function ($customer) {
+                return [
+                    'id' => $customer->id,
+                    'customer_code' => $customer->customer_code,
+                    'name' => $customer->display_name,
+                    'email' => $customer->email,
+                    'phone' => $customer->phone,
+                    'type' => $customer->type,
+                    'status' => $customer->status->value,
+                    'group' => $customer->group?->name,
+                    'credit_limit' => $customer->credit_limit,
+                    'current_balance' => $customer->current_balance
+                ];
+            });
+
+        return response()->json($customers);
+    }
 }
