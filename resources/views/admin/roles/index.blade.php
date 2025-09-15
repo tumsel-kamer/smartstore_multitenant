@@ -5,7 +5,18 @@
 @section('content')
 <div class="container-fluid py-4">
     <header class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h2">Gestion des Rôles et Permissions</h1>
+        <div class="me-3">
+            <h1 class="h2 mb-0">
+                <i class="fas fa-shield-alt me-2"></i>Gestion des Rôles et Permissions</i>
+            </h1>
+            <p class="text-muted mb-0">Administrez les rôles et permissions de votre application.</p>
+        </div>
+        <a href="{{ route('admin.roles.integrity-check') }}" class="btn btn-primary">
+            <i class="fas fa-shield-alt me-2"></i> Vérifier l'Intégrité
+        </a>
+        <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Retour au Tableau de Bord
+        </a>
     </header>
 
     @include('partials.messages')

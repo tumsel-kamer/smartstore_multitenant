@@ -1,60 +1,56 @@
-@extends('layouts.app') {{-- Assuming you have a main layout file --}}
+@extends('layouts.app')
+
+@section('title', 'Tableau de Bord')
 
 @section('content')
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Blocked IP Addresses</h1>
-        <a href="{{ route('admin.blocked-ips.create') }}" class="btn btn-primary btn-sm shadow-sm">
-            <i class="fas fa-plus fa-sm text-white-50"></i> Block New IP
-        </a>
+<div class="container-fluid py-4">
+    <!-- Dashboard Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-0">
+                <i class="fas fa-tachometer-alt me-2"></i>Tableau de Bord
+            </h1>
+            <p class="text-muted mb-0">Bienvenue, {{ $user->name }} ! Voici un aperçu de votre activité.</p>
+        </div>
+        @if($isCachedData)
+            <div class="alert alert-warning px-3 py-2 mb-0" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                <small>Les données sont en cours de rafraîchissement. Affichage d'une vue simplifiée.</small>
+            </div>
+        @endif
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
+    <div class="row">
+        <!-- Main Content Column -->
+        <div class="col-lg-8">
+            {{-- Placeholder for Financial Stats --}}
+            @if(isset($financialStats))
+                {{-- You can create a partial for this, e.g., @include('dashboard.partials._financial-stats', ['stats' => $financialStats]) --}}
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header">Statistiques Financières</div>
+                    <div class="card-body">Contenu des statistiques financières...</div>
+                </div>
+            @endif
 
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">IP Blocklist</h6>
+            {{-- Placeholder for Sales Chart --}}
+            @if(isset($salesChartData))
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header">Graphique des Ventes</div>
+                    <div class="card-body">Contenu du graphique des ventes...</div>
+                </div>
+            @endif
         </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
-                    <thead>
-                        <tr>
-                            <th>IP Address</th>
-                            <th>Reason</th>
-                            <th>Blocked At</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($blockedIps as $ip)
-                            <tr>
-                                <td>{{ $ip->ip_address }}</td>
-                                <td>{{ $ip->reason ?? 'No reason provided' }}</td>
-                                <td>{{ $ip->created_at->format('Y-m-d H:i:s') }}</td>
-                                <td>
-                                    <form action="{{ route('admin.blocked-ips.destroy', $ip->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to unblock this IP?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-danger btn-sm">
-                                            <i class="fas fa-trash"></i> Unblock
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="text-center">No IP addresses are currently blocked.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            <div class="d-flex justify-content-center">
-                {{ $blockedIps->links() }}
-            </div>
+
+        <!-- Sidebar Column -->
+        <div class="col-lg-4">
+            {{-- Include the Quick Stats partial --}}
+            @if(isset($quickStats))
+                @include('dashboard.partials._quick-stats', ['stats' => $quickStats])
+            @else
+                <p>Statistiques rapides non disponibles.</p>
+            @endif
+
+            {{-- You can add other sidebar widgets here, like recent orders or top products --}}
         </div>
     </div>
 </div>

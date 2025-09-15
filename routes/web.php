@@ -4,6 +4,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\SaleController;
 use App\Http\Controllers\DashboardController;
 
 /*
@@ -23,12 +26,15 @@ Route::get('/', function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Dashboard
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     // Profile routes from Laravel Breeze/Jetstream
     Route::resource('profile', \App\Http\Controllers\ProfileController::class)->only(['edit', 'update']);
 
-    // ... Vos autres routes (sales, products, customers, etc.) iraient ici
+    // Application Resource Routes
+    Route::resource('sales', SaleController::class);
+    Route::resource('products', ProductController::class);
+    Route::resource('customers', CustomerController::class);
 
     // --- ADMINISTRATION ROUTES ---
     Route::prefix('admin')
