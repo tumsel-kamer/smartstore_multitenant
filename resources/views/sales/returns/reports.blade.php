@@ -17,6 +17,9 @@
             <a href="{{ route('sales.returns.index') }}" class="btn btn-outline-secondary">
                 <i class="fas fa-arrow-left me-1"></i>Retour à la liste
             </a>
+            <a href="{{ route('sales.returns.reports.export', request()->query()) }}" class="btn btn-danger" target="_blank">
+                <i class="fas fa-file-pdf me-1"></i>Exporter en PDF
+            </a>
         </div>
     </div>
 

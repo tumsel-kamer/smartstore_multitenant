@@ -8,6 +8,7 @@ use App\Http\Controllers\{
     SaleReturnController,
     CustomerInteractionController,
     CustomerController,
+    CustomerGroupController,
     DashboardController,
     ExpenseController, 
     SaleController,
@@ -67,11 +68,27 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('{customer}/interactions/stats', [CustomerInteractionController::class, 'getInteractionStats'])->name('interactions.stats');
             Route::get('{customer}/interactions/recent', [CustomerInteractionController::class, 'getRecentInteractions'])->name('interactions.recent');
         });
+        
+        // --- CUSTOMER GROUPS (API) ---
+        // Use EITHER manual routes OR apiResource, not both
+        // Option 1: Using apiResource (recommended for API)
+        Route::apiResource('customer-groups', CustomerGroupController::class);
+        
+        // Option 2: Manual API routes (if you need custom endpoints)
+        // Route::prefix('customer-groups')->name('customer-groups.')->group(function () {
+        //     Route::get('/', [CustomerGroupController::class, 'apiIndex'])->name('index');
+        //     Route::post('/', [CustomerGroupController::class, 'apiStore'])->name('store');
+        //     Route::get('/{customerGroup}', [CustomerGroupController::class, 'apiShow'])->name('show');
+        //     Route::put('/{customerGroup}', [CustomerGroupController::class, 'apiUpdate'])->name('update');
+        //     Route::delete('/{customerGroup}', [CustomerGroupController::class, 'apiDestroy'])->name('destroy');
+        //     Route::get('/{customerGroup}/customers', [CustomerGroupController::class, 'getCustomers'])->name('customers');
+        // });
 
         // --- EXPENSES ---
         Route::get('expenses/stats', [ExpenseController::class, 'getStats'])->name('expenses.stats');
 
         // --- ORDERS ---
+        Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])->name('orders.details');
         Route::get('order-returns/statistics', [OrderReturnController::class, 'getReturnStatistics'])->name('order-returns.statistics');
 
         // --- BANKING ---

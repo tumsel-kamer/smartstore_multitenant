@@ -14,19 +14,21 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-
 class OrderController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('auth');
+        // Add permissions middleware if needed
+        // $this->middleware('can:voir-commandes')->only(['index', 'show']);
+        // $this->middleware('can:creer-commandes')->only(['create', 'store']);
+    }
+
     /**
      * Display a listing of the resource, with optional status filtering.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @return \Illuminate\Contracts\View\View
      */
     public function index(Request $request): View
     {
-        // 1. Validate that the incoming 'status' is a valid case of our enum.
-        // This prevents errors and invalid filter values.
         $validated = $request->validate([
             'status' => ['sometimes', 'nullable', new Enum(OrderStatusEnum::class)],
             'payment_status' => ['sometimes', 'nullable', 'string'],
@@ -37,10 +39,10 @@ class OrderController extends Controller
 
         $currentStatus = $validated['status'] ?? null;
 
-        // 2. Start building the query, eager-loading relationships for performance.
+        // Start building the query, eager-loading relationships for performance.
         $ordersQuery = Order::with(['customer', 'items.product'])->latest();
 
-        // 3. Apply search filter
+        // Apply search filter
         if ($request->filled('search')) {
             $search = $validated['search'];
             $ordersQuery->where(function($q) use ($search) {
@@ -52,17 +54,17 @@ class OrderController extends Controller
             });
         }
 
-        // 4. Conditionally apply the status filter only if a valid status is present.
+        // Conditionally apply the status filter only if a valid status is present.
         $ordersQuery->when($currentStatus, function ($query, $status) {
             return $query->where('status', $status);
         });
 
-        // 5. Apply payment status filter
+        // Apply payment status filter
         if ($request->filled('payment_status')) {
             $ordersQuery->where('payment_status', $validated['payment_status']);
         }
 
-        // 6. Apply date range filters
+        // Apply date range filters
         if ($request->filled('date_from')) {
             $ordersQuery->whereDate('created_at', '>=', $validated['date_from']);
         }
@@ -71,13 +73,13 @@ class OrderController extends Controller
             $ordersQuery->whereDate('created_at', '<=', $validated['date_to']);
         }
 
-        // 7. Paginate the results and append the query string to maintain filters on pagination links.
+        // Paginate the results and append the query string to maintain filters on pagination links.
         $orders = $ordersQuery->paginate(15)->withQueryString();
 
-        // 8. Get all possible statuses to build the filter UI in the view.
+        // Get all possible statuses to build the filter UI in the view.
         $statuses = OrderStatusEnum::cases();
 
-        // 9. Calculate statistics for the dashboard
+        // Calculate statistics for the dashboard
         $stats = $this->calculateStats();
 
         return view('orders.index', compact('orders', 'statuses', 'currentStatus', 'stats'));
@@ -86,27 +88,47 @@ class OrderController extends Controller
     /**
      * Show the form for creating a new order.
      */
-    /**
-     * Show the form for creating a new order.
-     */
     public function create()
     {
         $customers = Customer::orderBy('name')->get();
+        
+        // Get products with safe attribute access
         $products = Product::where('status', 'active')
-                          ->where('quantity', '>', 0)
                           ->orderBy('name')
-                          ->get();
+                          ->get()
+                          ->map(function($product) {
+                              return [
+                                  'id' => $product->id,
+                                  'name' => $product->name,
+                                  'reference' => $product->reference ?? $product->code ?? $product->sku ?? '',
+                                  'price' => floatval($product->price ?? 0),
+                                  'current_stock' => intval($product->quantity ?? 0),
+                                  'reserved_stock' => intval($product->reserved_stock ?? 0),
+                                  'available_stock' => intval($product->quantity ?? 0),
+                                  'backorder_allowed' => boolval($product->backorder_allowed ?? false),
+                                  'lead_time_days' => intval($product->lead_time_days ?? 3),
+                                  'supplier_id' => $product->supplier_id ?? null,
+                              ];
+                          });
 
-        return view('orders.create', compact('customers', 'products'));
+        // Shipping configuration
+        $shippingConfig = [
+            'standard_rate' => 2500,
+            'free_shipping_threshold' => 50000,
+            'tax_rate' => 19.25
+        ];
+
+        return view('orders.create', compact('customers', 'products', 'shippingConfig'));
     }
 
     /**
      * Store a newly created order in storage.
      */
-    public function store(Request $request) {
+    public function store(Request $request) 
+    {
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'delivery_date' => 'nullable|date',
+            'delivery_date' => 'nullable|date|after:today',
             'billing_address' => 'nullable|string|max:1000',
             'delivery_address' => 'nullable|string|max:1000',
             'notes' => 'nullable|string|max:2000',
@@ -125,8 +147,8 @@ class OrderController extends Controller
                     $subtotal += $itemData['price'] * $itemData['quantity'];
                 }
 
-                // You can implement more complex shipping/tax logic here
-                $shippingCost = $subtotal > 50000 ? 0 : 2500; // Example logic
+                // Calculate shipping and tax
+                $shippingCost = $subtotal > 50000 ? 0 : 2500;
                 $taxRate = config('app.tax_rate', 19.25);
                 $taxAmount = $subtotal * ($taxRate / 100);
                 $totalAmount = $subtotal + $shippingCost + $taxAmount;
@@ -136,7 +158,7 @@ class OrderController extends Controller
                     'order_number' => $this->generateOrderNumber(),
                     'status' => OrderStatusEnum::PENDING->value,
                     'payment_status' => 'pending',
-                    'payment_method' => 'invoice', // Default for OMS
+                    'payment_method' => 'invoice',
                     'shipping_address' => $validated['delivery_address'],
                     'billing_address' => $validated['billing_address'],
                     'notes' => $validated['notes'],
@@ -148,13 +170,18 @@ class OrderController extends Controller
                     'total_amount' => $totalAmount,
                     'created_by' => Auth::id(),
                     'is_urgent' => $validated['urgent'] ?? false,
+                    'delivery_date' => $validated['delivery_date'] ?? null,
                 ]);
 
                 foreach ($validated['order_items'] as $itemData) {
-                    $product = Product::find($itemData['product_id']);
+                    $product = Product::findOrFail($itemData['product_id']);
                     $quantityToReserve = $itemData['quantity'];
 
-                    if ($product->available_stock < $quantityToReserve && !$product->backorder_allowed) {
+                    // Check stock availability
+                    $availableStock = $product->quantity ?? 0;
+                    $backorderAllowed = $product->backorder_allowed ?? false;
+
+                    if ($availableStock < $quantityToReserve && !$backorderAllowed) {
                         throw new \Exception("Stock insuffisant pour le produit: {$product->name}");
                     }
 
@@ -165,47 +192,62 @@ class OrderController extends Controller
                         'total_price' => $itemData['price'] * $itemData['quantity'],
                     ]);
 
-                    // Here you would typically call a service to handle stock reservation
-                    // For simplicity, we'll just decrement stock for now.
-                    $product->decrement('quantity', $quantityToReserve);
+                    // Reserve stock (don't go below 0)
+                    $stockToReserve = min($quantityToReserve, $availableStock);
+                    if ($stockToReserve > 0) {
+                        $product->decrement('quantity', $stockToReserve);
+                    }
                 }
 
                 return $order;
             });
 
-            return response()->json([
-                'message' => 'Commande créée avec succès!',
-                'redirect_url' => route('orders.show', $order->id)
-            ]);
+            // Return JSON response for AJAX requests
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Commande créée avec succès!',
+                    'redirect_url' => route('orders.show', $order->id)
+                ]);
+            }
+
+            // Return redirect for regular form submission
+            return redirect()->route('orders.show', $order->id)
+                           ->with('success', 'Commande créée avec succès!');
 
         } catch (\Exception $e) {
-            Log::error('Erreur création commande OMS: ' . $e->getMessage(), [
+            Log::error('Erreur création commande: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
                 'request' => $request->all()
             ]);
 
-            return response()->json([
-                'message' => 'Erreur lors de la création de la commande: ' . $e->getMessage()
-            ], 500);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Erreur lors de la création de la commande: ' . $e->getMessage()
+                ], 500);
+            }
+
+            return back()->withErrors(['error' => $e->getMessage()])->withInput();
         }
     }
 
     /**
      * Generate a unique order number
      */
-    private function generateOrderNumber()
+    private function generateOrderNumber(): string
     {
         $prefix = 'CMD';
         $year = date('Y');
         $month = date('m');
         
-        // Trouver le dernier numéro de commande du mois
+        // Find the last order number of the month
         $lastOrder = Order::where('order_number', 'like', "{$prefix}-{$year}{$month}%")
                           ->orderBy('order_number', 'desc')
                           ->first();
 
         if ($lastOrder) {
-            // Extraire le numéro séquentiel et l'incrémenter
+            // Extract sequential number and increment it
             $lastNumber = intval(substr($lastOrder->order_number, -4));
             $newNumber = $lastNumber + 1;
         } else {
@@ -217,9 +259,6 @@ class OrderController extends Controller
 
     /**
      * Search for products for the order creation screen.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @return \Illuminate\Http\JsonResponse
      */
     public function searchProducts(Request $request)
     {
@@ -236,26 +275,29 @@ class OrderController extends Controller
                 $products->where(function($q) use ($query) {
                     $q->where('name', 'LIKE', "%{$query}%")
                       ->orWhere('code', 'LIKE', "%{$query}%")
+                      ->orWhere('sku', 'LIKE', "%{$query}%")
                       ->orWhere('barcode', 'LIKE', "%{$query}%");
                 });
             }
 
             $results = $products
+                ->where('status', 'active')
                 ->limit(20)
-                ->get(['id', 'name', 'code', 'price', 'quantity'])
+                ->get(['id', 'name', 'code', 'sku', 'price', 'quantity'])
                 ->map(function ($product) {
                     return [
                         'id' => $product->id,
                         'name' => $product->name,
-                        'sku' => $product->code,
+                        'sku' => $product->code ?? $product->sku ?? '',
                         'price' => (float) ($product->price ?? 0),
                         'quantity' => (int) ($product->quantity ?? 0),
+                        'available' => (int) ($product->quantity ?? 0) > 0,
                     ];
                 });
             
             return response()->json($results);
         } catch (\Exception $e) {
-            Log::error('Erreur recherche produits OMS: ' . $e->getMessage());
+            Log::error('Erreur recherche produits: ' . $e->getMessage());
             return response()->json([], 500);
         }
     }
@@ -263,7 +305,7 @@ class OrderController extends Controller
     /**
      * Calculate order statistics
      */
-    private function calculateStats()
+    private function calculateStats(): array
     {
         $currentMonth = Carbon::now()->startOfMonth();
         $currentDate = Carbon::now();
@@ -280,7 +322,7 @@ class OrderController extends Controller
             
             'overdue_orders' => Order::where('status', '!=', 'delivered')
                 ->where('status', '!=', 'cancelled')
-                ->where('created_at', '<', $currentDate->subDays(7))
+                ->where('created_at', '<', $currentDate->copy()->subDays(7))
                 ->count(),
         ];
     }
@@ -290,11 +332,9 @@ class OrderController extends Controller
      */
     public function show($id)
     {
-        $orderDetail = Order::with(['customer', 'items.product'])->findOrFail($id);
-        $stats = $this->calculateStats();
-        $orders = collect(); // Empty collection for the main table
-
-        return view('orders.index', compact('orderDetail', 'stats', 'orders'));
+        $order = Order::with(['customer', 'items.product'])->findOrFail($id);
+        
+        return view('orders.show', compact('order'));
     }
 
     /**
@@ -307,20 +347,20 @@ class OrderController extends Controller
         ]);
 
         $order = Order::findOrFail($id);
+        $oldStatus = $order->status;
         $order->status = $request->status;
         $order->save();
 
-        // You might want to add order history tracking here
-        // OrderHistory::create([
-        //     'order_id' => $order->id,
-        //     'status' => $request->status,
-        //     'description' => "Order status updated to " . $request->status,
-        //     'created_by' => auth()->id()
-        // ]);
+        Log::info("Order status updated", [
+            'order_id' => $order->id,
+            'old_status' => $oldStatus,
+            'new_status' => $request->status,
+            'user_id' => auth()->id()
+        ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Order status updated successfully'
+            'message' => 'Statut de commande mis à jour avec succès'
         ]);
     }
 
@@ -334,19 +374,30 @@ class OrderController extends Controller
         ]);
 
         $order = Order::findOrFail($id);
-        $order->status = 'cancelled';
-        $order->cancellation_reason = $request->reason;
-        $order->cancelled_at = Carbon::now();
-        $order->save();
-
-        // Restore stock quantities if needed
-        foreach ($order->items as $item) {
-            $item->product->increment('stock_quantity', $item->quantity);
+        
+        if ($order->status === 'cancelled') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cette commande est déjà annulée'
+            ]);
         }
+
+        DB::transaction(function () use ($order, $request) {
+            $order->update([
+                'status' => 'cancelled',
+                'cancellation_reason' => $request->reason,
+                'cancelled_at' => Carbon::now(),
+            ]);
+
+            // Restore stock quantities
+            foreach ($order->items as $item) {
+                $item->product->increment('quantity', $item->quantity);
+            }
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Order cancelled successfully'
+            'message' => 'Commande annulée avec succès'
         ]);
     }
 
@@ -361,15 +412,15 @@ class OrderController extends Controller
         if ($order->status !== 'cancelled') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only cancelled orders can be deleted'
-            ]);
+                'message' => 'Seules les commandes annulées peuvent être supprimées'
+            ], 400);
         }
 
         $order->delete();
 
         return response()->json([
             'success' => true,
-            'message' => 'Order deleted successfully'
+            'message' => 'Commande supprimée avec succès'
         ]);
     }
 }

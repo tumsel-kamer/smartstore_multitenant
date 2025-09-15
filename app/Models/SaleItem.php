@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SaleItem extends Model
@@ -30,7 +31,7 @@ class SaleItem extends Model
      * This accessor calculates the quantity available for return by subtracting
      * non-rejected returns from the original quantity sold.
      * 
-     * @return int \Illuminate\Database\Eloquent\Casts\Attribute
+     * @return \Illuminate\Database\Eloquent\Casts\Attribute
      */
     protected function availableForReturn(): Attribute
     {

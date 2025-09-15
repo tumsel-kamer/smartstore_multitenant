@@ -247,7 +247,7 @@ class SaleReturnController extends Controller
             $sale = Sale::with(['items.product', 'returns'])->findOrFail($saleId);
             
             // Calculate already returned quantities for each sale item
-            $alreadyReturned = 0; // Initialize $alreadyReturned
+            // $alreadyReturned = 0; // This variable is not used directly, removed.
             $existingReturns = SaleReturn::where('sale_id', $sale->id)
                 ->where('status', '!=', 'rejected')
                 ->select('sale_item_id', DB::raw('SUM(quantity_returned) as total_returned'))
@@ -260,9 +260,8 @@ class SaleReturnController extends Controller
                     'product_name' => $item->product->name,
                     'product_sku' => $item->product->sku ?? '',
                     'quantity' => $item->quantity,
-                    'unit_price' => $item->unit_price, // Assuming unit_price is directly on SaleItem
-                    'already_returned' => $existingReturns->get($item->id)->total_returned ?? 0,
-                    'already_returned' => $alreadyReturned,
+                    'unit_price' => $item->unit_price,
+                    'already_returned' => $existingReturns->get($item->id)?->total_returned ?? 0,
                     'available_for_return' => $item->available_for_return
                  ];
             });
