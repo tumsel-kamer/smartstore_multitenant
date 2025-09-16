@@ -48,6 +48,9 @@
                         <a href="{{ route('reports.index', ['start_date' => now()->startOfMonth()->format('Y-m-d'), 'end_date' => now()->endOfMonth()->format('Y-m-d')]) }}" class="btn btn-outline-secondary">
                             Mois actuel
                         </a>
+                        <a href="{{ route('reports.index', ['start_date' => now()->startOfYear()->format('Y-m-d'), 'end_date' => now()->endOfYear()->format('Y-m-d')]) }}" class="btn btn-outline-secondary">
+                            Cette Année
+                        </a>
                     </div>
                 </div>
             </form>

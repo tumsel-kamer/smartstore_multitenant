@@ -22,6 +22,9 @@ use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\BankReconciliationController;
 use App\Http\Controllers\BankReportController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\ExpenseReportsController;
+use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\SettingsController;
 
 /*
 |--------------------------------------------------------------------------
@@ -42,11 +45,31 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Dashboard
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     
-    // MAIN REPORTS DASHBOARD - Add this section
+    // Settings
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index'); 
+    Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update'); 
+    
+    // MAIN REPORTS DASHBOARD
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [ReportsController::class, 'index'])->name('index');
         Route::get('/export/pdf', [ReportsController::class, 'exportPdf'])->name('export.pdf');
         Route::get('/export/excel', [ReportsController::class, 'exportExcel'])->name('export.excel');
+        
+        // Sales reports
+        Route::prefix('sales')->name('sales.')->group(function () {
+            Route::get('/daily', [ReportsController::class, 'dailySales'])->name('daily');
+            Route::get('/monthly', [ReportsController::class, 'monthlySales'])->name('monthly');
+        });
+        
+        // Product reports
+        Route::prefix('products')->name('products.')->group(function () {
+            Route::get('/bestsellers', [ReportsController::class, 'bestsellingProducts'])->name('bestsellers');
+        });
+        
+        // Customer reports
+        Route::prefix('customers')->name('customers.')->group(function () {
+            Route::get('/top', [ReportsController::class, 'topCustomers'])->name('top');
+        });
     });
 
     // Profile routes from Laravel Breeze/Jetstream
@@ -57,7 +80,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Customer Import/Export Routes (must be BEFORE resource routes)
     Route::get('customers/import', [CustomerController::class, 'import'])->name('customers.import');
     Route::post('customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
-    Route::get('customers/export', [CustomerController::class, 'export'])->name('customers.export');
+    Route::post('customers/export', [CustomerController::class, 'export'])->name('customers.export');
     
     // Customer Search/Stats Routes 
     Route::get('customers/search', [CustomerController::class, 'search'])->name('customers.search');
@@ -131,11 +154,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('expenses', ExpenseController::class);
     Route::resource('expense-categories', ExpenseCategoryController::class)->except(['show']);
 
-    // Expense Reports & Exports
+    // Sales API Routes
+    Route::get('sales/search/products', [SaleController::class, 'searchProducts'])->name('sales.searchProducts');
+    Route::get('sales/{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('sales.receipt');
+
+    // Expense Reports & Exports - Updated to use ExpenseReportsController
     Route::prefix('expenses')->name('expenses.')->group(function () {
-        Route::get('reports/monthly', [ExpenseController::class, 'monthlyReport'])->name('reports.monthly');
-        Route::get('reports/category', [ExpenseController::class, 'categoryReport'])->name('reports.category');
-        Route::get('reports/yearly', [ExpenseController::class, 'yearlyReport'])->name('reports.yearly');
+        Route::get('reports/monthly', [ExpenseReportsController::class, 'monthly'])->name('reports.monthly');
+        Route::get('reports/category', [ExpenseReportsController::class, 'category'])->name('reports.category');
+        Route::get('reports/yearly', [ExpenseReportsController::class, 'yearly'])->name('reports.yearly');
         Route::get('export/excel', [ExpenseController::class, 'exportExcel'])->name('export.excel');
         Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
     });
@@ -236,4 +263,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('roles/integrity-check', [RoleController::class, 'integrityCheck'])->name('roles.integrity-check');
     });
 });
+
 require __DIR__.'/auth.php';
