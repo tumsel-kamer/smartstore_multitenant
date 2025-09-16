@@ -21,6 +21,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\BankReconciliationController;
 use App\Http\Controllers\BankReportController;
+use App\Http\Controllers\ReportsController;
 
 /*
 |--------------------------------------------------------------------------
@@ -40,6 +41,13 @@ Route::get('/', function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     // Dashboard
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    
+    // MAIN REPORTS DASHBOARD - Add this section
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('/', [ReportsController::class, 'index'])->name('index');
+        Route::get('/export/pdf', [ReportsController::class, 'exportPdf'])->name('export.pdf');
+        Route::get('/export/excel', [ReportsController::class, 'exportExcel'])->name('export.excel');
+    });
 
     // Profile routes from Laravel Breeze/Jetstream
     Route::resource('profile', \App\Http\Controllers\ProfileController::class)->only(['edit', 'update']);
@@ -129,8 +137,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('reports/category', [ExpenseController::class, 'categoryReport'])->name('reports.category');
         Route::get('reports/yearly', [ExpenseController::class, 'yearlyReport'])->name('reports.yearly');
         Route::get('export/excel', [ExpenseController::class, 'exportExcel'])->name('export.excel');
-            Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
-        });
+        Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
+    });
 
     // Global Order Returns Routes
     Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');
@@ -167,7 +175,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('sales/returns', SaleReturnController::class)->names('sales.returns')->except(['edit', 'update']);
 
     // BANKING ROUTES
-        Route::prefix('banking')->name('banking.')->group(function () {
+    Route::prefix('banking')->name('banking.')->group(function () {
     
         // BANKING ROUTES 
         Route::get('accounts', [BankAccountController::class, 'index'])->name('accounts.index');
@@ -178,7 +186,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('accounts/{bankAccount}', [BankAccountController::class, 'update'])->name('accounts.update');
         Route::delete('accounts/{bankAccount}', [BankAccountController::class, 'destroy'])->name('accounts.destroy');
         Route::patch('accounts/{bankAccount}/toggle-status', [BankAccountController::class, 'toggleStatus'])->name('accounts.toggleStatus');
-           
+            
         // Bank Deposits Routes
         Route::get('deposits', [BankDepositController::class, 'index'])->name('deposits.index');
         Route::get('deposits/create', [BankDepositController::class, 'create'])->name('deposits.create');
@@ -187,7 +195,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('deposits/{id}/edit', [BankDepositController::class, 'edit'])->name('deposits.edit');
         Route::put('deposits/{id}', [BankDepositController::class, 'update'])->name('deposits.update');
         Route::delete('deposits/{id}', [BankDepositController::class, 'destroy'])->name('deposits.destroy');
-            
+                
         // Bank Reconciliation Routes
         Route::get('reconciliation', [BankReconciliationController::class, 'index'])->name('reconciliation.index');
         Route::post('reconciliation', [BankReconciliationController::class, 'store'])->name('reconciliation.store');
@@ -197,7 +205,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('reconciliation/auto-match', [BankReconciliationController::class, 'autoMatch'])->name('reconciliation.autoMatch');
         Route::post('reconciliation/import-statement', [BankReconciliationController::class, 'importStatement'])->name('reconciliation.importStatement');
         Route::delete('reconciliation/{reconciliation}', [BankReconciliationController::class, 'destroy'])->name('reconciliation.destroy');
-            
+                
         // Bank Reports Routes
         Route::get('reports', [BankReportController::class, 'index'])->name('reports.index');
         Route::get('reports/cashflow', [BankReportController::class, 'cashflow'])->name('reports.cashflow');
@@ -207,8 +215,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('reports/{report}', [BankReportController::class, 'update'])->name('reports.update');
         Route::delete('reports/{report}', [BankReportController::class, 'destroy'])->name('reports.destroy');
     });
-    
-    
+        
     // --- ADMINISTRATION ROUTES ---
     Route::prefix('admin')
         ->name('admin.')
@@ -229,5 +236,4 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('roles/integrity-check', [RoleController::class, 'integrityCheck'])->name('roles.integrity-check');
     });
 });
-
 require __DIR__.'/auth.php';
