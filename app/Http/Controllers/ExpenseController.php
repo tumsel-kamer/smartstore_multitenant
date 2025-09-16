@@ -297,10 +297,49 @@ class ExpenseController extends Controller
     /**
      * Export PDF
      */
-    public function exportPdf(Request $request)
+    public function exportPdf(Request $request): StreamedResponse
     {
-        // Implementation pour l'export PDF
-        return response()->json(['message' => 'Export PDF en cours de développement']);
+        $year = $request->get('year', now()->year);
+        $month = $request->get('month'); // Can be null
+
+        $query = Expense::with('expenseCategory')
+            ->where('user_id', auth()->id())
+            ->whereYear('expense_date', $year);
+
+        // Conditionally add month filter
+        if ($month) {
+            $query->whereMonth('expense_date', $month);
+        }
+        
+        $expenses = $query->orderBy('expense_date', 'desc')->get();
+
+        // Calculate summary data
+        $totalAmount = $expenses->sum('amount');
+        $totalCount = $expenses->count();
+        $summaryByCategory = $expenses->groupBy('expenseCategory.name')
+            ->map(function ($group) {
+                return [
+                    'name' => optional($group->first()->expenseCategory)->name ?? 'Uncategorized',
+                    'total' => $group->sum('amount'),
+                    'count' => $group->count(),
+                ];
+            })->sortByDesc('total');
+
+        // Prepare dynamic title and filename
+        $filename = 'expenses-' . $year . '.pdf';
+        $periodTitle = "the year {$year}";
+
+        if ($month) {
+            $monthName = Carbon::create()->month($month)->translatedFormat('F');
+            $periodTitle = "{$monthName} {$year}";
+            $filename = 'expenses-' . $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT) . '.pdf';
+        }
+
+        $data = compact('expenses', 'year', 'month', 'periodTitle', 'totalAmount', 'totalCount', 'summaryByCategory');
+
+        $pdf = Pdf::loadView('expenses.export.pdf', $data);
+
+        return $pdf->download($filename);
     }
 
     /**

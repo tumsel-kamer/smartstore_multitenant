@@ -140,12 +140,3 @@
     </div>
 </body>
 </html>
-
-```
-
-And that's it! After applying these changes, your reports page will have a new "Exporter en PDF" button that generates a clean, printable PDF of the current report.
-
-<!--
-[PROMPT_SUGGESTION]How can I add my company logo and address to the PDF header?[/PROMPT_SUGGESTION]
-[PROMPT_SUGGESTION]Can you help me add a new chart to the main report page?[/PROMPT_SUGGESTION]
--->
