@@ -15,6 +15,12 @@ use App\Http\Controllers\OrderReturnController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CustomerDocumentController;
 use App\Http\Controllers\CustomerInteractionController;
+use App\Http\Controllers\BankAccountController;
+use App\Http\Controllers\BankDepositController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\ExpenseCategoryController;
+use App\Http\Controllers\BankReconciliationController;
+use App\Http\Controllers\BankReportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -114,6 +120,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('products', ProductController::class);
     Route::resource('categories', CategoryController::class);
     Route::resource('orders', OrderController::class); 
+    Route::resource('expenses', ExpenseController::class);
+    Route::resource('expense-categories', ExpenseCategoryController::class)->except(['show']);
+
+    // Expense Reports & Exports
+    Route::prefix('expenses')->name('expenses.')->group(function () {
+        Route::get('reports/monthly', [ExpenseController::class, 'monthlyReport'])->name('reports.monthly');
+        Route::get('reports/category', [ExpenseController::class, 'categoryReport'])->name('reports.category');
+        Route::get('reports/yearly', [ExpenseController::class, 'yearlyReport'])->name('reports.yearly');
+        Route::get('export/excel', [ExpenseController::class, 'exportExcel'])->name('export.excel');
+            Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
+        });
 
     // Global Order Returns Routes
     Route::get('order-returns', [OrderReturnController::class, 'indexAll'])->name('order-returns.index');
@@ -149,6 +166,49 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('sales/returns/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('sales.returns.updateStatus');
     Route::resource('sales/returns', SaleReturnController::class)->names('sales.returns')->except(['edit', 'update']);
 
+    // BANKING ROUTES
+        Route::prefix('banking')->name('banking.')->group(function () {
+    
+        // BANKING ROUTES 
+        Route::get('accounts', [BankAccountController::class, 'index'])->name('accounts.index');
+        Route::get('accounts/create', [BankAccountController::class, 'create'])->name('accounts.create');
+        Route::post('accounts', [BankAccountController::class, 'store'])->name('accounts.store');
+        Route::get('accounts/{bankAccount}', [BankAccountController::class, 'show'])->name('accounts.show');
+        Route::get('accounts/{bankAccount}/edit', [BankAccountController::class, 'edit'])->name('accounts.edit');
+        Route::put('accounts/{bankAccount}', [BankAccountController::class, 'update'])->name('accounts.update');
+        Route::delete('accounts/{bankAccount}', [BankAccountController::class, 'destroy'])->name('accounts.destroy');
+        Route::patch('accounts/{bankAccount}/toggle-status', [BankAccountController::class, 'toggleStatus'])->name('accounts.toggleStatus');
+           
+        // Bank Deposits Routes
+        Route::get('deposits', [BankDepositController::class, 'index'])->name('deposits.index');
+        Route::get('deposits/create', [BankDepositController::class, 'create'])->name('deposits.create');
+        Route::post('deposits', [BankDepositController::class, 'store'])->name('deposits.store');
+        Route::get('deposits/{id}', [BankDepositController::class, 'show'])->name('deposits.show');
+        Route::get('deposits/{id}/edit', [BankDepositController::class, 'edit'])->name('deposits.edit');
+        Route::put('deposits/{id}', [BankDepositController::class, 'update'])->name('deposits.update');
+        Route::delete('deposits/{id}', [BankDepositController::class, 'destroy'])->name('deposits.destroy');
+            
+        // Bank Reconciliation Routes
+        Route::get('reconciliation', [BankReconciliationController::class, 'index'])->name('reconciliation.index');
+        Route::post('reconciliation', [BankReconciliationController::class, 'store'])->name('reconciliation.store');
+        Route::get('reconciliation/{reconciliation}', [BankReconciliationController::class, 'show'])->name('reconciliation.show');
+        Route::get('reconciliation/history', [BankReconciliationController::class, 'history'])->name('reconciliation.history');
+        Route::get('reconciliation/export', [BankReconciliationController::class, 'export'])->name('reconciliation.export');
+        Route::post('reconciliation/auto-match', [BankReconciliationController::class, 'autoMatch'])->name('reconciliation.autoMatch');
+        Route::post('reconciliation/import-statement', [BankReconciliationController::class, 'importStatement'])->name('reconciliation.importStatement');
+        Route::delete('reconciliation/{reconciliation}', [BankReconciliationController::class, 'destroy'])->name('reconciliation.destroy');
+            
+        // Bank Reports Routes
+        Route::get('reports', [BankReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/cashflow', [BankReportController::class, 'cashflow'])->name('reports.cashflow');
+        Route::get('reports/deposits', [BankReportController::class, 'deposits'])->name('reports.deposits');
+        Route::get('reports/{report}', [BankReportController::class, 'show'])->name('reports.show');
+        Route::get('reports/{report}/edit', [BankReportController::class, 'edit'])->name('reports.edit');
+        Route::put('reports/{report}', [BankReportController::class, 'update'])->name('reports.update');
+        Route::delete('reports/{report}', [BankReportController::class, 'destroy'])->name('reports.destroy');
+    });
+    
+    
     // --- ADMINISTRATION ROUTES ---
     Route::prefix('admin')
         ->name('admin.')

@@ -2,6 +2,16 @@
 
 namespace App\Providers;
 
+use App\Models\BankAccount;
+use App\Models\Customer;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\Sale;
+use App\Policies\BankAccountPolicy;
+use App\Policies\CustomerPolicy;
+use App\Policies\ExpenseCategoryPolicy;
+use App\Policies\SalePolicy;
+use App\Policies\ExpensePolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -13,7 +23,11 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        // 'App\Models\Model' => 'App\Policies\ModelPolicy',
+        Expense::class => ExpensePolicy::class,
+        ExpenseCategory::class => ExpenseCategoryPolicy::class,
+        Customer::class => CustomerPolicy::class,
+        Sale::class => SalePolicy::class,
+        BankAccount::class => BankAccountPolicy::class,
     ];
 
     /**

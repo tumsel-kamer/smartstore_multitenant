@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Requests\StoreSaleReturnRequest;
 use Carbon\Carbon;
 
@@ -315,6 +316,40 @@ class SaleReturnController extends Controller
             'startDate',
             'endDate'
         ));
+    }
+
+    /**
+     * Export the returns report to a PDF file.
+     */
+    public function exportPdf(Request $request)
+    {
+        // 1. Validate and prepare date range (same as reports method)
+        $validated = $request->validate([
+            'start_date' => 'nullable|date|before_or_equal:end_date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ]);
+
+        $startDate = Carbon::parse($validated['start_date'] ?? now()->subDays(29))->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'] ?? now())->endOfDay();
+
+        // 2. Fetch all data using the same private helper methods
+        $data = [
+            'stats' => $this->getGeneralReportStats($startDate, $endDate),
+            'topReturnedProducts' => $this->getTopReturnedProducts($startDate, $endDate),
+            'returnReasons' => $this->getReturnReasonsAnalysis($startDate, $endDate),
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+        ];
+
+        // 3. Generate PDF
+        try {
+            $pdf = Pdf::loadView('sales.returns.reports-pdf', $data);
+            $pdf->setPaper('A4', 'landscape');
+            return $pdf->stream('rapport-retours-' . now()->format('Y-m-d') . '.pdf');
+        } catch (\Exception $e) {
+            Log::error('Erreur lors de la génération du PDF des retours: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Erreur lors de la génération du PDF.');
+        }
     }
 
     /**

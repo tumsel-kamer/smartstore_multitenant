@@ -9,6 +9,15 @@ use Illuminate\Validation\Rule;
 class ExpenseCategoryController extends Controller
 {
     /**
+     * Add authorization middleware for expense categories.
+     */
+    public function __construct()
+    {
+        // Use policy-based authorization for the resource.
+        // The parameter 'expense_category' must match the route parameter name.
+        $this->authorizeResource(ExpenseCategory::class, 'expense_category');
+    }
+    /**
      * Display a listing of the resource.
      */
     public function index()

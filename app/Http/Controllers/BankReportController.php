@@ -69,6 +69,20 @@ class BankReportController extends Controller
     }
 
     /**
+     * Affiche le rapport de flux de trésorerie
+     */
+
+    public function cashflow(Request $request)
+    {
+        // Add your cashflow logic here
+        $bankAccounts = BankAccount::where('is_active', true)->get();
+        
+        // You can add filtering logic based on request parameters
+        // For now, return a simple view
+        return view('banking.reports.cashflow', compact('bankAccounts'));
+    }
+
+    /**
      * Supprime une réconciliation
      */
     public function destroy(BankReconciliation $report)

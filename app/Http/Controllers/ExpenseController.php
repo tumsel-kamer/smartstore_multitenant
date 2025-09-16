@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreExpenseRequest;
+use App\Http\Requests\UpdateExpenseRequest;
 use Illuminate\Http\Request;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
@@ -9,9 +11,19 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\ExpensesExport;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExpenseController extends Controller
 {
+    /**
+     * Add authorization policies for expense management.
+     */
+    public function __construct() {
+        $this->authorizeResource(Expense::class, 'expense');
+    }
     /**
      * Display a listing of the resource.
      */
@@ -63,32 +75,19 @@ class ExpenseController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(StoreExpenseRequest $request)
     {
-        $request->validate([
-            'expense_date' => 'required|date',
-            'expense_category_id' => 'required|exists:expense_categories,id',
-            'amount' => 'required|numeric|min:0.01', // CORRECTION: montant minimum 0.01
-            'description' => 'required|string|max:500',
-            'payment_method' => 'nullable|string|in:cash,card,bank_transfer,check',
-            'receipt_number' => 'nullable|string|max:100',
-            'vendor_name' => 'nullable|string|max:255',
-            'is_recurring' => 'boolean',
-            'recurring_frequency' => 'nullable|string|in:daily,weekly,monthly,yearly',
-            'tags' => 'nullable|array',
-            'notes' => 'nullable|string|max:1000',
-            // NOUVEAU: Validation pour le document de preuve
-            'proof_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120', // 5MB max
-        ]);
-
-        $data = $request->all();
+        $data = $request->validated();
         $data['user_id'] = auth()->id();
 
-        // NOUVEAU: Gestion de l'upload du fichier
+        // IMPROVEMENT: Let Laravel handle unique filename generation for better security.
         if ($request->hasFile('proof_document')) {
             $file = $request->file('proof_document');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $data['proof_document'] = $file->storeAs('expenses/proofs', $filename, 'public');
+            // The store method automatically generates a unique ID for the file name.
+            // This prevents filename conflicts and potential directory traversal vulnerabilities.
+            $data['proof_document'] = $file->store('expenses/proofs', 'public');
+        } else {
+            $data['proof_document'] = null;
         }
 
         Expense::create($data);
@@ -104,11 +103,6 @@ class ExpenseController extends Controller
      */
     public function show(Expense $expense)
     {
-        // Vérifier que l'expense appartient à l'utilisateur connecté
-        if ($expense->user_id !== auth()->id()) {
-            abort(403, 'Accès non autorisé.');
-        }
-        
         $expense->load('expenseCategory');
         return view('expenses.show', compact('expense'));
     }
@@ -118,11 +112,6 @@ class ExpenseController extends Controller
      */
     public function edit(Expense $expense)
     {
-        // Vérifier que la dépense appartient à l'utilisateur connecté
-        if ($expense->user_id !== auth()->id()) {
-            abort(403, 'Accès non autorisé.');
-        }
-        
         $categories = ExpenseCategory::active()->orderBy('name')->get();
         return view('expenses.edit', compact('expense', 'categories'));
     }
@@ -130,42 +119,24 @@ class ExpenseController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Expense $expense)
+    public function update(UpdateExpenseRequest $request, Expense $expense)
     {
-        // Vérifier que la dépense appartient à l'utilisateur connecté
-        if ($expense->user_id !== auth()->id()) {
-            abort(403, 'Accès non autorisé.');
-        }
+        $data = $request->validated();
 
-        $request->validate([
-            'expense_date' => 'required|date',
-            'expense_category_id' => 'required|exists:expense_categories,id',
-            'amount' => 'required|numeric|min:0.01', // CORRECTION: montant minimum 0.01
-            'description' => 'required|string|max:500',
-            'payment_method' => 'nullable|string|in:cash,card,bank_transfer,check',
-            'receipt_number' => 'nullable|string|max:100',
-            'vendor_name' => 'nullable|string|max:255',
-            'is_recurring' => 'boolean',
-            'recurring_frequency' => 'nullable|string|in:daily,weekly,monthly,yearly',
-            'tags' => 'nullable|array',
-            'notes' => 'nullable|string|max:1000',
-            // NOUVEAU: Validation pour le document de preuve
-            'proof_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120', // 5MB max
-        ]);
-
-        $data = $request->all();
-
-        // NOUVEAU: Gestion de l'upload du nouveau fichier
+        // IMPROVEMENT: More robust file handling on update.
         if ($request->hasFile('proof_document')) {
             // Supprimer l'ancien fichier s'il existe
             if ($expense->proof_document && Storage::disk('public')->exists($expense->proof_document)) {
                 Storage::disk('public')->delete($expense->proof_document);
             }
             
-            // Sauvegarder le nouveau fichier
-            $file = $request->file('proof_document');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $data['proof_document'] = $file->storeAs('expenses/proofs', $filename, 'public');
+            // Store the new file with a unique name.
+            $data['proof_document'] = $request->file('proof_document')->store('expenses/proofs', 'public');
+        } else if ($request->has('remove_proof_document') && $request->remove_proof_document) {
+             if ($expense->proof_document && Storage::disk('public')->exists($expense->proof_document)) {
+                Storage::disk('public')->delete($expense->proof_document);
+            }
+            $data['proof_document'] = null;
         } else {
             // Ne pas mettre à jour le champ proof_document s'il n'y a pas de nouveau fichier
             unset($data['proof_document']);
@@ -184,11 +155,6 @@ class ExpenseController extends Controller
      */
     public function destroy(Expense $expense)
     {
-        // Vérifier que l'expense appartient à l'utilisateur connecté
-        if ($expense->user_id !== auth()->id()) {
-            abort(403, 'Accès non autorisé.');
-        }
-        
         // NOUVEAU: Supprimer le fichier de preuve s'il existe
         if ($expense->proof_document && Storage::disk('public')->exists($expense->proof_document)) {
             Storage::disk('public')->delete($expense->proof_document);
@@ -205,11 +171,6 @@ class ExpenseController extends Controller
      */
     public function downloadProof(Expense $expense)
     {
-        // Vérifier que l'expense appartient à l'utilisateur connecté
-        if ($expense->user_id !== auth()->id()) {
-            abort(403, 'Accès non autorisé.');
-        }
-
         if (!$expense->proof_document || !Storage::disk('public')->exists($expense->proof_document)) {
             abort(404, 'Document non trouvé.');
         }
@@ -294,21 +255,22 @@ class ExpenseController extends Controller
     {
         $year = $request->get('year', now()->year);
         
-        $monthlyData = [];
-        for ($month = 1; $month <= 12; $month++) {
-            $monthTotal = Expense::where('user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
-                ->whereYear('expense_date', $year)
-                ->whereMonth('expense_date', $month)
-                ->sum('amount');
-            
-            $monthlyData[] = [
-                'month' => $month,
-                'month_name' => Carbon::create($year, $month, 1)->translatedFormat('F'),
-                'total' => $monthTotal
-            ];
-        }
-        
-        $yearTotal = array_sum(array_column($monthlyData, 'total'));
+        // PERFORMANCE: Replace 12 queries with a single, more efficient query.
+        $monthlyTotals = Expense::where('user_id', auth()->id())
+            ->whereYear('expense_date', $year)
+            ->select(
+                DB::raw('MONTH(expense_date) as month'),
+                DB::raw('SUM(amount) as total')
+            )
+            ->groupBy('month')
+            ->pluck('total', 'month');
+
+        $monthlyData = collect(range(1, 12))->map(fn ($month) => [
+            'month_name' => Carbon::create($year, $month, 1)->monthName,
+            'total' => $monthlyTotals->get($month, 0)
+        ]);
+
+        $yearTotal = $monthlyData->sum('total');
         $averageMonthly = $yearTotal / 12;
         
         // Top catégories pour l'année - FIXED QUERY
@@ -355,26 +317,31 @@ class ExpenseController extends Controller
      */
     public function getStats(Request $request)
     {
-        $currentMonth = now()->startOfMonth();
-        $previousMonth = now()->subMonth()->startOfMonth();
-        
-        $currentMonthTotal = Expense::where('user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
-            ->inMonth($currentMonth->month, $currentMonth->year)
-            ->sum('amount');
-        $previousMonthTotal = Expense::where('user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
-            ->inMonth($previousMonth->month, $previousMonth->year)
-            ->sum('amount');
-        $yearToDateTotal = Expense::where('user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
-            ->inYear(now()->year)
-            ->sum('amount');
-        
+        // PERFORMANCE: Combine multiple queries into one for efficiency.
+        $stats = Expense::where('user_id', auth()->id())
+            ->select(
+                DB::raw('SUM(CASE WHEN expense_date >= ? THEN amount ELSE 0 END) as current_month_total'),
+                DB::raw('SUM(CASE WHEN expense_date >= ? AND expense_date < ? THEN amount ELSE 0 END) as previous_month_total'),
+                DB::raw('SUM(CASE WHEN YEAR(expense_date) = ? THEN amount ELSE 0 END) as year_to_date_total')
+            )
+            ->setBindings([
+                now()->startOfMonth(),
+                now()->subMonth()->startOfMonth(),
+                now()->startOfMonth(),
+                now()->year,
+            ])
+            ->first();
+
+        $currentMonthTotal = $stats->current_month_total ?? 0;
+        $previousMonthTotal = $stats->previous_month_total ?? 0;
+
         $percentageChange = $previousMonthTotal > 0 ? 
             (($currentMonthTotal - $previousMonthTotal) / $previousMonthTotal) * 100 : 0;
         
         return response()->json([
             'current_month_total' => $currentMonthTotal,
             'previous_month_total' => $previousMonthTotal,
-            'year_to_date_total' => $yearToDateTotal,
+            'year_to_date_total' => $stats->year_to_date_total ?? 0,
             'percentage_change' => round($percentageChange, 2),
             'recent_expenses' => Expense::with('expenseCategory')
                 ->where('user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
