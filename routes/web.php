@@ -23,8 +23,9 @@ use App\Http\Controllers\BankReconciliationController;
 use App\Http\Controllers\BankReportController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\ExpenseReportsController;
-use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -72,8 +73,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
-    // Profile routes from Laravel Breeze/Jetstream
-    Route::resource('profile', \App\Http\Controllers\ProfileController::class)->only(['edit', 'update']);
+    // Profile routes - FIXED: Changed from resource to specific routes
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // CUSTOMER ROUTES - SPECIFIC ROUTES FIRST, RESOURCE ROUTE LAST
     

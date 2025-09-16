@@ -131,7 +131,7 @@
                                 Montant remboursé
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($stats['total_refunded'] ?? 0, 2) }} FCFA
+                                {{ format_currency($stats['total_refunded'] ?? 0) }}
                             </div>
                         </div>
                         <div class="col-auto">
@@ -199,7 +199,7 @@
                                     </td>
                                     <td>
                                         <strong class="text-success">
-                                            {{ number_format($return->refund_amount, 2) }} FCFA
+                                            {{ format_currency($return->refund_amount) }}
                                         </strong>
                                     </td>
                                     <td>

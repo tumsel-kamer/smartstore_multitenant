@@ -179,9 +179,15 @@
                         <i class="fas fa-download me-1"></i>Exporter
                     </button>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-excel me-2"></i>Excel</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-pdf me-2"></i>PDF</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-csv me-2"></i>CSV</a></li>
+                        {{-- Assuming these export routes exist and accept query parameters for filtering --}}
+                        <li><a class="dropdown-item" href="{{ route('orders-returns.export.excel', request()->query()) }}">
+                            <i class="fas fa-file-excel text-success me-2"></i>Excel
+                        </a></li>
+                        <li><a class="dropdown-item" href="{{ route('orders-returns.export.pdf', request()->query()) }}">
+                            <i class="fas fa-file-pdf text-danger me-2"></i>PDF
+                        </a></li>
+                        <li><a class="dropdown-item" href="{{ route('orders-returns.export.csv', request()->query()) }}">
+                            <i class="fas fa-file-csv text-info me-2"></i>CSV</a></li>
                     </ul>
                 </div>
             </div>
@@ -368,6 +374,8 @@
                     </div>
                 </div>
             @endif
+        <div class="card-body" id="returns-table-container">
+            @include('orders.returns.partials._returns-table', ['returns' => $returns])
         </div>
     </div>
 </div>
@@ -410,14 +418,84 @@ document.addEventListener('DOMContentLoaded', function() {
     tooltipTriggerList.map(function(tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
+document.addEventListener('DOMContentLoaded', function () {
+    const returnsContainer = document.getElementById('returns-table-container');
+    let refreshInterval;
 
     // Auto-refresh pour les retours en attente (toutes les 2 minutes)
+    function initializeTooltips(container) {
+        const tooltipTriggerList = [].slice.call(container.querySelectorAll('[title]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    }
+
+    async function refreshReturnsTable() {
+        if (!returnsContainer) return;
+
+        // Add a visual indicator for loading
+        returnsContainer.style.opacity = '0.5';
+        returnsContainer.style.transition = 'opacity 0.3s ease-in-out';
+
+        try {
+            // Fetch the current URL, which preserves all filters
+            const response = await fetch(window.location.href, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html',
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error(`Network response was not ok, status: ${response.status}`);
+            }
+
+            const html = await response.text();
+            returnsContainer.innerHTML = html;
+            
+            // Re-initialize tooltips on the new content
+            initializeTooltips(returnsContainer);
+
+        } catch (error) {
+            console.error('Failed to refresh returns table:', error);
+            // Optionally, you could show a small, non-intrusive error message to the user
+        } finally {
+            returnsContainer.style.opacity = '1';
+        }
+    }
+
+    function startAutoRefresh() {
+        stopAutoRefresh(); // Clear any existing interval to avoid duplicates
+        refreshInterval = setInterval(() => {
+            // Only refresh if the tab is visible to save resources
+            if (document.visibilityState === 'visible') {
+                refreshReturnsTable();
+            }
+        }, 120000); // 120000ms = 2 minutes
+    }
+
+    function stopAutoRefresh() {
+        clearInterval(refreshInterval);
+    }
+
+    // Initial setup
+    initializeTooltips(document.body);
+
+    // Conditionally start auto-refresh
     @if(request('status') === 'pending' || !request('status'))
         setTimeout(() => {
+        startAutoRefresh();
+
+        // Pause and resume refreshing when tab visibility changes
+        document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 window.location.reload();
+                startAutoRefresh();
+            } else {
+                stopAutoRefresh();
             }
         }, 120000);
+        });
     @endif
 });
 </script>
