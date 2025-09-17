@@ -25,6 +25,7 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\ExpenseReportsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\QuoteController;
 
 
 /*
@@ -149,6 +150,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // CUSTOMER RESOURCE ROUTE - MUST BE LAST
     Route::resource('customers', CustomerController::class);
 
+    // QUOTES ROUTES - Add before other resource routes
+    Route::prefix('quotes')->name('quotes.')->group(function () {
+        Route::get('/', [QuoteController::class, 'index'])->name('index');
+        Route::get('/create', [QuoteController::class, 'create'])->name('create');
+        Route::post('/', [QuoteController::class, 'store'])->name('store');
+        Route::get('/search/products', [QuoteController::class, 'searchProducts'])->name('search-products');
+        Route::get('/{quote}', [QuoteController::class, 'show'])->name('show');
+        Route::get('/{quote}/edit', [QuoteController::class, 'edit'])->name('edit');
+        Route::put('/{quote}', [QuoteController::class, 'update'])->name('update');
+        Route::delete('/{quote}', [QuoteController::class, 'destroy'])->name('destroy');
+        Route::get('/{quote}/print', [QuoteController::class, 'print'])->name('print');
+        Route::post('/{quote}/convert-to-sale', [QuoteController::class, 'convertToSale'])->name('convertToSale');
+        Route::patch('/{quote}/status', [QuoteController::class, 'updateStatus'])->name('updateStatus');
+    });
+
     // OTHER APPLICATION RESOURCE ROUTES
     Route::resource('sales', SaleController::class);
     Route::resource('products', ProductController::class);
@@ -159,6 +175,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Sales API Routes
     Route::get('sales/search/products', [SaleController::class, 'searchProducts'])->name('sales.searchProducts');
+    Route::post('sales/generate-quote', [SaleController::class, 'generateQuote'])->name('sales.generateQuote');
     Route::get('sales/{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('sales.receipt');
 
     // Expense Reports & Exports - Updated to use ExpenseReportsController

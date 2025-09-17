@@ -4,6 +4,12 @@ import 'bootstrap';
 // Import Bootstrap CSS (si vous préférez l'importer ici plutôt que dans le CSS)
 // import 'bootstrap/dist/css/bootstrap.min.css';
 
+// Make sure Bootstrap is imported and available globally
+import 'bootstrap';
+
+// If you want Bootstrap available globally
+window.bootstrap = require('bootstrap');
+
 // Import des autres dépendances
 import $ from 'jquery';
 window.$ = window.jQuery = $;

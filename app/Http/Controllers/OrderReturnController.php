@@ -28,17 +28,26 @@ class OrderReturnController extends Controller
     /**
      * Show the form for creating a return for a specific order.
      */
-    public function create(Order $order)
+    public function create(Request $request)
     {
-        $order->load('products');
+        $order = null;
+        if ($request->filled('order_id')) {
+            $order = Order::with('products')->find($request->order_id);
+        }
         return view('orders-returns.create', compact('order'));
     }
 
     /**
      * Store a new return for a specific order.
      */
-    public function store(Request $request, Order $order)
+    public function store(Request $request)
     {
+        $validatedData = $request->validate([
+            'order_id' => 'required|exists:orders,id',
+            // ... add other validation rules for items
+        ]);
+        $order = Order::findOrFail($validatedData['order_id']);
+
         $validated = $this->validateReturnRequest($request, $order);
 
         try {

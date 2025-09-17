@@ -45,6 +45,144 @@ class SaleController extends Controller
     }
 
     /**
+     * Generate a quote from draft data using Eloquent models
+     * @param Request $request
+     * @return \Illuminate\Http\Response
+     */
+    public function generateQuote(Request $request)
+    {
+        try {
+            // Get the draft data from the request
+            $draftData = $request->all();
+            
+            // Validate required fields
+            if (!isset($draftData['items']) || empty($draftData['items'])) {
+                return response()->json(['error' => 'Aucun article dans le devis'], 400);
+            }
+
+            // Create a temporary quote object (not persisted to database)
+            $quote = new \stdClass();
+            $quote->quote_number = 'DEV-' . date('Y') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $quote->created_at = now();
+            $quote->valid_until = now()->addDays(30);
+            $quote->status = 'pending';
+            $quote->subtotal_amount = $draftData['subtotal'] ?? 0;
+            $quote->tax_amount = $draftData['tax_amount'] ?? 0;
+            $quote->total_amount = $draftData['total_amount'] ?? 0;
+            $quote->discount_amount = $draftData['discount_amount'] ?? 0;
+            $quote->shipping_amount = $draftData['shipping_amount'] ?? 0;
+            $quote->tax_rate = config('app.tax_rate', 19.25);
+            $quote->notes = $draftData['notes'] ?? null;
+            $quote->terms = 'Devis valable 30 jours. Prix en FCFA TTC.';
+            $quote->payment_terms = 'Paiement à la commande';
+
+            // Load customer if provided
+            if (isset($draftData['customer_id']) && $draftData['customer_id']) {
+                $quote->customer = Customer::find($draftData['customer_id']);
+            } else {
+                $quote->customer = null;
+            }
+
+            // Load user (current authenticated user)
+            $quote->user = Auth::user();
+
+            // Transform items to match expected format
+            $quote->items = collect($draftData['items'])->map(function($item) {
+                $quoteItem = new \stdClass();
+                $quoteItem->quantity = $item['quantity'] ?? 1;
+                $quoteItem->unit_price = $item['unit_price'] ?? 0;
+                $quoteItem->total_price = $item['total_price'] ?? 0;
+                $quoteItem->discount_amount = $item['discount_amount'] ?? 0;
+                $quoteItem->discount_percentage = $item['discount_percentage'] ?? 0;
+                $quoteItem->description = $item['description'] ?? null;
+                $quoteItem->product_name = $item['name'] ?? 'Produit';
+
+                // Try to load the actual product if product_id is provided
+                if (isset($item['product_id']) && $item['product_id']) {
+                    $quoteItem->product = Product::find($item['product_id']);
+                    if (!$quoteItem->product) {
+                        // Create a mock product object if not found
+                        $quoteItem->product = new \stdClass();
+                        $quoteItem->product->name = $item['name'] ?? 'Produit';
+                        $quoteItem->product->code = $item['code'] ?? null;
+                    }
+                } else {
+                    // Create a mock product object
+                    $quoteItem->product = new \stdClass();
+                    $quoteItem->product->name = $item['name'] ?? 'Produit';
+                    $quoteItem->product->code = $item['code'] ?? null;
+                }
+
+                return $quoteItem;
+            });
+
+            // Get company information (optional)
+            $company = $this->getCompanyInfo();
+
+            // Generate HTML using the blade template
+            $html = view('sales.quote', compact('quote', 'company'))->render();
+            
+            return response($html, 200, [
+                'Content-Type' => 'text/html',
+            ]);
+            
+        } catch (\Exception $e) {
+            Log::error('Erreur génération devis: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+                'request_data' => $request->all()
+            ]);
+            return response()->json([
+                'error' => 'Erreur lors de la génération du devis',
+                'message' => config('app.debug') ? $e->getMessage() : 'Erreur interne'
+            ], 500);
+        }
+    }
+
+    /**
+     * Get company information for quotes
+     * @return object|null
+     */
+    private function getCompanyInfo()
+    {
+        // You can either:
+        // 1. Get from database if you have a companies table
+        // 2. Get from config/settings
+        // 3. Return hardcoded values
+        
+        // Option 1: From config (add these to your .env or config files)
+        return (object) [
+            'name' => config('app.company_name', 'Mon Entreprise'),
+            'address' => config('app.company_address', ''),
+            'phone' => config('app.company_phone', ''),
+            'email' => config('app.company_email', ''),
+        ];
+        
+        // Option 2: If you have a settings/companies table
+        // return \App\Models\Company::first();
+        
+        // Option 3: Hardcoded (not recommended for production)
+        // return (object) [
+        //     'name' => 'Mon Entreprise',
+        //     'address' => '123 Rue Example, Yaoundé',
+        //     'phone' => '+237 123 456 789',
+        //     'email' => 'contact@monentreprise.com',
+        // ];
+    }
+
+    /**
+     * Helper method to get customer name
+     */
+    private function getCustomerName($customerId)
+    {
+        if (!$customerId) {
+            return 'Client anonyme';
+        }
+        
+        $customer = Customer::find($customerId);
+        return $customer ? $customer->name : 'Client introuvable';
+    }
+
+    /**
      * Display a listing of sales with filters and statistics.
      * @param Request $request
      */
@@ -310,6 +448,20 @@ class SaleController extends Controller
             ]);
             return back()->with('error', 'Erreur lors de la génération du PDF: ' . $e->getMessage());
         }
+    }
+
+     /**
+     * Print receipt for a sale (HTML version for direct printing)
+     * @param Sale $sale
+     * @return \Illuminate\View\View
+     */
+    public function printReceipt(Sale $sale)
+    {
+        $this->authorize('view', $sale);
+        
+        $sale->load(['customer', 'items.product', 'user']);
+        
+        return view('sales.print-receipt', compact('sale'));
     }
      
     /**

@@ -12,6 +12,9 @@ export default defineConfig({
             refresh: true,
         }),
     ],
+    define: {
+        global: 'globalThis',
+    },
     resolve: {
         alias: {
             '~bootstrap': 'node_modules/bootstrap',

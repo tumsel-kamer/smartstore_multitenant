@@ -3,8 +3,8 @@
     <div class="container-fluid">
         <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ route('dashboard') }}">
             @if ($storeLogo)
-                <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 50px;" class="me-2">
-                <span>{{ $storeName ?? 'SmartStore' }}</span>
+                <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 30px;" class="me-2">
+                <!-- <span>{{ $storeName ?? 'SmartStore' }}</span> -->
             @else
                 <i class="fas fa-store me-2"></i>{{ $storeName ?? 'SmartStore' }}
             @endif
@@ -33,6 +33,12 @@
                         <li><h6 class="dropdown-header"><i class="fas fa-shopping-cart me-2"></i>Ventes</h6></li>
                         <li><a class="dropdown-item" href="{{ route('sales.create') }}"><i class="fas fa-plus me-2"></i>Créer une vente</a></li>
                         <li><a class="dropdown-item" href="{{ route('sales.index') }}"><i class="fas fa-list me-2"></i>Historique des ventes</a></li>
+                        
+                        <!-- Devis -->
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header"><i class="fas fa-file-alt me-2"></i>Devis</h6></li>
+                        <li><a class="dropdown-item" href="{{ route('quotes.create') }}"><i class="fas fa-plus me-2"></i>Créer un devis</a></li>
+                        <li><a class="dropdown-item" href="{{ route('quotes.index') }}"><i class="fas fa-list me-2"></i>Liste des devis</a></li>
                         
                         <!-- Commandes -->
                         <li><hr class="dropdown-divider"></li>

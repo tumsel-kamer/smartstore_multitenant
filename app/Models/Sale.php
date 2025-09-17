@@ -17,7 +17,10 @@ class Sale extends Model
         'reference',
         'customer_id',
         'user_id',
+        'quote_id',
+        'sale_date',
         'subtotal',
+        'subtotal_amount',
         'discount_percent',
         'discount_amount',
         'tax_amount',
@@ -29,7 +32,9 @@ class Sale extends Model
     ];
 
     protected $casts = [
+        'sale_date' => 'datetime',
         'subtotal' => 'decimal:2',
+        'subtotal_amount' => 'decimal:2',
         'discount_percent' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_amount' => 'decimal:2',
@@ -48,6 +53,11 @@ class Sale extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(Quote::class);
     }
 
     public function items(): HasMany
