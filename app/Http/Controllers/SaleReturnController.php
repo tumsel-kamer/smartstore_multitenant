@@ -39,7 +39,7 @@ class SaleReturnController extends Controller
     public function pending(Request $request)
     {
         $query = SaleReturn::with(['sale.customer', 'product', 'processedBy', 'saleItem'])
-                        ->where('status', 'pending');
+                        ->pending();
 
         $this->applyFilters($query, $request);
         
@@ -49,7 +49,7 @@ class SaleReturnController extends Controller
         // More efficient way to calculate stats using a single DB query
         $stats = $statsQuery->selectRaw("
             SUM(quantity_returned) as total_quantity,
-            SUM(refund_amount) as estimated_refund_amount,
+            SUM(refund_amount) as estimated_value,
             MIN(created_at) as oldest_return_date
         ")->first();
 
@@ -223,32 +223,43 @@ class SaleReturnController extends Controller
 
     public function updateStatus(Request $request, SaleReturn $return)
     {
-        $request->validate([
+        $validated = $request->validate([
             'status' => ['required', new \Illuminate\Validation\Rules\Enum(SaleReturnStatus::class)]
         ]);
 
         $oldStatus = $return->status;
-        $newStatus = $request->status;
+        $newStatusEnum = SaleReturnStatus::from($validated['status']);
 
         DB::beginTransaction();
         try {
-            // Si on passe de 'completed' à 'rejected', il faut retirer du stock
-            if ($oldStatus === SaleReturnStatus::COMPLETED && $newStatus === SaleReturnStatus::REJECTED) {
-                $return->product->decrement('quantity', $return->quantity_returned);
-            }
-            // Si on passe de 'rejected' à 'completed', il faut remettre en stock
-            elseif ($oldStatus !== SaleReturnStatus::COMPLETED && $newStatus === SaleReturnStatus::COMPLETED) {
-                $return->product->increment('quantity', $return->quantity_returned);
-            }
+            $updateData = ['status' => $newStatusEnum];
 
-            $return->update(['status' => $newStatus]);
+            // Only process if status is actually changing
+            if ($oldStatus !== $newStatusEnum) {
+                // Case 1: Approving a pending or rejected return -> increment stock
+                if ($newStatusEnum === SaleReturnStatus::COMPLETED && $oldStatus !== SaleReturnStatus::COMPLETED) {
+                    $return->product?->increment('quantity', $return->quantity_returned);
+                }
+                // Case 2: Rejecting a previously completed return -> decrement stock
+                elseif ($newStatusEnum === SaleReturnStatus::REJECTED && $oldStatus === SaleReturnStatus::COMPLETED) {
+                    $return->product?->decrement('quantity', $return->quantity_returned);
+                }
+
+                // Set processed timestamp and user if moving out of 'pending'
+                if ($oldStatus === SaleReturnStatus::PENDING) {
+                    $updateData['processed_by_user_id'] = Auth::id();
+                    $updateData['processed_at'] = now();
+                }
+
+                $return->update($updateData);
+            }
 
             DB::commit();
 
             Log::info("Statut de retour mis à jour", [
                 'return_id' => $return->id,
-                'old_status' => $oldStatus,
-                'new_status' => $request->status,
+                'old_status' => $oldStatus->value,
+                'new_status' => $newStatusEnum->value,
                 'user_id' => auth()->id()
             ]);
 
@@ -286,7 +297,7 @@ class SaleReturnController extends Controller
         // We only want to process pending returns for status updates
         $query = SaleReturn::with(['product', 'sale.customer'])->whereIn('id', $returnIds);
         if (!in_array($validated['action'], ['export', 'delete'])) { // Only filter by pending for approve/reject
-            $query->where('status', 'pending');
+            $query->pending();
         }
         $returns = $query->get();
 
@@ -483,8 +494,8 @@ class SaleReturnController extends Controller
                 SUM(CASE WHEN status = '" . SaleReturnStatus::PENDING->value . "' THEN 1 ELSE 0 END) as pending_returns,
                 SUM(CASE WHEN status = '" . SaleReturnStatus::COMPLETED->value . "' THEN 1 ELSE 0 END) as completed_returns,
                 SUM(CASE WHEN status = '" . SaleReturnStatus::REJECTED->value . "' THEN 1 ELSE 0 END) as rejected_returns,
-                SUM(CASE WHEN status = 'completed' THEN refund_amount ELSE 0 END) as total_refund_amount,
-                SUM(CASE WHEN status = 'completed' THEN quantity_returned ELSE 0 END) as total_items_returned
+                SUM(CASE WHEN status = '" . SaleReturnStatus::COMPLETED->value . "' THEN refund_amount ELSE 0 END) as total_refund_amount,
+                SUM(CASE WHEN status = '" . SaleReturnStatus::COMPLETED->value . "' THEN quantity_returned ELSE 0 END) as total_items_returned
             ")
             ->first();
 
@@ -605,14 +616,14 @@ class SaleReturnController extends Controller
     private function getStats(bool $includeAllTime = false): array
     {
         $stats = [
-            'pending_count' => SaleReturn::where('status', SaleReturnStatus::PENDING)->count(),
-            'completed_count' => SaleReturn::where('status', SaleReturnStatus::COMPLETED)->count(),
-            'total_refunded' => SaleReturn::where('status', 'completed')->sum('refund_amount'),
+            'pending_count' => SaleReturn::pending()->count(),
+            'completed_count' => SaleReturn::completed()->count(),
+            'total_refunded' => SaleReturn::completed()->sum('refund_amount'),
         ];
 
         if ($includeAllTime) {
             $stats['total_returns'] = SaleReturn::count();
-            $stats['rejected_returns'] = SaleReturn::where('status', 'rejected')->count();
+            $stats['rejected_returns'] = SaleReturn::rejected()->count();
         }
 
         return $stats;

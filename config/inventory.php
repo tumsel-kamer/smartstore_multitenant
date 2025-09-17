@@ -11,5 +11,9 @@ return [
         'loss'            => 'Perte / Vol',
         'inventory_count' => 'Comptage d\'inventaire',
         'return'          => 'Retour client',
+        'increase' => 'Augmentation',
+        'decrease' => 'Diminution',
+        'correction' => 'Correction',
+        'transfer' => 'Transfert'
     ],
 ];

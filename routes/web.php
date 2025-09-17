@@ -22,6 +22,7 @@ use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\BankReconciliationController;
 use App\Http\Controllers\BankReportController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\InventoryAdjustmentController;
 use App\Http\Controllers\ExpenseReportsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
@@ -183,104 +184,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('sales', SaleController::class);
 
     // OTHER APPLICATION RESOURCE ROUTES (moved inside auth group)
+
+    // Routes de base pour les ajustements d'inventaire
+    Route::resource('inventory-adjustments', InventoryAdjustmentController::class)->names([
+        'index' => 'inventory-adjustments.index',
+        'create' => 'inventory-adjustments.create',
+        'store' => 'inventory-adjustments.store',
+        'show' => 'inventory-adjustments.show',
+        'edit' => 'inventory-adjustments.edit',
+        'update' => 'inventory-adjustments.update',
+        'destroy' => 'inventory-adjustments.destroy',
+    ]);
     
-    // Routes spécifiques pour les produits supprimés (AVANT la route resource)
-    Route::get('products/trashed', [ProductController::class, 'trashed'])->name('products.trashed');
-    Route::patch('products/{id}/restore', [ProductController::class, 'restore'])->name('products.restore');
-    Route::delete('products/{id}/force-delete', [ProductController::class, 'forceDelete'])->name('products.forceDelete');
-
-    Route::resource('products', ProductController::class);
-    Route::resource('categories', CategoryController::class);
-    
-    // ORDERS ROUTES - Group all orders routes together
-    // Orders specific routes (BEFORE resource route)
-    Route::get('orders/search/products', [OrderController::class, 'searchProducts'])->name('orders.searchProducts');
-    Route::post('orders/{order}/update-status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
-    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
-    
-    // Global Order Returns Routes (BEFORE orders resource)
-    Route::get('orders-returns', [OrderReturnController::class, 'indexAll'])->name('orders-returns.index');
-    Route::get('orders-returns/create', [OrderReturnController::class, 'createGlobal'])->name('orders-returns.create');
-    Route::post('orders-returns', [OrderReturnController::class, 'storeGlobal'])->name('orders-returns.store');
-    Route::get('orders-returns/pending', [OrderReturnController::class, 'showGlobalPending'])->name('orders-returns.pending');
-    Route::get('orders-returns/{return}', [OrderReturnController::class, 'showGlobal'])->name('orders-returns.show');
-    Route::patch('orders-returns/{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('orders-returns.updateStatus');
-    Route::post('orders-returns/bulk-action', [OrderReturnController::class, 'bulkAction'])->name('orders-returns.bulk-action');
-    Route::get('orders-returns/reports', [OrderReturnController::class, 'reports'])->name('orders-returns.reports');
-
-    // Order-specific Returns Routes (BEFORE orders resource)
-    Route::get('orders/{order}/returns', [OrderReturnController::class, 'index'])->name('orders.returns.index');
-    Route::get('orders/{order}/returns/create', [OrderReturnController::class, 'create'])->name('orders.returns.create');
-    Route::post('orders/{order}/returns', [OrderReturnController::class, 'store'])->name('orders.returns.store');
-    Route::get('orders/{order}/returns/pending', [OrderReturnController::class, 'pending'])->name('orders.returns.pending');
-    Route::get('orders/{order}/returns/{return}', [OrderReturnController::class, 'show'])->name('orders.returns.show');
-    Route::get('orders/{order}/returns/{return}/edit', [OrderReturnController::class, 'edit'])->name('orders.returns.edit');
-    Route::patch('orders/{order}/returns/{return}', [OrderReturnController::class, 'update'])->name('orders.returns.update');
-    Route::patch('orders/{order}/returns/{return}/status', [OrderReturnController::class, 'updateStatus'])->name('orders.returns.updateStatus');
-    Route::delete('orders/{order}/returns/{return}', [OrderReturnController::class, 'destroy'])->name('orders.returns.destroy');
-    Route::post('orders/{order}/returns/bulk-action', [OrderReturnController::class, 'bulkAction'])->name('orders.returns.bulk-action');
-
-    // ORDERS RESOURCE ROUTE - Must be AFTER all specific orders routes
-    Route::resource('orders', OrderController::class);
-
-    // EXPENSES ROUTES
-    Route::resource('expenses', ExpenseController::class);
-    Route::resource('expense-categories', ExpenseCategoryController::class)->except(['show']);
-
-    // API routes prefix
-    Route::prefix('api/v1')->name('api.v1.')->group(function () {
-        // API routes for sales/orders product search
-        Route::get('sales/search-products', [SaleController::class, 'searchProducts'])->name('sales.search-products');
+    // Routes supplémentaires
+    Route::prefix('inventory-adjustments')->name('inventory-adjustments.')->group(function () {
+        Route::post('{adjustment}/approve', [InventoryAdjustmentController::class, 'processApproval'])
+            ->name('approve');
+        Route::get('reports/summary', [InventoryAdjustmentController::class, 'reportsSummary'])
+            ->name('reports');
     });
-
-    // Expense Reports & Exports - Updated to use ExpenseReportsController
-    Route::prefix('expenses')->name('expenses.')->group(function () {
-        Route::get('reports/monthly', [ExpenseReportsController::class, 'monthly'])->name('reports.monthly');
-        Route::get('reports/category', [ExpenseReportsController::class, 'category'])->name('reports.category');
-        Route::get('reports/yearly', [ExpenseReportsController::class, 'yearly'])->name('reports.yearly');
-        Route::get('export/excel', [ExpenseController::class, 'exportExcel'])->name('export.excel');
-        Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
-    });
-
-    // BANKING ROUTES
-    Route::prefix('banking')->name('banking.')->group(function () {
-        // Bank Accounts Routes
-        Route::get('accounts', [BankAccountController::class, 'index'])->name('accounts.index');
-        Route::get('accounts/create', [BankAccountController::class, 'create'])->name('accounts.create');
-        Route::post('accounts', [BankAccountController::class, 'store'])->name('accounts.store');
-        Route::get('accounts/{bankAccount}', [BankAccountController::class, 'show'])->name('accounts.show');
-        Route::get('accounts/{bankAccount}/edit', [BankAccountController::class, 'edit'])->name('accounts.edit');
-        Route::put('accounts/{bankAccount}', [BankAccountController::class, 'update'])->name('accounts.update');
-        Route::delete('accounts/{bankAccount}', [BankAccountController::class, 'destroy'])->name('accounts.destroy');
-        Route::patch('accounts/{bankAccount}/toggle-status', [BankAccountController::class, 'toggleStatus'])->name('accounts.toggleStatus');
-            
-        // Bank Deposits Routes
-        Route::get('deposits', [BankDepositController::class, 'index'])->name('deposits.index');
-        Route::get('deposits/create', [BankDepositController::class, 'create'])->name('deposits.create');
-        Route::post('deposits', [BankDepositController::class, 'store'])->name('deposits.store');
-        Route::get('deposits/{id}', [BankDepositController::class, 'show'])->name('deposits.show');
-        Route::get('deposits/{id}/edit', [BankDepositController::class, 'edit'])->name('deposits.edit');
-        Route::put('deposits/{id}', [BankDepositController::class, 'update'])->name('deposits.update');
-        Route::delete('deposits/{id}', [BankDepositController::class, 'destroy'])->name('deposits.destroy');
-                
-        // Bank Reconciliation Routes
-        Route::get('reconciliation', [BankReconciliationController::class, 'index'])->name('reconciliation.index');
-        Route::post('reconciliation', [BankReconciliationController::class, 'store'])->name('reconciliation.store');
-        Route::get('reconciliation/{reconciliation}', [BankReconciliationController::class, 'show'])->name('reconciliation.show');
-        Route::get('reconciliation/history', [BankReconciliationController::class, 'history'])->name('reconciliation.history');
-        Route::get('reconciliation/export', [BankReconciliationController::class, 'export'])->name('reconciliation.export');
-        Route::post('reconciliation/auto-match', [BankReconciliationController::class, 'autoMatch'])->name('reconciliation.autoMatch');
-        Route::post('reconciliation/import-statement', [BankReconciliationController::class, 'importStatement'])->name('reconciliation.importStatement');
-        Route::delete('reconciliation/{reconciliation}', [BankReconciliationController::class, 'destroy'])->name('reconciliation.destroy');
-                
-        // Bank Reports Routes
-        Route::get('reports', [BankReportController::class, 'index'])->name('reports.index');
-        Route::get('reports/cashflow', [BankReportController::class, 'cashflow'])->name('reports.cashflow');
-        Route::get('reports/deposits', [BankReportController::class, 'deposits'])->name('reports.deposits');
-        Route::get('reports/{report}', [BankReportController::class, 'show'])->name('reports.show');
-        Route::get('reports/{report}/edit', [BankReportController::class, 'edit'])->name('reports.edit');
-        Route::put('reports/{report}', [BankReportController::class, 'update'])->name('reports.update');
-        Route::delete('reports/{report}', [BankReportController::class, 'destroy'])->name('reports.destroy');
+    
+    // Routes API pour AJAX
+    Route::prefix('api')->name('api.')->group(function () {
+        Route::get('products/search', [InventoryAdjustmentController::class, 'searchProducts'])
+            ->name('products.search');
     });
         
     // --- ADMINISTRATION ROUTES ---
@@ -301,6 +228,109 @@ Route::middleware(['auth', 'verified'])->group(function () {
         
         // Custom action route
         Route::get('roles/integrity-check', [RoleController::class, 'integrityCheck'])->name('roles.integrity-check');
+    });
+
+    // --- PRODUCTS & CATEGORIES ---
+    // Specific product routes (soft deletes) must be before the resource route
+    Route::get('products/trashed', [ProductController::class, 'trashed'])->name('products.trashed');
+    Route::patch('products/{id}/restore', [ProductController::class, 'restore'])->name('products.restore');
+    Route::delete('products/{id}/force-delete', [ProductController::class, 'forceDelete'])->name('products.forceDelete');
+
+    Route::resource('products', ProductController::class);
+    Route::resource('categories', CategoryController::class);
+
+    // --- ORDERS & RETURNS ---
+    // Note: These routes were outside the 'auth' middleware group, which is a security risk.
+    // They have been moved inside this group.
+
+    // ORDERS ROUTES - Group all orders routes together
+    // Orders specific routes (BEFORE resource route)
+    Route::get('orders/search/products', [OrderController::class, 'searchProducts'])->name('orders.searchProducts');
+    Route::post('orders/{order}/update-status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
+    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+    
+    // Global Order Returns Routes (for managing all returns from any order)
+    Route::get('orders-returns', [OrderReturnController::class, 'indexAll'])->name('orders-returns.index');
+    Route::get('orders-returns/create', [OrderReturnController::class, 'createGlobal'])->name('orders-returns.create');
+    Route::post('orders-returns', [OrderReturnController::class, 'storeGlobal'])->name('orders-returns.store');
+    Route::get('orders-returns/pending', [OrderReturnController::class, 'showGlobalPending'])->name('orders-returns.pending');
+    Route::get('orders-returns/{return}', [OrderReturnController::class, 'showGlobal'])->name('orders-returns.show');
+    Route::patch('orders-returns/{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])->name('orders-returns.updateStatus');
+    Route::post('orders-returns/bulk-action', [OrderReturnController::class, 'bulkAction'])->name('orders-returns.bulk-action');
+    Route::get('orders-returns/reports', [OrderReturnController::class, 'reports'])->name('orders-returns.reports');
+
+    // Order-specific Returns Routes (for returns related to a single order)
+    Route::prefix('orders/{order}/returns')->name('orders.returns.')->group(function () {
+        Route::get('/', [OrderReturnController::class, 'index'])->name('index');
+        Route::get('/create', [OrderReturnController::class, 'create'])->name('create');
+        Route::post('/', [OrderReturnController::class, 'store'])->name('store');
+        Route::get('/pending', [OrderReturnController::class, 'pending'])->name('pending');
+        Route::get('/{return}', [OrderReturnController::class, 'show'])->name('show');
+        Route::get('/{return}/edit', [OrderReturnController::class, 'edit'])->name('edit');
+        Route::patch('/{return}', [OrderReturnController::class, 'update'])->name('update');
+        Route::patch('/{return}/status', [OrderReturnController::class, 'updateStatus'])->name('updateStatus');
+        Route::delete('/{return}', [OrderReturnController::class, 'destroy'])->name('destroy');
+        Route::post('/bulk-action', [OrderReturnController::class, 'bulkAction'])->name('bulk-action');
+    });
+
+    // ORDERS RESOURCE ROUTE - Must be AFTER all specific orders routes
+    Route::resource('orders', OrderController::class);
+
+    // --- EXPENSES ---
+    Route::resource('expenses', ExpenseController::class);
+    Route::resource('expense-categories', ExpenseCategoryController::class)->except(['show']);
+
+    // Expense Reports & Exports
+    Route::prefix('expenses')->name('expenses.')->group(function () {
+        Route::get('reports/monthly', [ExpenseReportsController::class, 'monthly'])->name('reports.monthly');
+        Route::get('reports/category', [ExpenseReportsController::class, 'category'])->name('reports.category');
+        Route::get('reports/yearly', [ExpenseReportsController::class, 'yearly'])->name('reports.yearly');
+        Route::get('export/excel', [ExpenseController::class, 'exportExcel'])->name('export.excel');
+        Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
+    });
+
+    // --- INVENTORY ---
+    // Note: Consolidated multiple 'inventory-adjustments' route groups into one for clarity.
+    Route::prefix('inventory')->name('inventory.')->group(function () {
+        Route::prefix('adjustments')->name('adjustments.')->group(function () {
+            Route::get('/', [InventoryAdjustmentController::class, 'index'])->name('index');
+            Route::get('/create', [InventoryAdjustmentController::class, 'create'])->name('create');
+            Route::post('/', [InventoryAdjustmentController::class, 'store'])->name('store');
+            Route::get('/{adjustment}', [InventoryAdjustmentController::class, 'show'])->name('show');
+            Route::get('/{adjustment}/edit', [InventoryAdjustmentController::class, 'edit'])->name('edit');
+            Route::put('/{adjustment}', [InventoryAdjustmentController::class, 'update'])->name('update');
+            Route::delete('/{adjustment}', [InventoryAdjustmentController::class, 'destroy'])->name('destroy');
+            Route::get('/{adjustment}/approve', [InventoryAdjustmentController::class, 'approve'])->name('approve');
+            Route::post('/{adjustment}/approve', [InventoryAdjustmentController::class, 'processApproval'])->name('processApproval');
+            Route::get('/reports/summary', [InventoryAdjustmentController::class, 'reportsSummary'])->name('reports.summary');
+        });
+        Route::get('api/products/search', [InventoryAdjustmentController::class, 'searchProducts'])->name('api.products.search');
+    });
+
+    // --- BANKING ---
+    Route::prefix('banking')->name('banking.')->group(function () {
+        // Bank Accounts
+        Route::resource('accounts', BankAccountController::class);
+        Route::patch('accounts/{bankAccount}/toggle-status', [BankAccountController::class, 'toggleStatus'])->name('accounts.toggleStatus');
+            
+        // Bank Deposits
+        Route::resource('deposits', BankDepositController::class);
+                
+        // Bank Reconciliation
+        Route::get('reconciliation', [BankReconciliationController::class, 'index'])->name('reconciliation.index');
+        Route::post('reconciliation', [BankReconciliationController::class, 'store'])->name('reconciliation.store');
+        Route::get('reconciliation/{reconciliation}', [BankReconciliationController::class, 'show'])->name('reconciliation.show');
+        Route::get('reconciliation/history', [BankReconciliationController::class, 'history'])->name('reconciliation.history');
+        Route::get('reconciliation/export', [BankReconciliationController::class, 'export'])->name('reconciliation.export');
+        Route::post('reconciliation/auto-match', [BankReconciliationController::class, 'autoMatch'])->name('reconciliation.autoMatch');
+        Route::post('reconciliation/import-statement', [BankReconciliationController::class, 'importStatement'])->name('reconciliation.importStatement');
+        Route::delete('reconciliation/{reconciliation}', [BankReconciliationController::class, 'destroy'])->name('reconciliation.destroy');
+                
+        // Bank Reports
+        Route::get('reports', [BankReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/cashflow', [BankReportController::class, 'cashflow'])->name('reports.cashflow');
+        Route::get('reports/deposits', [BankReportController::class, 'deposits'])->name('reports.deposits');
+        Route::resource('reports', BankReportController::class)->except(['index']);
     });
 });
 

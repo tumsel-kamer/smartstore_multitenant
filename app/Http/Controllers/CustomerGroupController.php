@@ -35,7 +35,7 @@ class CustomerGroupController extends Controller
             ->paginate(15);
 
         // Correct view path for your file structure
-        return view('customers.customer-groups.index', compact('customerGroups', 'sortBy', 'sortOrder'));
+        return view('customers.groups.index', compact('customerGroups', 'sortBy', 'sortOrder'));
     }
 
     /**
@@ -43,7 +43,7 @@ class CustomerGroupController extends Controller
      */
     public function create(): View
     {
-        return view('customers.customer-groups.create');
+        return view('customers.groups.create');
     }
 
     /**
@@ -66,7 +66,7 @@ class CustomerGroupController extends Controller
         $customerGroup->load(['customers']);
         $customers = $customerGroup->customers()->orderBy('name')->paginate(25);
 
-        return view('customers.customer-groups.show', compact('customerGroup', 'customers'));
+        return view('customers.groups.show', compact('customerGroup', 'customers'));
     }
 
     /**
@@ -74,7 +74,7 @@ class CustomerGroupController extends Controller
      */
     public function edit(CustomerGroup $customerGroup): View
     {
-        return view('customers.customer-groups.edit', compact('customerGroup'));
+        return view('customers.groups.edit', compact('customerGroup'));
     }
 
     /**

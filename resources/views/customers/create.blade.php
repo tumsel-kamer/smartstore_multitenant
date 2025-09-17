@@ -1,4 +1,3 @@
-{{-- resources/views/customers/create.blade.php --}}
 @extends('layouts.app')
 
 @section('title', 'Nouveau Client')
@@ -23,6 +22,18 @@
             </a>
         </div>
     </div>
+
+    <!-- Display validation errors -->
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <h6><i class="fas fa-exclamation-triangle me-2"></i>Veuillez corriger les erreurs suivantes :</h6>
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <form action="{{ route('customers.store') }}" method="POST" id="customerForm">
         @csrf
@@ -226,11 +237,13 @@
                             <label class="form-label">Groupe</label>
                             <select name="customer_group_id" class="form-select @error('customer_group_id') is-invalid @enderror">
                                 <option value="">Aucun groupe</option>
-                                @foreach($groups as $group)
-                                    <option value="{{ $group->id }}" {{ old('customer_group_id') == $group->id ? 'selected' : '' }}>
-                                        {{ $group->name }}
-                                    </option>
-                                @endforeach
+                                @isset($groups)
+                                    @foreach($groups as $group)
+                                        <option value="{{ $group->id }}" {{ old('customer_group_id') == $group->id ? 'selected' : '' }}>
+                                            {{ $group->name }}
+                                        </option>
+                                    @endforeach
+                                @endisset
                             </select>
                             @error('customer_group_id')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -241,11 +254,13 @@
                             <label class="form-label">Assigné à</label>
                             <select name="assigned_to" class="form-select @error('assigned_to') is-invalid @enderror">
                                 <option value="">Non assigné</option>
-                                @foreach($users as $user)
-                                    <option value="{{ $user->id }}" {{ old('assigned_to') == $user->id ? 'selected' : '' }}>
-                                        {{ $user->name }}
-                                    </option>
-                                @endforeach
+                                @isset($users)
+                                    @foreach($users as $user)
+                                        <option value="{{ $user->id }}" {{ old('assigned_to') == $user->id ? 'selected' : '' }}>
+                                            {{ $user->name }}
+                                        </option>
+                                    @endforeach
+                                @endisset
                             </select>
                             @error('assigned_to')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -282,6 +297,7 @@
                             <label class="form-label">Conditions de paiement (jours)</label>
                             <input type="number" name="payment_terms" class="form-control @error('payment_terms') is-invalid @enderror" 
                                    value="{{ old('payment_terms', 30) }}" min="0" max="365">
+                            <div class="form-text">Nombre de jours pour le paiement</div>
                             @error('payment_terms')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -312,7 +328,7 @@
                     <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">
                         Annuler
                     </a>
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
                         <i class="fas fa-save me-1"></i>Enregistrer
                     </button>
                 </div>
@@ -329,26 +345,38 @@ document.addEventListener('DOMContentLoaded', function() {
     const companyFields = document.getElementById('companyFields');
     const websiteField = document.getElementById('websiteField');
     const additionalContacts = document.getElementById('additionalContacts');
+    const form = document.getElementById('customerForm');
+    const submitBtn = document.getElementById('submitBtn');
     
     // Gestion du changement de type
     customerType.addEventListener('change', function() {
         const type = this.value;
         
+        // Réinitialiser tous les champs
+        individualFields.style.display = 'none';
+        companyFields.style.display = 'none';
+        websiteField.style.display = 'none';
+        additionalContacts.style.display = 'none';
+        
         if (type === 'individual') {
             individualFields.style.display = 'block';
-            companyFields.style.display = 'none';
-            websiteField.style.display = 'none';
-            additionalContacts.style.display = 'none';
+            // Rendre les champs requis pour les particuliers
+            document.querySelector('input[name="first_name"]').setAttribute('required', 'required');
+            document.querySelector('input[name="last_name"]').setAttribute('required', 'required');
+            document.querySelector('input[name="company_name"]').removeAttribute('required');
         } else if (type === 'company') {
-            individualFields.style.display = 'none';
             companyFields.style.display = 'block';
             websiteField.style.display = 'block';
             additionalContacts.style.display = 'block';
+            // Rendre les champs requis pour les entreprises
+            document.querySelector('input[name="company_name"]').setAttribute('required', 'required');
+            document.querySelector('input[name="first_name"]').removeAttribute('required');
+            document.querySelector('input[name="last_name"]').removeAttribute('required');
         } else {
-            individualFields.style.display = 'none';
-            companyFields.style.display = 'none';
-            websiteField.style.display = 'none';
-            additionalContacts.style.display = 'none';
+            // Retirer tous les attributs required si aucun type n'est sélectionné
+            document.querySelector('input[name="first_name"]').removeAttribute('required');
+            document.querySelector('input[name="last_name"]').removeAttribute('required');
+            document.querySelector('input[name="company_name"]').removeAttribute('required');
         }
     });
     
@@ -414,6 +442,50 @@ document.addEventListener('DOMContentLoaded', function() {
             this.closest('.contact-form').remove();
         });
     }
+    
+    // Prévenir la soumission multiple du formulaire
+    form.addEventListener('submit', function() {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Enregistrement...';
+    });
+    
+    // Validation côté client
+    form.addEventListener('submit', function(e) {
+        const type = customerType.value;
+        
+        if (!type) {
+            e.preventDefault();
+            alert('Veuillez sélectionner un type de client.');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-save me-1"></i>Enregistrer';
+            return;
+        }
+        
+        if (type === 'individual') {
+            const firstName = document.querySelector('input[name="first_name"]').value;
+            const lastName = document.querySelector('input[name="last_name"]').value;
+            
+            if (!firstName || !lastName) {
+                e.preventDefault();
+                alert('Veuillez remplir le prénom et le nom de famille.');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-save me-1"></i>Enregistrer';
+                return;
+            }
+        }
+        
+        if (type === 'company') {
+            const companyName = document.querySelector('input[name="company_name"]').value;
+            
+            if (!companyName) {
+                e.preventDefault();
+                alert('Veuillez remplir le nom de l\'entreprise.');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-save me-1"></i>Enregistrer';
+                return;
+            }
+        }
+    });
 });
 </script>
 @endpush

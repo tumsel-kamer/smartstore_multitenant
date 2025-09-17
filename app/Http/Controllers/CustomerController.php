@@ -84,7 +84,11 @@ class CustomerController extends Controller
                 ->with('success', 'Client créé avec succès.');
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la création du client: ' . $e->getMessage(), ['request' => $request->all()]);
-            return back()->with('error', 'Une erreur est survenue lors de la création du client.')->withInput();
+            
+            // Redirect back to the create form instead of trying to show a customer that doesn't exist
+            return redirect()->route('customers.create')
+                ->with('error', 'Une erreur est survenue lors de la création du client.')
+                ->withInput();
         }
     }
 
