@@ -259,10 +259,10 @@ class SaleReturnController extends Controller
                     'id' => $item->id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product->name,
-                    'product_sku' => $item->product->sku ?? '',
+                    'product_code' => $item->product->code ?? '',
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price,
-                    'already_returned' => $existingReturns->get($item->id)?->total_returned ?? 0,
+                    'already_returned' => ($existingReturns->get($item->id)->total_returned ?? 0),
                     'available_for_return' => $item->available_for_return
                  ];
             });

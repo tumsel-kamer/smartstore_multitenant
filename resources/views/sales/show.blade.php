@@ -1,330 +1,269 @@
-{{-- resources/views/sales/returns/edit.blade.php --}}
+{{-- resources/views/sales/show.blade.php --}}
 @extends('layouts.app')
 
-@section('title', 'Modifier le retour')
+@section('title', 'Détails de la vente')
 
 @section('content')
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0 text-gray-800">
-            <i class="fas fa-edit me-2"></i>Modifier le retour #{{ $return->id }}
+            <i class="fas fa-receipt me-2"></i>Détails de la vente {{ $sale->reference ?? '#'.$sale->id }}
         </h1>
         <div>
-            <a href="{{ route('sales.returns.show', $return) }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left me-2"></i>Retour aux détails
+            <a href="{{ route('sales.index') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Retour à la liste
             </a>
-            <a href="{{ route('sales.returns.index') }}" class="btn btn-outline-secondary">
-                <i class="fas fa-list me-2"></i>Liste des retours
-            </a>
+            @if(method_exists(\App\Http\Controllers\SaleController::class, 'generateReceipt'))
+                <a href="{{ route('sales.receipt', $sale) }}" class="btn btn-primary" target="_blank">
+                    <i class="fas fa-print me-2"></i>Imprimer reçu
+                </a>
+            @endif
         </div>
     </div>
 
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show">
-            <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show">
-            <i class="fas fa-exclamation-triangle me-2"></i>
-            <strong>Erreurs de validation :</strong>
-            <ul class="mb-0 mt-2">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
-
     <div class="row">
-        <!-- Formulaire de modification -->
-        <div class="col-lg-8">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 bg-primary text-white">
-                    <h6 class="m-0 font-weight-bold">
-                        <i class="fas fa-edit me-2"></i>Modifier les informations du retour
-                    </h6>
+        <!-- Informations de la vente -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Informations de la vente</h5>
                 </div>
                 <div class="card-body">
-                    <form method="POST" action="{{ route('sales.returns.update', $return) }}">
-                        @csrf
-                        @method('PUT')
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="quantity_returned" class="form-label fw-bold">
-                                        <i class="fas fa-sort-numeric-up me-2"></i>Quantité retournée *
-                                    </label>
-                                    <input type="number" 
-                                           class="form-control @error('quantity_returned') is-invalid @enderror" 
-                                           id="quantity_returned" 
-                                           name="quantity_returned" 
-                                           value="{{ old('quantity_returned', $return->quantity_returned) }}"
-                                           min="1" 
-                                           max="{{ $return->saleItem?->quantity ?? 1 }}"
-                                           required>
-                                    <div class="form-text">
-                                        Maximum: {{ $return->saleItem?->quantity ?? 'N/A' }} (quantité vendue)
-                                    </div>
-                                    @error('quantity_returned')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="refund_amount" class="form-label fw-bold">
-                                        <i class="fas fa-money-bill-wave me-2"></i>Montant remboursé ({{ currency_symbol() }}) *
-                                    </label>
-                                    <input type="number" 
-                                           class="form-control @error('refund_amount') is-invalid @enderror" 
-                                           id="refund_amount" 
-                                           name="refund_amount" 
-                                           value="{{ old('refund_amount', $return->refund_amount) }}"
-                                           min="0" 
-                                           step="0.01"
-                                           required>
-                                    <div class="form-text">
-                                        Prix unitaire: {{ format_currency($return->saleItem?->unit_price ?? 0) }}
-                                    </div>
-                                    @error('refund_amount')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <th width="40%">Date de vente:</th>
+                                    <td>{{ $sale->created_at->format('d/m/Y H:i:s') }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Client:</th>
+                                    <td>{{ $sale->customer?->name ?? 'Client anonyme' }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Statut:</th>
+                                    <td>
+                                        @if($sale->status ?? false)
+                                            <span class="badge bg-success">{{ ucfirst($sale->status) }}</span>
+                                        @else
+                                            <span class="badge bg-success">Terminée</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Mode de paiement:</th>
+                                    <td>{{ $sale->payment_method ?? 'Non spécifié' }}</td>
+                                </tr>
+                            </table>
                         </div>
-
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="status" class="form-label fw-bold">
-                                        <i class="fas fa-flag me-2"></i>Statut *
-                                    </label>
-                                    <select class="form-select @error('status') is-invalid @enderror" 
-                                            id="status" 
-                                            name="status" 
-                                            required>
-                                        <option value="">Sélectionner un statut</option>
-                                        <option value="pending" {{ old('status', $return->status->value) == 'pending' ? 'selected' : '' }}>
-                                            En attente
-                                        </option>
-                                        <option value="completed" {{ old('status', $return->status->value) == 'completed' ? 'selected' : '' }}>
-                                            Terminé
-                                        </option>
-                                        <option value="rejected" {{ old('status', $return->status->value) == 'rejected' ? 'selected' : '' }}>
-                                            Rejeté
-                                        </option>
-                                    </select>
-                                    @error('status')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="processed_by" class="form-label fw-bold">
-                                        <i class="fas fa-user me-2"></i>Traité par
-                                    </label>
-                                    <select class="form-select @error('processed_by') is-invalid @enderror" 
-                                            id="processed_by" 
-                                            name="processed_by">
-                                        <option value="">Non assigné</option>
-                                        @foreach($users as $user)
-                                            <option value="{{ $user->id }}" 
-                                                {{ old('processed_by', $return->processed_by) == $user->id ? 'selected' : '' }}>
-                                                {{ $user->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @error('processed_by')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
+                        <div class="col-md-6">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <th width="40%">Sous-total:</th>
+                                    <td>{{ number_format($sale->subtotal ?? $sale->subtotal_amount ?? 0, 2) }} FCFA</td>
+                                </tr>
+                                <tr>
+                                    <th>Remise ({{ $sale->discount_percent ?? 0 }}%):</th>
+                                    <td>{{ number_format($sale->discount_amount ?? 0, 2) }} FCFA</td>
+                                </tr>
+                                <tr>
+                                    <th>TVA:</th>
+                                    <td>{{ number_format($sale->tax_amount ?? 0, 2) }} FCFA</td>
+                                </tr>
+                                <tr>
+                                    <th><strong>Total:</strong></th>
+                                    <td><strong class="text-success fs-5">{{ number_format($sale->total_amount, 2) }} FCFA</strong></td>
+                                </tr>
+                                @if(!$sale->hidden_cost_data && $sale->profit !== null)
+                                    <tr>
+                                        <th>Bénéfice:</th>
+                                        <td class="text-info"><strong>{{ number_format($sale->profit, 2) }} FCFA</strong></td>
+                                    </tr>
+                                @endif
+                            </table>
                         </div>
+                    </div>
+                </div>
+            </div>
 
-                        <div class="mb-3">
-                            <label for="reason" class="form-label fw-bold">
-                                <i class="fas fa-comment me-2"></i>Raison du retour
-                            </label>
-                            <textarea class="form-control @error('reason') is-invalid @enderror" 
-                                      id="reason" 
-                                      name="reason" 
-                                      rows="4" 
-                                      placeholder="Expliquez la raison du retour...">{{ old('reason', $return->reason) }}</textarea>
-                            @error('reason')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="notes" class="form-label fw-bold">
-                                <i class="fas fa-sticky-note me-2"></i>Notes internes
-                            </label>
-                            <textarea class="form-control @error('notes') is-invalid @enderror" 
-                                      id="notes" 
-                                      name="notes" 
-                                      rows="3" 
-                                      placeholder="Notes internes pour l'équipe...">{{ old('notes', $return->notes) }}</textarea>
-                            <div class="form-text">Ces notes ne sont visibles que par l'équipe interne.</div>
-                            @error('notes')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div class="form-check">
-                                <input class="form-check-input" 
-                                       type="checkbox" 
-                                       id="notify_customer" 
-                                       name="notify_customer" 
-                                       value="1"
-                                       {{ old('notify_customer') ? 'checked' : '' }}>
-                                <label class="form-check-label" for="notify_customer">
-                                    <i class="fas fa-bell me-1"></i>Notifier le client des modifications
-                                </label>
-                            </div>
-                            
-                            <div>
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-save me-2"></i>Enregistrer les modifications
-                                </button>
-                                <button type="button" class="btn btn-secondary ms-2" onclick="calculateRefund()">
-                                    <i class="fas fa-calculator me-2"></i>Calculer remboursement
-                                </button>
-                            </div>
-                        </div>
-                    </form>
+            <!-- Articles vendus -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Articles vendus</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Produit</th>
+                                    <th>Code</th>
+                                    <th>Quantité</th>
+                                    <th>Prix unitaire</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($sale->items as $item)
+                                    <tr>
+                                        <td>{{ $item->product?->name ?? 'Produit supprimé' }}</td>
+                                        <td>{{ $item->product?->sku ?? 'N/A' }}</td>
+                                        <td><span class="badge bg-info">{{ $item->quantity }}</span></td>
+                                        <td>{{ number_format($item->unit_price, 2) }} FCFA</td>
+                                        <td><strong>{{ number_format($item->total_price, 2) }} FCFA</strong></td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="text-center">Aucun article trouvé</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Informations de référence -->
-        <div class="col-lg-4">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 bg-info text-white">
-                    <h6 class="m-0 font-weight-bold">
-                        <i class="fas fa-info-circle me-2"></i>Informations de référence
-                    </h6>
+        <!-- Informations du client -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Informations client</h5>
                 </div>
                 <div class="card-body">
-                    <h6 class="text-muted mb-3">Produit concerné</h6>
-                    <div class="d-flex align-items-center mb-3 p-2 bg-light rounded">
-                        <i class="fas fa-box text-primary me-3"></i>
-                        <div>
-                            <div class="fw-bold">{{ $return->product?->name ?? 'Produit supprimé' }}</div>
-                            @if($return->product?->sku)
-                                <small class="text-muted">SKU: {{ $return->product->sku }}</small>
-                            @endif
+                    @if($sale->customer)
+                        <table class="table table-borderless table-sm">
+                            <tr>
+                                <th>Nom:</th>
+                                <td>{{ $sale->customer->name }}</td>
+                            </tr>
+                            <tr>
+                                <th>Email:</th>
+                                <td>{{ $sale->customer->email ?? 'N/A' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Téléphone:</th>
+                                <td>{{ $sale->customer->phone ?? 'N/A' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Adresse:</th>
+                                <td>{{ $sale->customer->address ?? 'N/A' }}</td>
+                            </tr>
+                        </table>
+                        
+                        <div class="mt-3">
+                            <a href="{{ route('customers.show', $sale->customer) }}" class="btn btn-outline-primary btn-sm w-100">
+                                <i class="fas fa-user me-2"></i>Voir le profil client
+                            </a>
                         </div>
-                    </div>
+                    @else
+                        <p class="text-muted">Vente sans client enregistré</p>
+                    @endif
+                </div>
+            </div>
 
-                    <h6 class="text-muted mb-3">Vente originale</h6>
-                    <table class="table table-sm table-borderless">
-                        <tr>
-                            <td class="text-muted">Vente #</td>
-                            <td class="fw-bold">{{ $return->sale?->id ?? 'N/A' }}</td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">Date</td>
-                            <td>{{ ($return->sale?->sale_date ?? $return->sale?->created_at)?->format('d/m/Y') ?? 'N/A' }}</td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">Prix unitaire</td>
-                            <td class="fw-bold">{{ number_format($return->saleItem?->unit_price ?? 0, 2) }} FCFA</td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">Quantité vendue</td>
-                            <td><span class="badge bg-primary">{{ $return->saleItem?->quantity ?? 'N/A' }}</span></td>
-                        </tr>
-                        <tr>
-                            <td class="text-muted">Total ligne</td>
-                            <td class="fw-bold">{{ number_format($return->saleItem?->total_price ?? 0, 2) }} FCFA</td>
-                        </tr>
-                    </table>
+            @if($sale->notes)
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Notes</h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-0">{{ $sale->notes }}</p>
+                </div>
+            </div>
+            @endif
 
-                    <div class="mt-3">
-                        <a href="{{ $return->sale ? route('sales.show', $return->sale) : '#' }}" 
-                           class="btn btn-outline-primary btn-sm w-100">
-                            <i class="fas fa-external-link-alt me-2"></i>Voir la vente complète
+            <!-- Actions rapides -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{{ route('sales.returns.create') }}?sale_id={{ $sale->id }}" class="btn btn-warning btn-sm">
+                            <i class="fas fa-undo me-2"></i>Créer un retour
+                        </a>
+                        
+                        @if($sale->returns->count() > 0)
+                            <div class="btn-group w-100">
+                                <button type="button" class="btn btn-info btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+                                    <i class="fas fa-list me-2"></i>Voir les retours ({{ $sale->returns->count() }})
+                                </button>
+                                <ul class="dropdown-menu w-100">
+                                    @foreach($sale->returns as $return)
+                                        <li>
+                                            <a class="dropdown-item" href="{{ route('sales.returns.show', $return) }}">
+                                                Retour #{{ $return->id }} 
+                                                <span class="badge bg-{{ $return->status === 'completed' ? 'success' : ($return->status === 'pending' ? 'warning' : 'danger') }} ms-2">
+                                                    {{ $return->status }}
+                                                </span>
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                        
+                        <a href="{{ route('sales.receipt', $sale) }}" class="btn btn-outline-secondary btn-sm" target="_blank">
+                            <i class="fas fa-file-pdf me-2"></i>Télécharger PDF
                         </a>
                     </div>
                 </div>
             </div>
-
-            <!-- Historique des modifications -->
-            @if($return->updated_at != $return->created_at)
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 bg-warning text-dark">
-                    <h6 class="m-0 font-weight-bold">
-                        <i class="fas fa-history me-2"></i>Historique
-                    </h6>
-                </div>
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <i class="fas fa-plus-circle text-success me-3"></i>
-                        <div>
-                            <div class="fw-bold">Création</div>
-                            <small class="text-muted">{{ $return->created_at->format('d/m/Y H:i') }}</small>
-                        </div>
-                    </div>
-                    
-                    @if($return->updated_at != $return->created_at)
-                    <hr>
-                    <div class="d-flex align-items-center">
-                        <i class="fas fa-edit text-primary me-3"></i>
-                        <div>
-                            <div class="fw-bold">Dernière modification</div>
-                            <small class="text-muted">{{ $return->updated_at->format('d/m/Y H:i') }}</small>
-                        </div>
-                    </div>
-                    @endif
-                </div>
-            </div>
-            @endif
         </div>
     </div>
+
+    <!-- Retours liés à cette vente -->
+    @if($sale->returns->count() > 0)
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">Retours associés à cette vente</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-sm">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Date</th>
+                                        <th>Produit</th>
+                                        <th>Quantité</th>
+                                        <th>Montant</th>
+                                        <th>Statut</th>
+                                        <th>Raison</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($sale->returns as $return)
+                                        <tr>
+                                            <td>#{{ $return->id }}</td>
+                                            <td>{{ $return->created_at->format('d/m/Y') }}</td>
+                                            <td>{{ $return->product?->name ?? 'Produit supprimé' }}</td>
+                                            <td><span class="badge bg-info">{{ $return->quantity_returned }}</span></td>
+                                            <td>{{ number_format($return->refund_amount, 2) }} FCFA</td>
+                                            <td>
+                                                <span class="badge bg-{{ $return->status === 'completed' ? 'success' : ($return->status === 'pending' ? 'warning text-dark' : 'danger') }}">
+                                                    {{ ucfirst($return->status) }}
+                                                </span>
+                                            </td>
+                                            <td>{{ $return->reason ?? 'N/A' }}</td>
+                                            <td>
+                                                <a href="{{ route('sales.returns.show', $return) }}" class="btn btn-outline-info btn-sm">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const quantityInput = document.getElementById('quantity_returned');
-    const refundAmountInput = document.getElementById('refund_amount');
-    const returnData = document.getElementById('return-data');
-    const unitPrice = parseFloat(returnData.dataset.unitPrice) || 0;
-    
-    // Auto-calcul du remboursement
-    quantityInput.addEventListener('input', function() {
-        const quantity = parseInt(this.value) || 0;
-        const suggestedRefund = quantity * unitPrice;
-        
-        // Suggestion visuelle mais n'override pas la valeur utilisateur
-        if (refundAmountInput.value === '' || confirm('Voulez-vous calculer automatiquement le montant du remboursement ?')) {
-            refundAmountInput.value = suggestedRefund.toFixed(2);
-        }
-    });
-});
-
-function calculateRefund() {
-    const quantity = parseInt(document.getElementById('quantity_returned').value) || 0;
-    const returnData = document.getElementById('return-data');
-    const unitPrice = parseFloat(returnData.dataset.unitPrice) || 0;
-    const refundAmount = quantity * unitPrice;
-    
-    document.getElementById('refund_amount').value = refundAmount.toFixed(2);
-    
-    // Animation pour montrer le calcul
-    const refundInput = document.getElementById('refund_amount');
-    refundInput.classList.add('border-success');
-    setTimeout(() => {
-        refundInput.classList.remove('border-success');
-    }, 2000);
-}
-</script>
 @endsection

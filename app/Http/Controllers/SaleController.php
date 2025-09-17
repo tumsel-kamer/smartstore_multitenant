@@ -341,17 +341,21 @@ class SaleController extends Controller
         ];
     }
 
-    /**
-     * Show the specified sale.
-     * @param Sale $sale
-     * @return \Illuminate\View\View
+       /**
+     * Display the specified sale.
      */
     public function show(Sale $sale)
     {
-        // Utilise la méthode 'view' de SalePolicy
-        $this->authorize('view', $sale);
+        // Load necessary relationships for the sale
+        $sale->load([
+            'customer',
+            'user', // The seller
+            'quote',
+            'items.product',
+            'returns.product',
+            'returns.processedBy'
+        ]);
 
-        $sale->load('customer', 'user', 'items.product');
         return view('sales.show', compact('sale'));
     }
      
