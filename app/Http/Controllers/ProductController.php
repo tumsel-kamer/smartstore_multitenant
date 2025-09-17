@@ -6,8 +6,9 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Http\Requests\StoreProductRequest;
 use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\RedirectResponse; 
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Storage;
 
 // ... autres use statements
 
@@ -110,4 +111,80 @@ class ProductController extends Controller
     }
 
     // ... reste du contrôleur (index, create, store, etc.)
+    /**
+     * Afficher les produits supprimés (soft deleted)
+     */
+    public function trashed(Request $request)
+    {
+      $query = Product::onlyTrashed();
+    
+      // Recherche
+      if ($request->has('search') && !empty($request->search)) {
+         $search = $request->search;
+         $query->where(function($q) use ($search) {
+            $q->where('name', 'like', "%{$search}%")
+              ->orWhere('sku', 'like', "%{$search}%")
+              ->orWhere('description', 'like', "%{$search}%");
+      });
+    }
+    
+    // Filtrage par catégorie
+      if ($request->has('category') && !empty($request->category)) {
+         $query->where('category_id', $request->category);
+      }
+    
+      // Tri
+      $sortBy = $request->get('sort_by', 'deleted_at');
+      $sortOrder = $request->get('sort_order', 'desc');
+      $query->orderBy($sortBy, $sortOrder);
+    
+      $trashedProducts = $query->with(['category'])->paginate(15);
+    
+      // Catégories pour le filtre
+      $categories = Category::orderBy('name')->get();
+    
+      return view('products.trashed', compact('trashedProducts', 'categories'));
+   }
+
+   /**
+    * Restaurer un produit supprimé
+    */
+    public function restore($id)
+    {
+       $product = Product::onlyTrashed()->findOrFail($id);
+       $product->restore();
+    
+       return redirect()->route('products.trashed')
+        ->with('success', "Le produit '{$product->name}' a été restauré avec succès.");
+   }
+
+   /**
+    * Supprimer définitivement un produit
+    */
+    public function forceDelete($id)
+    {
+       $product = Product::onlyTrashed()->findOrFail($id);
+       $productName = $product->name;
+    
+       // Supprimer les fichiers associés si nécessaire
+       if ($product->image && Storage::exists('public/products/' . $product->image)) {
+          Storage::delete('public/products/' . $product->image);
+      }
+    
+      $product->forceDelete();
+    
+      return redirect()->route('products.trashed')
+            ->with('success', "Le produit '{$productName}' a été supprimé définitivement.");
+    }
+
+    /**
+     * Modifier la méthode destroy existante pour utiliser soft delete
+     */
+    public function destroy(Product $product)
+    {
+      $product->delete(); // Soft delete au lieu de forceDelete()
+    
+      return redirect()->route('products.index')
+         ->with('success', "Le produit '{$product->name}' a été supprimé. Vous pouvez le restaurer depuis la corbeille.");
+    }
 }

@@ -1,4 +1,4 @@
-{{-- resources/views/order-returns/pending.blade.php --}}
+{{-- resources/views/orders-returns/pending.blade.php --}}
 @extends('layouts.app')
 
 @section('title', 'Retours de commandes en attente')
@@ -45,7 +45,7 @@
             </h5>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('order-returns.pending') }}" class="row g-3">
+            <form method="GET" action="{{ route('orders-returns.pending') }}" class="row g-3">
                 <div class="col-md-3">
                     <label for="search" class="form-label">Rechercher</label>
                     <input type="text" class="form-control" id="search" name="search" 
@@ -91,6 +91,7 @@
         </div>
     </div>
 
+    <!-- Rest of the content remains the same... -->
     <!-- Statistics Cards -->
     <div class="row mb-4">
         <div class="col-xl-3 col-md-6 mb-4">

@@ -50,7 +50,7 @@
                         <li><hr class="dropdown-divider"></li>
                         <li><h6 class="dropdown-header"><i class="fas fa-undo me-2"></i>Retours</h6></li>
                         <li><a class="dropdown-item" href="{{ route('sales.returns.index') }}"><i class="fas fa-undo me-2"></i>Retours de ventes</a></li>
-                        <li><a class="dropdown-item" href="{{ route('order-returns.index') }}"><i class="fas fa-dolly me-2"></i>Retours de commandes</a></li>
+                        <li><a class="dropdown-item" href="{{ route('orders-returns.index') }}"><i class="fas fa-dolly me-2"></i>Retours de commandes</a></li>
                         <li><a class="dropdown-item" href="{{ route('sales.returns.pending') }}"><i class="fas fa-clock me-2"></i>Retours en attente</a></li>
                     </ul>
                 </li>

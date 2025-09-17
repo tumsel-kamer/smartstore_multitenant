@@ -14,6 +14,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Requests\StoreSaleReturnRequest;
 use Carbon\Carbon;
 
+use App\Enums\SaleReturnStatus;
 class SaleReturnController extends Controller
 {
     public function __construct()
@@ -21,7 +22,7 @@ class SaleReturnController extends Controller
         $this->middleware('auth');
         $this->middleware('can:voir-retours-ventes')->only(['index', 'pending', 'show', 'reports', 'getSaleDetails', 'getReturnStatistics']);
         $this->middleware('can:creer-retours-ventes')->only(['create', 'store']);
-        $this->middleware('can:modifier-retours-ventes')->only('updateStatus');
+        $this->middleware('can:modifier-retours-ventes')->only(['updateStatus', 'bulkUpdate']);
         // Il n'y a pas de méthode destroy, donc pas de permission 'supprimer-retours-ventes' ici.
     }
 
@@ -42,9 +43,31 @@ class SaleReturnController extends Controller
 
         $this->applyFilters($query, $request);
         
-        $returns = $query->orderBy('created_at', 'desc')->paginate(20);
+        // Clone the query to get stats for all filtered pending returns before pagination.
+        $statsQuery = clone $query;
         
-        return view('sales.returns.pending', compact('returns'));
+        // More efficient way to calculate stats using a single DB query
+        $stats = $statsQuery->selectRaw("
+            SUM(quantity_returned) as total_quantity,
+            SUM(refund_amount) as estimated_refund_amount,
+            MIN(created_at) as oldest_return_date
+        ")->first();
+
+        $totalQuantity = $stats->total_quantity ?? 0;
+        $estimatedValue = $stats->estimated_value ?? 0;
+        $oldestDays = $stats->oldest_return_date ? Carbon::parse($stats->oldest_return_date)->diffInDays(now()) : 0;
+
+        // Paginate the results and append query string to pagination links.
+        $pendingReturns = $query->orderBy('created_at', 'asc')->paginate(
+            $request->input('per_page', 20)
+        )->withQueryString();
+
+        return view('sales.returns.pending', compact(
+            'pendingReturns',
+            'totalQuantity',
+            'estimatedValue',
+            'oldestDays',
+        ));
     }
 
     public function create(Request $request)
@@ -108,7 +131,7 @@ class SaleReturnController extends Controller
 
         // Calculer les retours existants
         $existingReturns = SaleReturn::whereIn('sale_item_id', $saleItemIds)
-            ->where('status', '!=', 'rejected') // Ne pas compter les retours rejetés
+            ->where('status', '!=', SaleReturnStatus::REJECTED) // Ne pas compter les retours rejetés
             ->select('sale_item_id', DB::raw('SUM(quantity_returned) as total_returned'))
             ->groupBy('sale_item_id')
             ->get()
@@ -147,7 +170,7 @@ class SaleReturnController extends Controller
                     'quantity_returned' => $quantityToReturn,
                     'refund_amount' => $refundAmount,
                     'reason' => $returnData['reason'],
-                    'status' => 'pending' // Change status to pending for review
+                    'status' => SaleReturnStatus::PENDING // Change status to pending for review
                 ]);
 
                 // Stock is no longer incremented here. It will be handled in updateStatus.
@@ -201,7 +224,7 @@ class SaleReturnController extends Controller
     public function updateStatus(Request $request, SaleReturn $return)
     {
         $request->validate([
-            'status' => 'required|in:pending,completed,rejected'
+            'status' => ['required', new \Illuminate\Validation\Rules\Enum(SaleReturnStatus::class)]
         ]);
 
         $oldStatus = $return->status;
@@ -210,11 +233,11 @@ class SaleReturnController extends Controller
         DB::beginTransaction();
         try {
             // Si on passe de 'completed' à 'rejected', il faut retirer du stock
-            if ($oldStatus === 'completed' && $request->status === 'rejected') {
+            if ($oldStatus === SaleReturnStatus::COMPLETED && $newStatus === SaleReturnStatus::REJECTED) {
                 $return->product->decrement('quantity', $return->quantity_returned);
             }
             // Si on passe de 'rejected' à 'completed', il faut remettre en stock
-            elseif ($oldStatus !== 'completed' && $newStatus === 'completed') {
+            elseif ($oldStatus !== SaleReturnStatus::COMPLETED && $newStatus === SaleReturnStatus::COMPLETED) {
                 $return->product->increment('quantity', $return->quantity_returned);
             }
 
@@ -242,19 +265,116 @@ class SaleReturnController extends Controller
         }
     }
 
+    /**
+     * Process bulk actions on sale returns.
+     *
+     * @param Request $request
+     * @return \Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\StreamedResponse
+     */
+    public function bulkUpdate(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:approve,reject,export,delete', // Added delete action
+            'selected_returns' => 'required|string',
+        ]);
+
+        $returnIds = explode(',', $validated['selected_returns']);
+        if (empty($returnIds) || (count($returnIds) === 1 && empty($returnIds[0]))) {
+            return back()->with('error', 'No returns selected.');
+        }
+
+        // We only want to process pending returns for status updates
+        $query = SaleReturn::with(['product', 'sale.customer'])->whereIn('id', $returnIds);
+        if (!in_array($validated['action'], ['export', 'delete'])) { // Only filter by pending for approve/reject
+            $query->where('status', 'pending');
+        }
+        $returns = $query->get();
+
+        if ($returns->isEmpty()) {
+            return back()->with('warning', 'No processable returns found for the selected IDs. They might have been handled already.');
+        }
+
+        $action = $validated['action'];
+
+        if ($action === 'export') {
+            $fileName = 'returns-export-' . now()->format('Y-m-d-His') . '.csv';
+            $headers = [
+                "Content-type"        => "text/csv",
+                "Content-Disposition" => "attachment; filename=$fileName",
+                "Pragma"              => "no-cache",
+                "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
+                "Expires"             => "0"
+            ];
+
+            $columns = ['ID', 'Sale ID', 'Customer', 'Product Name', 'Product Code', 'Qty Returned', 'Reason', 'Status', 'Return Date'];
+
+            $callback = function() use($returns, $columns) {
+                $file = fopen('php://output', 'w');
+                fputcsv($file, $columns);
+
+                foreach ($returns as $return) {
+                    fputcsv($file, [
+                        $return->id,
+                        $return->sale_id,
+                        $return->sale->customer->name ?? 'N/A',
+                        $return->product->name ?? 'Product Deleted',
+                        $return->product->code ?? 'N/A',
+                        $return->quantity_returned,
+                        $return->reason,
+                        $return->status,
+                        $return->created_at->format('Y-m-d H:i:s'),
+                    ]);
+                }
+                fclose($file);
+            };
+
+            return response()->stream($callback, 200, $headers);
+        }
+
+        DB::beginTransaction();
+        try {
+            foreach ($returns as $return) {
+                if ($action === 'approve') {
+                    if ($return->status === SaleReturnStatus::PENDING) { // Only approve pending returns
+                        $return->product?->increment('quantity', $return->quantity_returned);
+                        $return->status = SaleReturnStatus::COMPLETED;
+                        $return->processed_by_user_id = Auth::id();
+                        $return->processed_at = now();
+                        $return->save();
+                    }
+                } elseif ($action === 'reject') {
+                    if ($return->status === SaleReturnStatus::PENDING) { // Only reject pending returns
+                        $return->status = SaleReturnStatus::REJECTED;
+                        $return->processed_by_user_id = Auth::id();
+                        $return->processed_at = now();
+                        $return->save();
+                    }
+                } elseif ($action === 'delete') {
+                    $return->delete(); // Permanently delete the return
+                }
+            }
+            DB::commit();
+            return redirect()->route('sales.returns.pending')->with('success', count($returns) . " returns have been " . ($action === 'approve' ? 'approved' : ($action === 'reject' ? 'rejected' : 'deleted')) . ".");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Bulk return update failed', ['error' => $e->getMessage(), 'request' => $request->all()]);
+            return back()->with('error', 'An error occurred while processing the bulk action.');
+        }
+    }
+
     public function getSaleDetails($saleId)
     {
         try {
             $sale = Sale::with(['items.product', 'returns'])->findOrFail($saleId);
             
             // Calculate already returned quantities for each sale item
-            // $alreadyReturned = 0; // This variable is not used directly, removed.
             $existingReturns = SaleReturn::where('sale_id', $sale->id)
-                ->where('status', '!=', 'rejected')
+                ->where('status', '!=', SaleReturnStatus::REJECTED)
                 ->select('sale_item_id', DB::raw('SUM(quantity_returned) as total_returned'))
                 ->groupBy('sale_item_id')->get()->keyBy('sale_item_id');
 
-            $items = $sale->items->map(function ($item) use ($sale) {
+            $items = $sale->items->map(function ($item) use ($existingReturns) {
+                $alreadyReturned = $existingReturns->get($item->id)->total_returned ?? 0;
                  return [
                     'id' => $item->id,
                     'product_id' => $item->product_id,
@@ -360,9 +480,9 @@ class SaleReturnController extends Controller
         $stats = SaleReturn::whereBetween('created_at', [$startDate, $endDate])
             ->selectRaw("
                 COUNT(*) as total_returns,
-                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_returns,
-                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_returns,
-                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_returns,
+                SUM(CASE WHEN status = '" . SaleReturnStatus::PENDING->value . "' THEN 1 ELSE 0 END) as pending_returns,
+                SUM(CASE WHEN status = '" . SaleReturnStatus::COMPLETED->value . "' THEN 1 ELSE 0 END) as completed_returns,
+                SUM(CASE WHEN status = '" . SaleReturnStatus::REJECTED->value . "' THEN 1 ELSE 0 END) as rejected_returns,
                 SUM(CASE WHEN status = 'completed' THEN refund_amount ELSE 0 END) as total_refund_amount,
                 SUM(CASE WHEN status = 'completed' THEN quantity_returned ELSE 0 END) as total_items_returned
             ")
@@ -400,7 +520,7 @@ class SaleReturnController extends Controller
             ->selectRaw('SUM(quantity_returned) as total_returned, SUM(refund_amount) as total_refund')
             ->with('product:id,name,sku') // Eager load only necessary columns
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('status', 'completed')
+            ->where('status', SaleReturnStatus::COMPLETED)
             ->groupBy('product_id')
             ->orderByDesc('total_returned')
             ->limit($limit)
@@ -415,7 +535,7 @@ class SaleReturnController extends Controller
         return SaleReturn::select('reason')
             ->selectRaw('COUNT(*) as count, SUM(refund_amount) as total_amount')
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('status', 'completed')
+            ->where('status', SaleReturnStatus::COMPLETED)
             ->whereNotNull('reason') // Good practice to exclude null reasons
             ->groupBy('reason')
             ->orderByDesc('count')
@@ -431,8 +551,9 @@ class SaleReturnController extends Controller
      */
     private function applyFilters($query, Request $request): void
     {
+        // General filters (can be used on index or pending page)
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $query->where('status', SaleReturnStatus::from($request->status));
         }
 
         if ($request->filled('sale_id')) {
@@ -446,6 +567,33 @@ class SaleReturnController extends Controller
         if ($request->filled('date_to')) {
             $query->whereDate('created_at', '<=', $request->date_to);
         }
+
+        // Filters specific to the pending returns page
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('id', 'like', "%{$search}%")
+                  ->orWhere('sale_id', 'like', "%{$search}%")
+                  ->orWhereHas('product', function ($subQuery) use ($search) {
+                      $subQuery->where('name', 'like', "%{$search}%")
+                               ->orWhere('code', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('sale.customer', function ($subQuery) use ($search) {
+                      $subQuery->where('name', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        if ($request->filled('reason')) {
+            $query->where('reason', $request->input('reason'));
+        }
+
+        if ($request->filled('days')) {
+            $days = (int) $request->input('days');
+            if ($days > 0) {
+                $query->where('created_at', '>=', now()->subDays($days - 1)->startOfDay());
+            }
+        }
     }
 
     /**
@@ -457,8 +605,8 @@ class SaleReturnController extends Controller
     private function getStats(bool $includeAllTime = false): array
     {
         $stats = [
-            'pending_count' => SaleReturn::where('status', 'pending')->count(),
-            'completed_count' => SaleReturn::where('status', 'completed')->count(),
+            'pending_count' => SaleReturn::where('status', SaleReturnStatus::PENDING)->count(),
+            'completed_count' => SaleReturn::where('status', SaleReturnStatus::COMPLETED)->count(),
             'total_refunded' => SaleReturn::where('status', 'completed')->sum('refund_amount'),
         ];
 

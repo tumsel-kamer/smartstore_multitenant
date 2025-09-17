@@ -13,10 +13,10 @@
             <p class="text-muted mb-0">Manage order returns awaiting approval</p>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('order-returns.create') }}" class="btn btn-primary">
+            <a href="{{ route('sales.returns.create') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-1"></i>New Return
             </a>
-            <a href="{{ route('order-returns.index') }}" class="btn btn-outline-secondary">
+            <a href="{{ route('sales.returns.index') }}" class="btn btn-outline-secondary">
                 <i class="fas fa-list me-1"></i>All Returns
             </a>
         </div>
@@ -35,7 +35,7 @@
                                 Pending Returns
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ isset($pendingReturns) ? $pendingReturns->count() : 0 }}
+                                {{ $pendingReturns->total() }}
                             </div>
                         </div>
                         <div class="col-auto">
@@ -75,7 +75,7 @@
                                 Estimated Value
                             </div>
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($estimatedValue ?? 0, 0, ',', ' ') }} €
+                                {{ number_format($estimatedValue ?? 0, 0, ',', ' ') }} FCFA
                             </div>
                         </div>
                         <div class="col-auto">
@@ -115,7 +115,7 @@
             </h5>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('order-returns.pending') }}" class="row g-3">
+            <form method="GET" action="{{ route('sales.returns.pending') }}" class="row g-3">
                 <div class="col-md-3">
                     <label for="search" class="form-label">Search</label>
                     <input type="text" class="form-control" id="search" name="search" 
@@ -167,7 +167,7 @@
                 </h5>
             </div>
             <div class="card-body">
-                <form id="bulk-action-form" method="POST" action="{{ route('order-returns.bulk-action') }}">
+                <form id="bulk-action-form" method="POST" action="{{ route('sales.returns.bulkUpdate') }}">
                     @csrf
                     <div class="row align-items-end g-3">
                         <div class="col-md-4">
@@ -232,18 +232,18 @@
                                         <span class="badge bg-primary">#{{ $return->id }}</span>
                                     </td>
                                     <td>
-                                        <a href="{{ route('orders.show', $return->order) }}" 
+                                        <a href="{{ route('sales.show', $return->sale) }}" 
                                            class="text-decoration-none">
                                             <i class="fas fa-external-link-alt me-1"></i>
-                                            Order #{{ $return->order->id }}
+                                            Sale #{{ $return->sale->id }}
                                         </a>
                                     </td>
                                     <td>
-                                        @if($return->order->customer)
+                                        @if($return->sale->customer)
                                             <div>
-                                                <strong>{{ $return->order->customer->name }}</strong>
-                                                @if($return->order->customer->email)
-                                                    <br><small class="text-muted">{{ Str::limit($return->order->customer->email, 25) }}</small>
+                                                <strong>{{ $return->sale->customer->name }}</strong>
+                                                @if($return->sale->customer->email)
+                                                    <br><small class="text-muted">{{ Str::limit($return->sale->customer->email, 25) }}</small>
                                                 @endif
                                             </div>
                                         @else
@@ -254,8 +254,8 @@
                                         @if($return->product)
                                             <div>
                                                 <strong>{{ Str::limit($return->product->name, 25) }}</strong>
-                                                @if($return->product->sku)
-                                                    <br><small class="text-muted">SKU: {{ $return->product->sku }}</small>
+                                                @if($return->product->code)
+                                                    <br><small class="text-muted">Code: {{ $return->product->code }}</small>
                                                 @endif
                                             </div>
                                         @else
@@ -287,17 +287,17 @@
                                     </td>
                                     <td>
                                         <div class="btn-group" role="group">
-                                            <a href="{{ route('order-returns.show', $return) }}" 
+                                            <a href="{{ route('sales.returns.show', $return) }}" 
                                                class="btn btn-sm btn-outline-info" title="View details">
                                                 <i class="fas fa-eye"></i>
                                             </a>
                                             
                                             <!-- Approve Button -->
-                                            <form action="{{ route('order-returns.updateStatus', $return) }}" 
+                                            <form action="{{ route('sales.returns.updateStatus', $return) }}" 
                                                 method="POST" class="d-inline">
                                                 @csrf
                                                 @method('PATCH')
-                                                <input type="hidden" name="status" value="approved">
+                                                <input type="hidden" name="status" value="completed">
                                                 <button type="submit" class="btn btn-sm btn-success" 
                                                         title="Approve"
                                                         onclick="return confirm('Are you sure you want to approve this return? Stock will be updated.')">
@@ -306,7 +306,7 @@
                                             </form>
                                             
                                             <!-- Reject Button -->
-                                            <form action="{{ route('order-returns.updateStatus', $return) }}" 
+                                            <form action="{{ route('sales.returns.updateStatus', $return) }}" 
                                                 method="POST" class="d-inline">
                                                 @csrf
                                                 @method('PATCH')
@@ -340,7 +340,7 @@
                     <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
                     <h5 class="text-muted">No Pending Returns</h5>
                     <p class="text-muted">All returns have been processed. Great work!</p>
-                    <a href="{{ route('order-returns.create') }}" class="btn btn-primary">
+                    <a href="{{ route('sales.returns.create') }}" class="btn btn-primary">
                         <i class="fas fa-plus me-1"></i>Create New Return
                     </a>
                 </div>
@@ -350,146 +350,10 @@
 </div>
 
 @push('styles')
-@include('orders-returns.partials.styles')
+@include('sales.returns.styles')
 @endpush
 
 @push('scripts')
-<script>
-class BulkActionsManager {
-    constructor() {
-        this.selectAll = document.getElementById('select-all');
-        this.checkboxes = document.querySelectorAll('.return-checkbox');
-        this.selectedCount = document.getElementById('selected-count');
-        this.bulkSubmit = document.getElementById('bulk-submit');
-        this.selectedReturnsInput = document.getElementById('selected-returns-input');
-        this.bulkAction = document.getElementById('bulk-action');
-        this.bulkForm = document.getElementById('bulk-action-form');
-
-        this.initEventListeners();
-    }
-
-    initEventListeners() {
-        // Select all checkbox
-        this.selectAll?.addEventListener('change', (e) => {
-            this.checkboxes.forEach(checkbox => {
-                checkbox.checked = e.target.checked;
-            });
-            this.updateSelection();
-        });
-
-        // Individual checkboxes
-        this.checkboxes.forEach(checkbox => {
-            checkbox.addEventListener('change', () => this.updateSelection());
-        });
-
-        // Action dropdown
-        this.bulkAction?.addEventListener('change', () => this.updateSelection());
-
-        // Form submission
-        this.bulkForm?.addEventListener('submit', (e) => this.handleFormSubmit(e));
-    }
-
-    updateSelection() {
-        const selected = Array.from(this.checkboxes).filter(cb => cb.checked);
-        const selectedIds = selected.map(cb => cb.value);
-        
-        // Update counter
-        if (this.selectedCount) {
-            this.selectedCount.textContent = selected.length;
-        }
-        
-        // Update hidden input
-        if (this.selectedReturnsInput) {
-            this.selectedReturnsInput.value = selectedIds.join(',');
-        }
-        
-        // Enable/disable submit button
-        if (this.bulkSubmit) {
-            this.bulkSubmit.disabled = selected.length === 0 || !this.bulkAction?.value;
-        }
-        
-        // Update select all checkbox
-        if (this.selectAll) {
-            this.selectAll.indeterminate = selected.length > 0 && selected.length < this.checkboxes.length;
-            this.selectAll.checked = selected.length === this.checkboxes.length && this.checkboxes.length > 0;
-        }
-    }
-
-    handleFormSubmit(e) {
-        const action = this.bulkAction?.value;
-        const count = this.selectedCount?.textContent || '0';
-        
-        if (!action) {
-            e.preventDefault();
-            alert('Please select an action.');
-            return;
-        }
-        
-        const messages = {
-            approve: `Are you sure you want to approve ${count} return(s)? Stock will be updated.`,
-            reject: `Are you sure you want to reject ${count} return(s)?`,
-            export: null // No confirmation needed for export
-        };
-        
-        const message = messages[action];
-        if (message && !confirm(message)) {
-            e.preventDefault();
-        }
-    }
-}
-
-// Auto-refresh functionality
-class AutoRefresh {
-    constructor(intervalMinutes = 2) {
-        this.intervalMinutes = intervalMinutes;
-        this.intervalId = null;
-        this.init();
-    }
-
-    init() {
-        // Only auto-refresh if page is visible and has pending returns
-        if (document.querySelectorAll('.return-checkbox').length > 0) {
-            this.start();
-        }
-
-        // Pause/resume based on page visibility
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-                this.start();
-            } else {
-                this.stop();
-            }
-        });
-    }
-
-    start() {
-        this.stop(); // Clear any existing interval
-        this.intervalId = setTimeout(() => {
-            if (document.visibilityState === 'visible') {
-                window.location.reload();
-            }
-        }, this.intervalMinutes * 60 * 1000);
-    }
-
-    stop() {
-        if (this.intervalId) {
-            clearTimeout(this.intervalId);
-            this.intervalId = null;
-        }
-    }
-}
-
-// Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
-    new BulkActionsManager();
-    new AutoRefresh(2); // Auto-refresh every 2 minutes
-    
-    // Initialize Bootstrap tooltips
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
-    tooltipTriggerList.map(function(tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-});
-</script>
+<script src="{{ asset('js/pages/sales-returns-pending.js') }}"></script>
 @endpush
 @endsection

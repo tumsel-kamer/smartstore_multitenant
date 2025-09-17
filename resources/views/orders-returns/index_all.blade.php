@@ -120,7 +120,7 @@
     <!-- Filtres -->
     <div class="card mb-4">
         <div class="card-body">
-            <form method="GET" action="{{ route('order-returns.index') }}" class="row g-3">
+            <form method="GET" action="{{ route('orders-returns.index') }}" class="row g-3">
                 <div class="col-md-2">
                     <label for="search" class="form-label">Recherche</label>
                     <input type="text" class="form-control" id="search" name="search" 
