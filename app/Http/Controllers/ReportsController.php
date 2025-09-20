@@ -269,6 +269,84 @@ class ReportsController extends Controller
             
         return view('reports.customers.top', compact('topCustomers', 'period'));
     }
+/**
+ * Get sales statistics for the given date range
+ */
+private function getSalesStats($startDate, $endDate)
+{
+    $sales = Sale::whereBetween('created_at', [$startDate, $endDate]);
+    
+    return [
+        'total_amount' => $sales->sum('total_amount'),
+        'total_transactions' => $sales->count(),
+        'average_sale' => $sales->count() > 0 ? $sales->sum('total_amount') / $sales->count() : 0,
+        'today_amount' => Sale::whereDate('created_at', today())->sum('total_amount'),
+        'today_transactions' => Sale::whereDate('created_at', today())->count(),
+    ];
+}
+
+/**
+ * Get returns statistics for the given date range
+ */
+private function getReturnsStats($startDate, $endDate)
+{
+    $saleReturns = SaleReturn::whereBetween('created_at', [$startDate, $endDate]);
+    
+    // Check if OrderReturn model exists, if not, comment out or remove these lines
+    try {
+        $orderReturns = OrderReturn::whereBetween('created_at', [$startDate, $endDate]);
+        $orderReturnsAmount = $orderReturns->sum('refund_amount'); // Use refund_amount column
+        $orderReturnsCount = $orderReturns->count();
+    } catch (\Exception $e) {
+        $orderReturnsAmount = 0;
+        $orderReturnsCount = 0;
+    }
+    
+    return [
+        'sale_returns_amount' => $saleReturns->sum('refund_amount'), // Use refund_amount column
+        'sale_returns_count' => $saleReturns->count(),
+        'order_returns_count' => $orderReturnsCount,
+        'total_returns_amount' => $saleReturns->sum('refund_amount') + $orderReturnsAmount,
+    ];
+}
+
+/**
+ * Get expenses statistics for the given date range
+ */
+private function getExpensesStats($startDate, $endDate)
+{
+    $expenses = Expense::whereBetween('expense_date', [$startDate, $endDate]);
+    
+    return [
+        'total_amount' => $expenses->sum('amount'),
+        'total_transactions' => $expenses->count(),
+        'average_expense' => $expenses->count() > 0 ? $expenses->sum('amount') / $expenses->count() : 0,
+        'today_amount' => Expense::whereDate('expense_date', today())->sum('amount'),
+        'by_category' => Expense::with('category')
+            ->whereBetween('expense_date', [$startDate, $endDate])
+            ->selectRaw('expense_category_id, SUM(amount) as total')
+            ->groupBy('expense_category_id')
+            ->get(),
+    ];
+}
+
+/**
+ * Get banking statistics for the given date range
+ */
+private function getBankingStats($startDate, $endDate)
+{
+    $deposits = BankDeposit::whereBetween('deposit_date', [$startDate, $endDate]);
+    
+    return [
+        'total_deposits' => $deposits->sum('amount'),
+        'total_deposit_transactions' => $deposits->count(),
+        'average_deposit' => $deposits->count() > 0 ? $deposits->sum('amount') / $deposits->count() : 0,
+        'pending_deposits' => BankDeposit::where('status', 'pending')->sum('amount'),
+        'confirmed_deposits' => BankDeposit::where('status', 'confirmed')
+            ->whereBetween('deposit_date', [$startDate, $endDate])
+            ->sum('amount'),
+    ];
+}
 
     /**
      * Export reports to PDF

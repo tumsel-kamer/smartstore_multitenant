@@ -78,7 +78,7 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <a href="{{ route('banking.reconciliation.details', $reconciliation->id) }}" 
+                                    <a href="{{ route('banking.reconciliation.show', $reconciliation) }}" 
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="fas fa-eye"></i>
                                         Détails

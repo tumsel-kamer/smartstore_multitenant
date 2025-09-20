@@ -147,7 +147,7 @@ class BankStatementImport extends Model
     /**
      * Update import progress
      */
-    public function updateProgress(int $importedRecords, int $matchedRecords = null): void
+    public function updateProgress(int $importedRecords, ?int $matchedRecords = null): void
     {
         $data = ['imported_records' => $importedRecords];
         
@@ -156,61 +156,5 @@ class BankStatementImport extends Model
         }
 
         $this->update($data);
-    }
-}
-
-class BankReconciliationDeposit extends Model
-{
-    use HasFactory;
-
-    protected $fillable = [
-        'bank_reconciliation_id',
-        'banking_deposit_id',
-        'reconciled_amount',
-        'notes',
-    ];
-
-    protected $casts = [
-        'reconciled_amount' => 'decimal:2',
-    ];
-
-    /**
-     * The reconciliation this deposit belongs to
-     */
-    public function reconciliation(): BelongsTo
-    {
-        return $this->belongsTo(BankReconciliation::class, 'bank_reconciliation_id');
-    }
-
-    /**
-     * The deposit being reconciled
-     */
-    public function deposit(): BelongsTo
-    {
-        return $this->belongsTo(BankDeposit::class, 'banking_deposit_id');
-    }
-
-    /**
-     * Get formatted reconciled amount
-     */
-    public function getFormattedReconciledAmountAttribute(): string
-    {
-        return number_format($this->reconciled_amount, 2, ',', ' ') . ' €';
-    }
-
-    /**
-     * Check if amount differs from original deposit
-     */
-    public function getHasDifferenceAttribute(): bool
-    {
-        return abs($this->reconciled_amount - $this->deposit->amount) > 0.01;
-    }
-
-    /**
-     * Get the difference amount
-     */
-    public function getDifferenceAmountAttribute(): float
-    {
-        return $this->reconciled_amount - $this->deposit->amount;
     }
 }

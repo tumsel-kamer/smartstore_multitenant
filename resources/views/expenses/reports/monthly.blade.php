@@ -57,7 +57,7 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
                                     <div>
-                                        <h3 class="mb-0">{{ number_format($totalAmount, 2) }} MAD</h3>
+                                        <h3 class="mb-0">{{ number_format($totalAmount, 2) }} FCFA</h3>
                                         <small>Total du mois</small>
                                     </div>
                                     <div class="align-self-center">
@@ -87,7 +87,7 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
                                     <div>
-                                        <h3 class="mb-0">{{ $expenses->count() > 0 ? number_format($totalAmount / $expenses->count(), 2) : '0.00' }} MAD</h3>
+                                        <h3 class="mb-0">{{ $expenses->count() > 0 ? number_format($totalAmount / $expenses->count(), 2) : '0.00' }} FCFA</h3>
                                         <small>Dépense moyenne</small>
                                     </div>
                                     <div class="align-self-center">
@@ -102,7 +102,7 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
                                     <div>
-                                        <h3 class="mb-0">{{ number_format($totalAmount / $startDate->daysInMonth, 2) }} MAD</h3>
+                                        <h3 class="mb-0">{{ number_format($totalAmount / $startDate->daysInMonth, 2) }} FCFA</h3>
                                         <small>Moyenne par jour</small>
                                     </div>
                                     <div class="align-self-center">
@@ -149,7 +149,7 @@
                                                     <i class="{{ $categoryData['category']->icon }} me-1"></i>
                                                     {{ $categoryData['category']->name }}
                                                 </span>
-                                                <span class="fw-bold">{{ number_format($categoryData['total'], 2) }} MAD</span>
+                                                <span class="fw-bold">{{ number_format($categoryData['total'], 2) }} FCFA</span>
                                             </div>
                                             <div class="progress" style="height: 8px;">
                                                 <div class="progress-bar" 
@@ -217,7 +217,7 @@
                                                 {{ $expense->vendor_name ?? '-' }}
                                             </td>
                                             <td class="text-end">
-                                                <strong class="text-primary">{{ number_format($expense->amount, 2) }} MAD</strong>
+                                                <strong class="text-primary">{{ number_format($expense->amount, 2) }} FCFA</strong>
                                             </td>
                                             <td>
                                                 <a href="{{ route('expenses.show', $expense) }}" 
@@ -231,7 +231,7 @@
                                 <tfoot class="table-dark">
                                     <tr>
                                         <th colspan="4" class="text-end">Total:</th>
-                                        <th class="text-end">{{ number_format($totalAmount, 2) }} MAD</th>
+                                        <th class="text-end">{{ number_format($totalAmount, 2) }} FCFA</th>
                                         <th></th>
                                     </tr>
                                 </tfoot>
@@ -268,7 +268,7 @@
                 data: {
                     labels: labels,
                     datasets: [{
-                        label: 'Dépenses quotidiennes (MAD)',
+                        label: 'Dépenses quotidiennes (FCFA)',
                         data: data,
                         borderColor: 'rgb(54, 162, 235)',
                         backgroundColor: 'rgba(54, 162, 235, 0.1)',
@@ -290,7 +290,7 @@
                             beginAtZero: true,
                             ticks: {
                                 callback: function(value) {
-                                    return value.toLocaleString() + ' MAD';
+                                    return value.toLocaleString() + ' FCFA';
                                 }
                             }
                         },

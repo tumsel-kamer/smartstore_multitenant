@@ -67,7 +67,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="mb-3">
-                                        <label for="amount" class="form-label">Montant (MAD) <span class="text-danger">*</span></label>
+                                        <label for="amount" class="form-label">Montant (FCFA) <span class="text-danger">*</span></label>
                                         <div class="input-group">
                                             <input type="number" 
                                                    step="0.01" 
@@ -77,7 +77,7 @@
                                                    name="amount" 
                                                    value="{{ old('amount', $expense->amount) }}" 
                                                    required>
-                                            <span class="input-group-text">MAD</span>
+                                            <span class="input-group-text">FCFA</span>
                                             @error('amount')
                                                 <div class="invalid-feedback">{{ $message }}</div>
                                             @enderror

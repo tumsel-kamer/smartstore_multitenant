@@ -17,7 +17,7 @@
             </nav>
         </div>
         <div>
-            @can('creer-groupes-clients')
+            @can('create-customers')
                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createGroupModal">
                     <i class="fas fa-plus me-1"></i>Nouveau Groupe
                 </button>
@@ -30,7 +30,7 @@
         <div class="col-md-3">
             <div class="card text-center">
                 <div class="card-body">
-                    <h3 class="text-primary">{{ $groups->total() ?? $groups->count() }}</h3>
+                    <h3 class="text-primary">{{ $customerGroups->total() ?? $customerGroups->count() }}</h3>
                     <p class="text-muted mb-0">Groupes Total</p>
                 </div>
             </div>
@@ -38,7 +38,7 @@
         <div class="col-md-3">
             <div class="card text-center">
                 <div class="card-body">
-                    <h3 class="text-success">{{ $groups->where('is_active', true)->count() }}</h3>
+                    <h3 class="text-success">{{ $customerGroups->where('is_active', true)->count() }}</h3>
                     <p class="text-muted mb-0">Groupes Actifs</p>
                 </div>
             </div>
@@ -46,7 +46,7 @@
         <div class="col-md-3">
             <div class="card text-center">
                 <div class="card-body">
-                    <h3 class="text-info">{{ $groups->sum('customers_count') ?? 0 }}</h3>
+                    <h3 class="text-info">{{ $customerGroups->sum('customers_count') ?? 0 }}</h3>
                     <p class="text-muted mb-0">Clients Assignés</p>
                 </div>
             </div>
@@ -54,7 +54,7 @@
         <div class="col-md-3">
             <div class="card text-center">
                 <div class="card-body">
-                    <h3 class="text-warning">{{ $groups->where('discount_percentage', '>', 0)->count() }}</h3>
+                    <h3 class="text-warning">{{ $customerGroups->where('discount_percentage', '>', 0)->count() }}</h3>
                     <p class="text-muted mb-0">Avec Remise</p>
                 </div>
             </div>
@@ -81,7 +81,7 @@
                         <button type="submit" class="btn btn-primary">
                             <i class="fas fa-search me-1"></i>Rechercher
                         </button>
-                        <a href="{{ route('customers.customer-groups.index') }}" class="btn btn-outline-secondary">
+                        <a href="{{ route('customers.groups.index') }}" class="btn btn-outline-secondary">
                             <i class="fas fa-times me-1"></i>Effacer
                         </a>
                     </div>
@@ -91,9 +91,9 @@
     </div>
 
     <!-- Liste des groupes -->
-    <div class="card">
+            <div class="card">
         <div class="card-body">
-            @if($groups->count() > 0)
+            @if($customerGroups->count() > 0)
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
@@ -101,20 +101,19 @@
                                 <th>Nom du Groupe</th>
                                 <th>Description</th>
                                 <th>Clients</th>
-                                <th>Remise</th>
                                 <th>Statut</th>
                                 <th>Créé le</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($groups as $group)
+                            @foreach($customerGroups as $group)
                                 <tr>
                                     <td>
                                         <div class="d-flex align-items-center">
                                             <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3"
                                                  style="width: 40px; height: 40px; font-size: 14px; font-weight: bold;">
-                                                {{ substr($group->name, 0, 2) }}
+                                                {{ strtoupper(substr($group->name, 0, 2)) }}
                                             </div>
                                             <div>
                                                 <div class="fw-bold">{{ $group->name }}</div>
@@ -131,15 +130,8 @@
                                     </td>
                                     <td>
                                         <span class="badge bg-info">
-                                            {{ $group->customers_count ?? $group->customers()->count() }} clients
+                                            {{ $group->customers_count ?? 0 }} clients
                                         </span>
-                                    </td>
-                                    <td>
-                                        @if($group->discount_percentage > 0)
-                                            <span class="badge bg-success">{{ $group->discount_percentage }}%</span>
-                                        @else
-                                            <span class="text-muted">-</span>
-                                        @endif
                                     </td>
                                     <td>
                                         <span class="badge bg-{{ ($group->is_active ?? true) ? 'success' : 'secondary' }}">
@@ -149,19 +141,17 @@
                                     <td>{{ $group->created_at->format('d/m/Y') }}</td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
-                                            @can('voir-groupes-clients')
-                                                <button type="button" class="btn btn-outline-primary" 
-                                                        onclick="viewGroup({{ $group->id }})" title="Voir">
-                                                    <i class="fas fa-eye"></i>
-                                                </button>
-                                            @endcan
-                                            @can('modifier-groupes-clients')
-                                                <button type="button" class="btn btn-outline-warning" 
-                                                        onclick="editGroup({{ $group->id }})" title="Modifier">
+                                            <a href="{{ route('customers.groups.show', $group) }}" 
+                                               class="btn btn-outline-primary" title="Voir">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            @can('edit-customers')
+                                                <a href="{{ route('customers.groups.edit', $group) }}" 
+                                                   class="btn btn-outline-warning" title="Modifier">
                                                     <i class="fas fa-edit"></i>
-                                                </button>
+                                                </a>
                                             @endcan
-                                            @can('supprimer-groupes-clients')
+                                            @can('delete-customers')
                                                 <button type="button" class="btn btn-outline-danger" 
                                                         onclick="deleteGroup({{ $group->id }})" title="Supprimer">
                                                     <i class="fas fa-trash"></i>
@@ -175,9 +165,9 @@
                     </table>
                 </div>
                 
-                @if(method_exists($groups, 'links'))
+                @if(method_exists($customerGroups, 'links'))
                     <div class="mt-3">
-                        {{ $groups->links() }}
+                        {{ $customerGroups->links() }}
                     </div>
                 @endif
             @else
@@ -185,7 +175,7 @@
                     <i class="fas fa-layer-group fa-3x text-muted mb-3"></i>
                     <h5>Aucun groupe trouvé</h5>
                     <p class="text-muted">Commencez par créer votre premier groupe de clients.</p>
-                    @can('creer-groupes-clients')
+                    @can('create-customers')
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createGroupModal">
                             <i class="fas fa-plus me-1"></i>Créer le premier groupe
                         </button>
@@ -200,7 +190,7 @@
 <div class="modal fade" id="createGroupModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form action="{{ route('customers.customer-groups.store') }}" method="POST">
+            <form action="{{ route('customers.groups.store') }}" method="POST">
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">Nouveau Groupe</h5>
@@ -301,36 +291,9 @@
 
 @push('scripts')
 <script>
-function viewGroup(groupId) {
-    // Implement view group functionality
-    // You can redirect to a show page or open a modal with group details
-    window.location.href = `{{ route('customers.customer-groups.index') }}/${groupId}`;
-}
-
-function editGroup(groupId) {
-    // Fetch group data and populate the edit modal
-    fetch(`{{ route('customers.customer-groups.index') }}/${groupId}/edit`)
-        .then(response => response.json())
-        .then(data => {
-            document.getElementById('edit_name').value = data.name;
-            document.getElementById('edit_code').value = data.code || '';
-            document.getElementById('edit_description').value = data.description || '';
-            document.getElementById('edit_discount_percentage').value = data.discount_percentage || 0;
-            document.getElementById('edit_is_active').checked = data.is_active;
-            
-            document.getElementById('editGroupForm').action = `{{ route('customers.customer-groups.index') }}/${groupId}`;
-            
-            new bootstrap.Modal(document.getElementById('editGroupModal')).show();
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Erreur lors de la récupération des données du groupe');
-        });
-}
-
 function deleteGroup(groupId) {
     if (confirm('Êtes-vous sûr de vouloir supprimer ce groupe ?')) {
-        fetch(`{{ route('customers.customer-groups.index') }}/${groupId}`, {
+        fetch(`{{ route('customers.groups.index') }}/${groupId}`, {
             method: 'DELETE',
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',

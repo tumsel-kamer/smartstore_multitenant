@@ -50,7 +50,7 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
                                     <div>
-                                        <h3 class="mb-0">{{ number_format($yearTotal, 2) }} MAD</h3>
+                                        <h3 class="mb-0">{{ number_format($yearTotal, 2) }} FCFA</h3>
                                         <small>Total {{ $year }}</small>
                                     </div>
                                     <div class="align-self-center">
@@ -65,7 +65,7 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
                                     <div>
-                                        <h3 class="mb-0">{{ number_format($averageMonthly, 2) }} MAD</h3>
+                                        <h3 class="mb-0">{{ number_format($averageMonthly, 2) }} FCFA</h3>
                                         <small>Moyenne mensuelle</small>
                                     </div>
                                     <div class="align-self-center">
@@ -83,7 +83,7 @@
                                         @php
                                             $highestMonth = collect($monthlyData)->sortByDesc('total')->first();
                                         @endphp
-                                        <h3 class="mb-0">{{ number_format($highestMonth['total'], 0) }} MAD</h3>
+                                        <h3 class="mb-0">{{ number_format($highestMonth['total'], 0) }} FCFA</h3>
                                         <small>Pic ({{ $highestMonth['month_name'] }})</small>
                                     </div>
                                     <div class="align-self-center">
@@ -101,7 +101,7 @@
                                         @php
                                             $lowestMonth = collect($monthlyData)->where('total', '>', 0)->sortBy('total')->first();
                                         @endphp
-                                        <h3 class="mb-0">{{ $lowestMonth ? number_format($lowestMonth['total'], 0) : '0' }} MAD</h3>
+                                        <h3 class="mb-0">{{ $lowestMonth ? number_format($lowestMonth['total'], 0) : '0' }} FCFA</h3>
                                         <small>Minimum {{ $lowestMonth ? '(' . $lowestMonth['month_name'] . ')' : '' }}</small>
                                     </div>
                                     <div class="align-self-center">
@@ -154,7 +154,7 @@
                                                         <i class="{{ $category->icon }} me-1"></i>
                                                         {{ $category->name }}
                                                     </span>
-                                                    <strong>{{ number_format($category->total_amount, 2) }} MAD</strong>
+                                                    <strong>{{ number_format($category->total_amount, 2) }} FCFA</strong>
                                                 </div>
                                                 <div class="progress" style="height: 6px;">
                                                     <div class="progress-bar" 
@@ -210,9 +210,9 @@
                                             </td>
                                             <td class="text-end">
                                                 @if($monthData['total'] > 0)
-                                                    <strong class="text-primary">{{ number_format($monthData['total'], 2) }} MAD</strong>
+                                                    <strong class="text-primary">{{ number_format($monthData['total'], 2) }} FCFA</strong>
                                                 @else
-                                                    <span class="text-muted">0,00 MAD</span>
+                                                    <span class="text-muted">0,00 FCFA</span>
                                                 @endif
                                             </td>
                                             <td class="text-center">
@@ -260,7 +260,7 @@
                                 <tfoot class="table-dark">
                                     <tr>
                                         <th>TOTAL {{ $year }}</th>
-                                        <th class="text-end">{{ number_format($yearTotal, 2) }} MAD</th>
+                                        <th class="text-end">{{ number_format($yearTotal, 2) }} FCFA</th>
                                         <th class="text-center">100%</th>
                                         <th class="text-center">-</th>
                                         <th class="text-center">-</th>
@@ -302,7 +302,7 @@
             data: {
                 labels: {!! json_encode(array_column($monthlyData, 'month_name')) !!},
                 datasets: [{
-                    label: 'Dépenses mensuelles (MAD)',
+                    label: 'Dépenses mensuelles (FCFA)',
                     data: {!! json_encode(array_column($monthlyData, 'total')) !!},
                     backgroundColor: 'rgba(0, 123, 255, 0.5)',
                     borderColor: '#007bff',
@@ -317,7 +317,7 @@
                         beginAtZero: true,
                         ticks: {
                             callback: function(value) {
-                                return value + ' MAD';
+                                return value + ' FCFA';
                             }
                         }
                     }
@@ -326,7 +326,7 @@
                     tooltip: {
                         callbacks: {
                             label: function(context) {
-                                return context.parsed.y + ' MAD';
+                                return context.parsed.y + ' FCFA';
                             }
                         }
                     }

@@ -246,7 +246,27 @@
             <div class="modal-body">
                 <form action="{{ route('banking.reconciliation.import') }}" method="POST" enctype="multipart/form-data">
                     @csrf
-                    <input type="hidden" name="account_id" value="{{ $selectedAccount->id ?? '' }}">
+                    <input type="hidden" name="bank_account_id" value="{{ $selectedAccount->id ?? '' }}">
+                    <div class="mb-3">
+                       <label for="date_format" class="form-label">Format de date</label>
+                       <select class="form-control" name="date_format" required>
+                           <option value="dd/mm/yyyy">DD/MM/YYYY</option>
+                           <option value="mm/dd/yyyy">MM/DD/YYYY</option>
+                           <option value="yyyy-mm-dd">YYYY-MM-DD</option>
+                       </select>
+                    </div>
+                    <div class="mb-3">
+                       <label for="separator" class="form-label">Séparateur</label>
+                       <select class="form-control" name="separator" required>
+                           <option value=";">Point-virgule (;)</option>
+                           <option value="comma">Virgule (,)</option>
+                           <option value="tab">Tabulation</option>
+                       </select>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input type="checkbox" class="form-check-input" name="has_header" value="1" checked>
+                        <label class="form-check-label">Le fichier contient des en-têtes</label>
+                    </div>
                     <div class="mb-3">
                         <label for="statementFile" class="form-label">Fichier de relevé (CSV, OFX, QIF)</label>
                         <input type="file" class="form-control" id="statementFile" name="statement_file" accept=".csv,.ofx,.qif" required>

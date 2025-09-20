@@ -81,7 +81,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="mb-3">
-                                        <label for="amount" class="form-label">Montant (MAD) <span class="text-danger">*</span></label>
+                                        <label for="amount" class="form-label">Montant (FCFA) <span class="text-danger">*</span></label>
                                         <div class="input-group">
                                             <input type="number" 
                                                    step="0.01" 
@@ -91,7 +91,7 @@
                                                    name="amount" 
                                                    value="{{ old('amount') }}" 
                                                    required>
-                                            <span class="input-group-text">MAD</span>
+                                            <span class="input-group-text">FCFA</span>
                                             @error('amount')
                                                 <div class="invalid-feedback">{{ $message }}</div>
                                             @enderror
@@ -136,13 +136,13 @@
                                 
                                 <div class="col-md-6">
                                     <div class="mb-3">
-                                        <label for="vendor_name" class="form-label">Fournisseur</label>
+                                        <label for="vendor_name" class="form-label">Bénéficiaire/Fournisseur</label>
                                         <input type="text" 
                                                class="form-control @error('vendor_name') is-invalid @enderror" 
                                                id="vendor_name" 
                                                name="vendor_name" 
                                                value="{{ old('vendor_name') }}"
-                                               placeholder="Nom du fournisseur">
+                                               placeholder="Nom du béficiaire/fournisseur">
                                         @error('vendor_name')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror

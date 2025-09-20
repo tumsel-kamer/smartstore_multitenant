@@ -24,7 +24,7 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
                                     <div>
-                                        <h4 class="mb-0">{{ number_format($totalAmount, 2) }} MAD</h4>
+                                        <h4 class="mb-0">{{ number_format($totalAmount, 2) }} FCFA</h4>
                                         <small>Total affiché</small>
                                     </div>
                                     <div class="align-self-center">
@@ -54,7 +54,7 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
                                     <div>
-                                        <h4 class="mb-0">{{ $totalCount > 0 ? number_format($totalAmount / $totalCount, 2) : '0.00' }} MAD</h4>
+                                        <h4 class="mb-0">{{ $totalCount > 0 ? number_format($totalAmount / $totalCount, 2) : '0.00' }} FCFA</h4>
                                         <small>Moyenne</small>
                                     </div>
                                     <div class="align-self-center">
@@ -221,7 +221,7 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <strong class="text-primary">{{ number_format($expense->amount, 2) }} MAD</strong>
+                                            <strong class="text-primary">{{ number_format($expense->amount, 2) }} FCFA</strong>
                                         </td>
                                         <td>
                                             <div class="text-truncate" style="max-width: 200px;" title="{{ $expense->description }}">

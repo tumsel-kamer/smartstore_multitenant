@@ -28,7 +28,6 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\QuoteController;
 
-
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -183,33 +182,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // SALES RESOURCE ROUTE - Must be AFTER all specific sales routes
     Route::resource('sales', SaleController::class);
 
-    // OTHER APPLICATION RESOURCE ROUTES (moved inside auth group)
-
-    // Routes de base pour les ajustements d'inventaire
-    Route::resource('inventory-adjustments', InventoryAdjustmentController::class)->names([
-        'index' => 'inventory-adjustments.index',
-        'create' => 'inventory-adjustments.create',
-        'store' => 'inventory-adjustments.store',
-        'show' => 'inventory-adjustments.show',
-        'edit' => 'inventory-adjustments.edit',
-        'update' => 'inventory-adjustments.update',
-        'destroy' => 'inventory-adjustments.destroy',
-    ]);
-    
-    // Routes supplémentaires
-    Route::prefix('inventory-adjustments')->name('inventory-adjustments.')->group(function () {
-        Route::post('{adjustment}/approve', [InventoryAdjustmentController::class, 'processApproval'])
-            ->name('approve');
-        Route::get('reports/summary', [InventoryAdjustmentController::class, 'reportsSummary'])
-            ->name('reports');
-    });
-    
-    // Routes API pour AJAX
-    Route::prefix('api')->name('api.')->group(function () {
-        Route::get('products/search', [InventoryAdjustmentController::class, 'searchProducts'])
-            ->name('products.search');
-    });
-        
     // --- ADMINISTRATION ROUTES ---
     Route::prefix('admin')
         ->name('admin.')
@@ -240,9 +212,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('categories', CategoryController::class);
 
     // --- ORDERS & RETURNS ---
-    // Note: These routes were outside the 'auth' middleware group, which is a security risk.
-    // They have been moved inside this group.
-
     // ORDERS ROUTES - Group all orders routes together
     // Orders specific routes (BEFORE resource route)
     Route::get('orders/search/products', [OrderController::class, 'searchProducts'])->name('orders.searchProducts');
@@ -278,7 +247,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // --- EXPENSES ---
     Route::resource('expenses', ExpenseController::class);
-    Route::resource('expense-categories', ExpenseCategoryController::class)->except(['show']);
+    Route::resource('expense-categories', ExpenseCategoryController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
 
     // Expense Reports & Exports
     Route::prefix('expenses')->name('expenses.')->group(function () {
@@ -289,22 +258,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('export/pdf', [ExpenseController::class, 'exportPdf'])->name('export.pdf');
     });
 
-    // --- INVENTORY ---
-    // Note: Consolidated multiple 'inventory-adjustments' route groups into one for clarity.
-    Route::prefix('inventory')->name('inventory.')->group(function () {
-        Route::prefix('adjustments')->name('adjustments.')->group(function () {
-            Route::get('/', [InventoryAdjustmentController::class, 'index'])->name('index');
-            Route::get('/create', [InventoryAdjustmentController::class, 'create'])->name('create');
-            Route::post('/', [InventoryAdjustmentController::class, 'store'])->name('store');
-            Route::get('/{adjustment}', [InventoryAdjustmentController::class, 'show'])->name('show');
-            Route::get('/{adjustment}/edit', [InventoryAdjustmentController::class, 'edit'])->name('edit');
-            Route::put('/{adjustment}', [InventoryAdjustmentController::class, 'update'])->name('update');
-            Route::delete('/{adjustment}', [InventoryAdjustmentController::class, 'destroy'])->name('destroy');
-            Route::get('/{adjustment}/approve', [InventoryAdjustmentController::class, 'approve'])->name('approve');
-            Route::post('/{adjustment}/approve', [InventoryAdjustmentController::class, 'processApproval'])->name('processApproval');
-            Route::get('/reports/summary', [InventoryAdjustmentController::class, 'reportsSummary'])->name('reports.summary');
-        });
-        Route::get('api/products/search', [InventoryAdjustmentController::class, 'searchProducts'])->name('api.products.search');
+    // --- INVENTORY ADJUSTMENTS (Consolidated) ---
+    Route::prefix('inventory-adjustments')->name('inventory-adjustments.')->group(function () {
+        Route::get('/', [InventoryAdjustmentController::class, 'index'])->name('index');
+        Route::get('/create', [InventoryAdjustmentController::class, 'create'])->name('create');
+        Route::post('/', [InventoryAdjustmentController::class, 'store'])->name('store');
+        Route::get('/{adjustment}', [InventoryAdjustmentController::class, 'show'])->name('show');
+        Route::get('/{adjustment}/edit', [InventoryAdjustmentController::class, 'edit'])->name('edit');
+        Route::put('/{adjustment}', [InventoryAdjustmentController::class, 'update'])->name('update');
+        Route::delete('/{adjustment}', [InventoryAdjustmentController::class, 'destroy'])->name('destroy');
+        Route::post('/{adjustment}/approve', [InventoryAdjustmentController::class, 'processApproval'])->name('approve');
+        Route::get('/reports/summary', [InventoryAdjustmentController::class, 'reportsSummary'])->name('reports');
+    });
+    
+    // API routes for inventory
+    Route::prefix('api')->name('api.')->group(function () {
+        Route::get('products/search', [InventoryAdjustmentController::class, 'searchProducts'])->name('products.search');
     });
 
     // --- BANKING ---
@@ -323,7 +292,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('reconciliation/history', [BankReconciliationController::class, 'history'])->name('reconciliation.history');
         Route::get('reconciliation/export', [BankReconciliationController::class, 'export'])->name('reconciliation.export');
         Route::post('reconciliation/auto-match', [BankReconciliationController::class, 'autoMatch'])->name('reconciliation.autoMatch');
-        Route::post('reconciliation/import-statement', [BankReconciliationController::class, 'importStatement'])->name('reconciliation.importStatement');
+        Route::post('reconciliation/import-statement', [BankReconciliationController::class, 'importStatement'])->name('reconciliation.import');
         Route::delete('reconciliation/{reconciliation}', [BankReconciliationController::class, 'destroy'])->name('reconciliation.destroy');
                 
         // Bank Reports
