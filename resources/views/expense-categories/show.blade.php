@@ -52,7 +52,7 @@
                                 <div class="d-flex justify-content-between">
                                     <div>
                                         <h3 class="mb-0">{{ number_format($expenseCategory->total_expenses, 2) }}</h3>
-                                        <small>Montant total (MAD)</small>
+                                        <small>Montant total (FCFA)</small>
                                     </div>
                                     <div class="align-self-center">
                                         <i class="fas fa-money-bill-wave fa-2x"></i>
@@ -67,7 +67,7 @@
                                 <div class="d-flex justify-content-between">
                                     <div>
                                         <h3 class="mb-0">{{ $expenseCategory->budget_limit ? number_format($expenseCategory->budget_limit, 2) : '∞' }}</h3>
-                                        <small>Budget (MAD)</small>
+                                        <small>Budget (FCFA)</small>
                                     </div>
                                     <div class="align-self-center">
                                         <i class="fas fa-wallet fa-2x"></i>
@@ -142,7 +142,7 @@
                                         <th>Budget:</th>
                                         <td>
                                             @if($expenseCategory->budget_limit)
-                                                {{ number_format($expenseCategory->budget_limit, 2) }} MAD
+                                                {{ number_format($expenseCategory->budget_limit, 2) }} FCFA
                                                 @if($expenseCategory->isBudgetExceeded())
                                                     <span class="badge bg-danger ms-2">Dépassé</span>
                                                 @endif
@@ -179,7 +179,7 @@
                                             <tr>
                                                 <td>{{ $expense->expense_date->format('d/m/Y') }}</td>
                                                 <td>{{ $expense->description }}</td>
-                                                <td class="text-end text-primary fw-bold">{{ number_format($expense->amount, 2) }} MAD</td>
+                                                <td class="text-end text-primary fw-bold">{{ number_format($expense->amount, 2) }} FCFA</td>
                                                 <td>
                                                     @switch($expense->payment_method)
                                                         @case('cash') Espèces @break
@@ -227,7 +227,7 @@
                                             @endphp
                                             <tr>
                                                 <td>{{ ucfirst($monthName) }} {{ $stat->year }}</td>
-                                                <td class="text-end text-primary fw-bold">{{ number_format($stat->total, 2) }} MAD</td>
+                                                <td class="text-end text-primary fw-bold">{{ number_format($stat->total, 2) }} FCFA</td>
                                                 <td class="text-center">
                                                     @if($expenseCategory->budget_limit)
                                                         <span class="badge bg-{{ $budgetUsage > 100 ? 'danger' : ($budgetUsage > 80 ? 'warning' : 'success') }}">

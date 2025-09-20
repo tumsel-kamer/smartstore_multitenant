@@ -78,7 +78,7 @@
                                 <div class="d-flex justify-content-between">
                                     <div>
                                         <h3 class="mb-0">{{ number_format($totalBudgetSum, 0) }}</h3>
-                                        <small>Budget total (MAD)</small>
+                                        <small>Budget total (FCFA)</small>
                                     </div>
                                     <div class="align-self-center">
                                         <i class="fas fa-wallet fa-2x"></i>
@@ -93,7 +93,7 @@
                                 <div class="d-flex justify-content-between">
                                     <div>
                                         <h3 class="mb-0">{{ number_format($totalExpensesSum, 0) }}</h3>
-                                        <small>Dépenses totales (MAD)</small>
+                                        <small>Dépenses totales (FCFA)</small>
                                     </div>
                                     <div class="align-self-center">
                                         <i class="fas fa-money-bill-wave fa-2x"></i>
@@ -159,14 +159,14 @@
                                                 </td>
                                                 <td class="text-end">
                                                     @if($totalExpenses > 0)
-                                                        <strong class="text-primary">{{ number_format($totalExpenses, 2) }} MAD</strong>
+                                                        <strong class="text-primary">{{ number_format($totalExpenses, 2) }} FCFA</strong>
                                                     @else
-                                                        <span class="text-muted">0,00 MAD</span>
+                                                        <span class="text-muted">0,00 FCFA</span>
                                                     @endif
                                                 </td>
                                                 <td class="text-end">
                                                     @if($category->budget_limit)
-                                                        <strong>{{ number_format($category->budget_limit, 2) }} MAD</strong>
+                                                        <strong>{{ number_format($category->budget_limit, 2) }} FCFA</strong>
                                                     @else
                                                         <span class="text-muted">Aucun</span>
                                                     @endif
@@ -362,7 +362,7 @@
                                                     <div class="flex-grow-1">
                                                         <h6 class="mb-1">{{ $category->name }}</h6>
                                                         <small class="text-danger">
-                                                            Dépassement : <strong>{{ number_format($excess, 2) }} MAD</strong>
+                                                            Dépassement : <strong>{{ number_format($excess, 2) }} FCFA</strong>
                                                             (+{{ round($excessPercentage, 1) }}%)
                                                         </small>
                                                     </div>

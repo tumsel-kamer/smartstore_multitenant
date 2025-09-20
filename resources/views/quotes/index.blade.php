@@ -257,6 +257,7 @@
                 <button type="button" class="btn btn-primary" id="confirmConvert">Convertir</button>
             </div>
         </div>
+        <x-pagination-links :paginator="$quotes" />
     </div>
 </div>
 @endsection

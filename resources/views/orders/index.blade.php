@@ -274,6 +274,7 @@
                 </div>
             @endif
         </div>
+        <x-pagination-links :paginator="$orders" />
     </div>
 </div>
 @endsection

@@ -307,11 +307,7 @@
                     </div>
                 @endif
             </div>
-            @if($expenses->hasPages())
-            <div class="card-footer">
-                {{ $expenses->links() }}
-            </div>
-            @endif
+            <x-pagination-links :paginator="$expenses" />
         </div>
     </div>
 

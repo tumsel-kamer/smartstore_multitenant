@@ -369,6 +369,7 @@
                 </div>
             @endif
         </div>
+        <x-pagination-links :paginator="$orders-returns" />
     </div>
 </div>
 

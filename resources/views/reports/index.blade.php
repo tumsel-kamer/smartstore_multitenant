@@ -326,6 +326,7 @@
                 </div>
             </div>
         </div>
+        <x-pagination-links :paginator="$reports" />
     </div>
 </div>
 

@@ -99,7 +99,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="mb-3">
-                                        <label for="budget_limit" class="form-label">Limite de budget (MAD)</label>
+                                        <label for="budget_limit" class="form-label">Limite de budget (FCFA)</label>
                                         <div class="input-group">
                                             <input type="number" 
                                                    step="0.01" 
@@ -109,7 +109,7 @@
                                                    name="budget_limit" 
                                                    value="{{ old('budget_limit', $expenseCategory->budget_limit) }}"
                                                    placeholder="0.00">
-                                            <span class="input-group-text">MAD</span>
+                                            <span class="input-group-text">FCFA</span>
                                             @error('budget_limit')
                                                 <div class="invalid-feedback">{{ $message }}</div>
                                             @enderror
