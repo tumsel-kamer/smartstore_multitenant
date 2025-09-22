@@ -21,6 +21,11 @@ class ReportsController extends Controller
      */
     public function index(Request $request)
     {
+        $request->validate([
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ]);
+
         // Get date range from request or default to the last 30 days
         $startDate = $request->get('start_date') ? Carbon::parse($request->get('start_date')) : Carbon::now()->subDays(29)->startOfDay();
         $endDate = $request->get('end_date') ? Carbon::parse($request->get('end_date')) : Carbon::now()->endOfDay();
@@ -188,29 +193,14 @@ class ReportsController extends Controller
      */
     public function monthlySales(Request $request)
     {
-        $month = $request->get('month', now()->format('Y-m'));
-        $startDate = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        $endDate = Carbon::createFromFormat('Y-m', $month)->endOfMonth();
-        
-        $monthlySales = Sale::whereBetween('created_at', [$startDate, $endDate])
-            ->with(['items.product', 'customer'])
-            ->get();
-            
-        // Group by day for chart data
-        $dailyBreakdown = Sale::whereBetween('created_at', [$startDate, $endDate])
-            ->selectRaw('DATE(created_at) as date, SUM(total_amount) as total, COUNT(*) as transactions')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
-            
-        $summary = [
-            'total_sales' => $monthlySales->sum('total_amount'),
-            'total_transactions' => $monthlySales->count(),
-            'average_daily' => $dailyBreakdown->avg('total'),
-            'best_day' => $dailyBreakdown->sortByDesc('total')->first(),
-        ];
-        
-        return view('reports.sales.monthly', compact('monthlySales', 'dailyBreakdown', 'summary', 'month'));
+        // This method now correctly displays the main dashboard filtered for a specific month.
+        // The original logic for a dedicated monthly report view is no longer needed here,
+        // as it was incompatible with the 'reports.sales.monthly' dashboard view.
+        $monthInput = $request->get('month', now()->format('Y-m'));
+        $startDate = Carbon::createFromFormat('Y-m', $monthInput)->startOfMonth();
+        $endDate = Carbon::createFromFormat('Y-m', $monthInput)->endOfMonth();
+
+        return view('reports.sales.monthly', $this->getDashboardViewData($startDate, $endDate));
     }
 
     /**
@@ -219,7 +209,7 @@ class ReportsController extends Controller
     public function bestsellingProducts(Request $request)
     {
         $period = $request->get('period', '30'); // days
-        $startDate = now()->subDays($period);
+        $startDate = now()->subDays($period)->startOfDay();
         
         $bestsellingProducts = DB::table('sale_items')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
@@ -247,7 +237,7 @@ class ReportsController extends Controller
     public function topCustomers(Request $request)
     {
         $period = $request->get('period', '30'); // days
-        $startDate = now()->subDays($period);
+        $startDate = now()->subDays($period)->startOfDay();
         
         $topCustomers = DB::table('sales')
             ->join('customers', 'sales.customer_id', '=', 'customers.id')

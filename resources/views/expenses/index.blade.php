@@ -132,7 +132,7 @@
                         <div class="col-md-3">
                             <label for="search" class="form-label">Recherche</label>
                             <input type="text" class="form-control" id="search" name="search" 
-                                   value="{{ request('search') }}" placeholder="Description, fournisseur...">
+                                   value="{{ request('search') }}" placeholder="Description, bénéficiaire/fournisseur...">
                         </div>
                         <div class="col-12">
                             <button type="submit" class="btn btn-primary">
@@ -197,7 +197,7 @@
                                     <th width="15%">Catégorie</th>
                                     <th width="12%">Montant</th>
                                     <th width="25%">Description</th>
-                                    <th width="15%">Fournisseur</th>
+                                    <th width="15%">Bénéficiaire/Fournisseur</th>
                                     <th width="10%">Paiement</th>
                                     <th width="8%">Statut</th>
                                     <th width="15%">Actions</th>

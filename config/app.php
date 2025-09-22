@@ -30,7 +30,7 @@ return [
     */
 
     'store' => [
-        'name' => env('ACTIVE_STORE_NAME', 'SmartStore'),
+        'name' => env('ACTIVE_STORE_NAME', 'LENORVEGIEN'),
         'logo' => env('ACTIVE_STORE_LOGO', null),
         'address' => env('ACTIVE_STORE_ADDRESS', '123 Avenue Kennedy, Yaoundé, Cameroun'),
         'phone' => env('ACTIVE_STORE_PHONE', '+1234567890'),

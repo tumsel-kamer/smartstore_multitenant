@@ -41,11 +41,11 @@
             <form method="GET" action="{{ route('reports.index') }}" class="row g-3 align-items-end">
                 <div class="col-md-3">
                     <label for="start_date" class="form-label">Date de début</label>
-                    <input type="date" class="form-control" id="start_date" name="start_date" value="{{ $startDate->format('Y-m-d') }}">
+                    <input type="date" class="form-control" id="start_date" name="start_date" value="{{ ($startDate ?? now()->startOfMonth())->format('Y-m-d') }}">
                 </div>
                 <div class="col-md-3">
                     <label for="end_date" class="form-label">Date de fin</label>
-                    <input type="date" class="form-control" id="end_date" name="end_date" value="{{ $endDate->format('Y-m-d') }}">
+                    <input type="date" class="form-control" id="end_date" name="end_date" value="{{ ($endDate ?? now()->endOfMonth())->format('Y-m-d') }}">
                 </div>
                 <div class="col-md-3">
                     <button type="submit" class="btn btn-primary w-100">
