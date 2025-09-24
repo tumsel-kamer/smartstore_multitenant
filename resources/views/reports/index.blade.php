@@ -70,109 +70,54 @@
 
     <!-- Statistics Cards -->
     <div class="row mb-4">
-        {{-- Sales Stats --}}
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card h-100 border-left-primary shadow-sm py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Ventes</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ number_format($stats['sales']['total_amount'], 2) }} MAD</div>
-                            <small class="text-muted">{{ $stats['sales']['total_count'] }} transactions</small>
-                            <div class="mt-2">
-                                @if(isset($stats['sales']['trend']))
-                                    @if($stats['sales']['trend'] === 'up')
-                                        <span class="text-success me-2"><i class="fas fa-arrow-up"></i> {{ $stats['sales']['percent_change'] }}%</span>
-                                    @elseif($stats['sales']['trend'] === 'down')
-                                        <span class="text-danger me-2"><i class="fas fa-arrow-down"></i> {{ $stats['sales']['percent_change'] }}%</span>
-                                    @else
-                                        <span class="text-secondary me-2"><i class="fas fa-minus"></i> {{ $stats['sales']['percent_change'] }}%</span>
-                                    @endif
-                                    <span class="text-nowrap small">vs période précédente</span>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-shopping-cart fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <x-report-stat-card
+            title="Ventes"
+            color="primary"
+            icon="fa-shopping-cart"
+            :amount="$stats['sales']['total_amount'] ?? 0"
+            :count="$stats['sales']['total_count'] ?? 0"
+            countLabel="transactions"
+            :trend="$stats['sales']['trend'] ?? null"
+            :percentChange="$stats['sales']['percent_change'] ?? 0"
+            :trendIsPositive="true"
+        />
 
-        {{-- Expenses Stats --}}
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card h-100 border-left-danger shadow-sm py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Dépenses</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ number_format($stats['expenses']['total_amount'], 2) }} MAD</div>
-                            <small class="text-muted">{{ $stats['expenses']['total_count'] }} dépenses</small>
-                            <div class="mt-2">
-                                @if(isset($stats['expenses']['trend']))
-                                    @if($stats['expenses']['trend'] === 'up')
-                                        <span class="text-danger me-2"><i class="fas fa-arrow-up"></i> {{ $stats['expenses']['percent_change'] }}%</span>
-                                    @elseif($stats['expenses']['trend'] === 'down')
-                                        <span class="text-success me-2"><i class="fas fa-arrow-down"></i> {{ $stats['expenses']['percent_change'] }}%</span>
-                                    @else
-                                        <span class="text-secondary me-2"><i class="fas fa-minus"></i> {{ $stats['expenses']['percent_change'] }}%</span>
-                                    @endif
-                                    <span class="text-nowrap small">vs période précédente</span>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-receipt fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <x-report-stat-card
+            title="Dépenses"
+            color="danger"
+            icon="fa-receipt"
+            :amount="$stats['expenses']['total_amount'] ?? 0"
+            :count="$stats['expenses']['total_count'] ?? 0"
+            countLabel="dépenses"
+            :trend="$stats['expenses']['trend'] ?? null"
+            :percentChange="$stats['expenses']['percent_change'] ?? 0"
+            :trendIsPositive="false"
+        />
 
-        {{-- Returns Stats --}}
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card h-100 border-left-warning shadow-sm py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Retours</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ number_format($stats['returns']['total_amount'], 2) }} MAD</div>
-                            <small class="text-muted">{{ $stats['returns']['total_count'] }} retours</small>
-                            @if($stats['sales']['total_amount'] > 0)
-                                <div class="mt-2">
-                                    @php
-                                        $returnRate = ($stats['returns']['total_amount'] / $stats['sales']['total_amount']) * 100;
-                                    @endphp
-                                    <span class="text-muted small">Taux de retour: {{ number_format($returnRate, 1) }}%</span>
-                                </div>
-                            @endif
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-undo fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <x-report-stat-card
+            title="Retours"
+            color="warning"
+            icon="fa-undo"
+            :amount="$stats['returns']['total_amount'] ?? 0"
+            :count="$stats['returns']['total_count'] ?? 0"
+            countLabel="retours"
+        >
+            @if(isset($stats['sales']['total_amount']) && $stats['sales']['total_amount'] > 0)
+                @php
+                    $returnRate = (($stats['returns']['total_amount'] ?? 0) / $stats['sales']['total_amount']) * 100;
+                @endphp
+                <span class="text-muted small">Taux de retour: {{ number_format($returnRate, 1) }}%</span>
+            @endif
+        </x-report-stat-card>
 
-        {{-- Banking Stats --}}
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card h-100 border-left-info shadow-sm py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Versements Bancaires</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ number_format($stats['banking']['total_deposits'], 2) }} MAD</div>
-                            <small class="text-muted">{{ $stats['banking']['deposit_count'] }} versements</small>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-university fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <x-report-stat-card
+            title="Versements Bancaires"
+            color="info"
+            icon="fa-university"
+            :amount="$stats['banking']['total_deposits'] ?? 0"
+            :count="$stats['banking']['deposit_count'] ?? 0"
+            countLabel="versements"
+        />
     </div>
 
     <!-- Available Reports -->

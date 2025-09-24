@@ -10,7 +10,7 @@
             <h1 class="h2 mb-0">
                 <i class="fas fa-trophy me-2"></i>Produits les Plus Vendus
             </h1>
-            <p class="text-muted mb-0">Top des produits par quantité vendue sur les {{ $period }} derniers jours</p>
+            <p class="text-muted mb-0">Analyse des performances de vente par produit</p>
         </div>
         <div>
             <a href="{{ route('reports.index') }}" class="btn btn-outline-secondary me-2">
@@ -25,13 +25,13 @@
     <!-- Period Selector -->
     <div class="card mb-4">
         <div class="card-header">
-            <h5 class="mb-0"><i class="fas fa-calendar me-2"></i>Période d'Analyse</h5>
+            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Période d'Analyse</h5>
         </div>
         <div class="card-body">
             <form method="GET" action="{{ route('reports.products.bestsellers') }}" class="row g-3 align-items-end">
                 <div class="col-md-4">
-                    <label for="period" class="form-label">Période (jours)</label>
-                    <select class="form-control" id="period" name="period">
+                    <label for="period" class="form-label">Période</label>
+                    <select name="period" class="form-control" id="period">
                         <option value="7" {{ $period == '7' ? 'selected' : '' }}>7 derniers jours</option>
                         <option value="30" {{ $period == '30' ? 'selected' : '' }}>30 derniers jours</option>
                         <option value="90" {{ $period == '90' ? 'selected' : '' }}>90 derniers jours</option>
@@ -47,6 +47,52 @@
         </div>
     </div>
 
+    <!-- Summary Statistics -->
+    @if($bestsellingProducts->isNotEmpty())
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card h-100 border-left-success">
+                    <div class="card-body">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Chiffre d'Affaires Total</div>
+                        <div class="h4 mb-0 font-weight-bold text-gray-800">
+                            {{ number_format($bestsellingProducts->sum('total_revenue'), 2) }} FCFA
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card h-100 border-left-info">
+                    <div class="card-body">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Unités Vendues</div>
+                        <div class="h4 mb-0 font-weight-bold text-gray-800">
+                            {{ number_format($bestsellingProducts->sum('total_sold')) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card h-100 border-left-warning">
+                    <div class="card-body">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Produits Actifs</div>
+                        <div class="h4 mb-0 font-weight-bold text-gray-800">
+                            {{ $bestsellingProducts->count() }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card h-100 border-left-primary">
+                    <div class="card-body">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Prix Moyen</div>
+                        <div class="h4 mb-0 font-weight-bold text-gray-800">
+                            {{ number_format($bestsellingProducts->avg('avg_unit_price'), 2) }} FCFA
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <!-- Best Sellers List -->
     <div class="card">
         <div class="card-header">
@@ -60,14 +106,19 @@
                             <tr>
                                 <th width="50">#</th>
                                 <th>Produit</th>
-                                <th>Code/SKU</th>
+                                <th>Code</th>
                                 <th class="text-center">Quantité Vendue</th>
                                 <th class="text-center">Chiffre d'Affaires</th>
-                                <th class="text-center">Prix Unitaire</th>
+                                <th class="text-center">Prix Unitaire Moyen</th>
+                                <th class="text-center">Commandes</th>
                                 <th class="text-center">Performance</th>
                             </tr>
                         </thead>
                         <tbody>
+                            @php
+                                $maxSold = $bestsellingProducts->max('total_sold');
+                                $maxRevenue = $bestsellingProducts->max('total_revenue');
+                            @endphp
                             @foreach($bestsellingProducts as $index => $product)
                                 <tr>
                                     <td>
@@ -94,77 +145,69 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <code>{{ $product->sku ?: $product->code ?? 'N/A' }}</code>
+                                        <code>{{ $product->code ?: 'N/A' }}</code>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge bg-success fs-6">{{ $product->total_sold }}</span>
+                                        <span class="badge bg-success fs-6">{{ number_format($product->total_sold) }}</span>
                                         <small class="d-block text-muted">unités</small>
                                     </td>
                                     <td class="text-center">
-                                        <strong class="text-primary">{{ number_format($product->total_revenue, 2) }} MAD</strong>
+                                        <strong class="text-success">{{ number_format($product->total_revenue, 2) }} FCFA</strong>
                                     </td>
                                     <td class="text-center">
-                                        {{ number_format($product->price, 2) }} MAD
+                                        <span class="badge bg-info">{{ number_format($product->avg_unit_price, 2) }}</span>
+                                        <small class="d-block text-muted">FCFA</small>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary">{{ $product->total_orders }}</span>
+                                        <small class="d-block text-muted">commandes</small>
                                     </td>
                                     <td class="text-center">
                                         @php
-                                            $maxSold = $bestsellingProducts->first()->total_sold ?? 1;
-                                            $percentage = ($product->total_sold / $maxSold) * 100;
+                                            $quantityPercentage = $maxSold > 0 ? ($product->total_sold / $maxSold) * 100 : 0;
+                                            $revenuePercentage = $maxRevenue > 0 ? ($product->total_revenue / $maxRevenue) * 100 : 0;
                                         @endphp
-                                        <div class="progress" style="height: 10px;">
-                                            <div class="progress-bar bg-success" role="progressbar" 
-                                                 style="width: {{ $percentage }}%" 
-                                                 title="{{ number_format($percentage, 1) }}%">
+                                        <div class="mb-1">
+                                            <small class="text-muted">Quantité</small>
+                                            <div class="progress" style="height: 8px;">
+                                                <div class="progress-bar bg-success" style="width: {{ $quantityPercentage }}%"></div>
                                             </div>
                                         </div>
-                                        <small class="text-muted">{{ number_format($percentage, 1) }}%</small>
+                                        <div>
+                                            <small class="text-muted">CA</small>
+                                            <div class="progress" style="height: 8px;">
+                                                <div class="progress-bar bg-warning" style="width: {{ $revenuePercentage }}%"></div>
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="3">Total</th>
+                                <th class="text-center">{{ number_format($bestsellingProducts->sum('total_sold')) }}</th>
+                                <th class="text-center">{{ number_format($bestsellingProducts->sum('total_revenue'), 2) }} FCFA</th>
+                                <th class="text-center">{{ number_format($bestsellingProducts->avg('avg_unit_price'), 2) }} FCFA</th>
+                                <th class="text-center">{{ number_format($bestsellingProducts->sum('total_orders')) }}</th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
 
-                <!-- Summary Statistics -->
-                <div class="row mt-4">
-                    <div class="col-md-3">
-                        <div class="card bg-light">
-                            <div class="card-body text-center">
-                                <h5 class="card-title text-muted">Produits Analysés</h5>
-                                <h3 class="text-primary">{{ $bestsellingProducts->count() }}</h3>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-light">
-                            <div class="card-body text-center">
-                                <h5 class="card-title text-muted">Total Unités Vendues</h5>
-                                <h3 class="text-success">{{ number_format($bestsellingProducts->sum('total_sold')) }}</h3>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-light">
-                            <div class="card-body text-center">
-                                <h5 class="card-title text-muted">CA Total</h5>
-                                <h3 class="text-info">{{ number_format($bestsellingProducts->sum('total_revenue'), 2) }} MAD</h3>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-light">
-                            <div class="card-body text-center">
-                                <h5 class="card-title text-muted">Prix Moyen</h5>
-                                <h3 class="text-warning">{{ number_format($bestsellingProducts->avg('price'), 2) }} MAD</h3>
-                            </div>
-                        </div>
+                <!-- Performance Chart -->
+                <div class="mt-4">
+                    <h6><i class="fas fa-chart-bar me-2"></i>Top 10 - Visualisation</h6>
+                    <div style="height: 50vh; position: relative;">
+                        <canvas id="bestSellersChart"></canvas>
                     </div>
                 </div>
             @else
                 <div class="text-center py-5">
                     <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
                     <h5 class="text-muted">Aucun produit vendu</h5>
-                    <p class="text-muted">Aucune vente n'a été enregistrée sur la période sélectionnée</p>
+                    <p class="text-muted">Aucun produit n'a été vendu durant la période sélectionnée</p>
                 </div>
             @endif
         </div>
@@ -173,18 +216,105 @@
 
 @push('styles')
 <style>
-    .progress {
-        background-color: #e9ecef !important;
-    }
-    
-    .badge.fs-6 {
-        font-size: 0.875rem !important;
-    }
+    .border-left-success { border-left: .25rem solid #1cc88a !important; }
+    .border-left-info { border-left: .25rem solid #36b9cc !important; }
+    .border-left-warning { border-left: .25rem solid #f6c23e !important; }
+    .border-left-primary { border-left: .25rem solid #4e73df !important; }
+    .card-body .text-xs { font-size: .7rem; }
+    .font-weight-bold { font-weight: 700 !important; }
+    .text-gray-800 { color: #5a5c69 !important; }
     
     @media print {
-        .btn, .card-header form { display: none !important; }
+        .btn, .card-header form, #bestSellersChart { display: none !important; }
         .card { border: none !important; box-shadow: none !important; }
     }
 </style>
+@endpush
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+@if($bestsellingProducts->isNotEmpty())
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Script de Chart.js chargé');
+    console.log('Chart.js disponible:', typeof Chart !== 'undefined');
+    
+    const canvas = document.getElementById('bestSellersChart');
+    if (!canvas) {
+        console.error('Canvas bestSellersChart non trouvé');
+        return;
+    }
+    console.log('Canvas trouvé:', canvas);
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        console.error('Impossible d\'obtenir le contexte 2D');
+        return;
+    }
+    console.log('Contexte 2D obtenu');
+    
+    const top10Products = @json($bestsellingProducts->take(10));
+    console.log('Données produits:', top10Products);
+    
+    // Vérifier si on a des données
+    if (!top10Products || top10Products.length === 0) {
+        console.log('Aucune donnée de produits disponible');
+        return;
+    }
+    
+    try {
+        const chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: top10Products.map(product => product.name.length > 20 ? 
+                    product.name.substring(0, 20) + '...' : product.name),
+                datasets: [{
+                    label: 'Quantité Vendue',
+                    data: top10Products.map(product => parseInt(product.total_sold) || 0),
+                    backgroundColor: 'rgba(28, 200, 138, 0.8)',
+                    borderColor: 'rgba(28, 200, 138, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    },
+                    title: {
+                        display: true,
+                        text: 'Top 10 Produits les Plus Vendus'
+                    }
+                },
+                scales: {
+                    x: {
+                        display: true,
+                        title: {
+                            display: true,
+                            text: 'Produits'
+                        }
+                    },
+                    y: {
+                        display: true,
+                        position: 'left',
+                        title: {
+                            display: true,
+                            text: 'Quantité'
+                        },
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+        console.log('Graphique créé avec succès:', chart);
+    } catch (error) {
+        console.error('Erreur lors de la création du graphique:', error);
+    }
+});
+</script>
+@endif
 @endpush
 @endsection

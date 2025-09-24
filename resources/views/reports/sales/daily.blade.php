@@ -48,7 +48,7 @@
             <div class="card h-100 border-left-success">
                 <div class="card-body">
                     <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Chiffre d'Affaires</div>
-                    <div class="h4 mb-0 font-weight-bold text-gray-800">{{ number_format($summary['total_sales'], 2) }} MAD</div>
+                    <div class="h4 mb-0 font-weight-bold text-gray-800">{{ number_format($summary['total_sales'], 2) }} FCFA</div>
                 </div>
             </div>
         </div>
@@ -64,7 +64,7 @@
             <div class="card h-100 border-left-warning">
                 <div class="card-body">
                     <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Panier Moyen</div>
-                    <div class="h4 mb-0 font-weight-bold text-gray-800">{{ number_format($summary['average_sale'], 2) }} MAD</div>
+                    <div class="h4 mb-0 font-weight-bold text-gray-800">{{ number_format($summary['average_sale'], 2) }} FCFA</div>
                 </div>
             </div>
         </div>
@@ -105,7 +105,7 @@
                                         <small class="d-block text-muted">{{ $sale->items->sum('quantity') }} unités</small>
                                     </td>
                                     <td>
-                                        <strong class="text-success">{{ number_format($sale->total_amount, 2) }} MAD</strong>
+                                        <strong class="text-success">{{ number_format($sale->total_amount, 2) }} FCFA</strong>
                                     </td>
                                     <td>
                                         <span class="badge bg-info">{{ ucfirst($sale->payment_method) }}</span>
@@ -121,7 +121,7 @@
                         <tfoot class="table-light">
                             <tr>
                                 <th colspan="4">Total</th>
-                                <th>{{ number_format($summary['total_sales'], 2) }} MAD</th>
+                                <th>{{ number_format($summary['total_sales'], 2) }} FCFA</th>
                                 <th colspan="2"></th>
                             </tr>
                         </tfoot>

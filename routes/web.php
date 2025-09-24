@@ -61,7 +61,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::prefix('sales')->name('sales.')->group(function () {
             Route::get('/daily', [ReportsController::class, 'dailySales'])->name('daily');
             Route::get('/monthly', [ReportsController::class, 'monthlySales'])->name('monthly');
+            // Add this route to match the route name in your views
+            Route::get('/monthly-report', [ReportsController::class, 'monthlySales'])->name('monthly_report');
         });
+
         
         // Product reports
         Route::prefix('products')->name('products.')->group(function () {

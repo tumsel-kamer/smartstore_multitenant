@@ -71,7 +71,7 @@ class ReportsController extends Controller
                 [
                     'title' => 'Ventes Mensuelles',
                     'description' => 'Analyse des ventes par mois',
-                    'route' => 'reports.sales.monthly',
+                    'route' => 'reports.sales.monthly_report',
                     'icon' => 'fa-calendar',
                     'color' => 'primary',
                     'permission' => null
@@ -193,14 +193,49 @@ class ReportsController extends Controller
      */
     public function monthlySales(Request $request)
     {
-        // This method now correctly displays the main dashboard filtered for a specific month.
-        // The original logic for a dedicated monthly report view is no longer needed here,
-        // as it was incompatible with the 'reports.sales.monthly' dashboard view.
         $monthInput = $request->get('month', now()->format('Y-m'));
-        $startDate = Carbon::createFromFormat('Y-m', $monthInput)->startOfMonth();
-        $endDate = Carbon::createFromFormat('Y-m', $monthInput)->endOfMonth();
+        
+        try {
+            $startDate = Carbon::createFromFormat('Y-m', $monthInput)->startOfMonth();
+            $endDate = Carbon::createFromFormat('Y-m', $monthInput)->endOfMonth();
+        } catch (\Exception $e) {
+            // Fallback to current month if invalid format
+            $startDate = now()->startOfMonth();
+            $endDate = now()->endOfMonth();
+            $monthInput = now()->format('Y-m');
+        }
 
-        return view('reports.sales.monthly', $this->getDashboardViewData($startDate, $endDate));
+        // Get monthly sales data
+        $monthlySales = Sale::whereBetween('created_at', [$startDate, $endDate])
+            ->with(['items.product', 'customer'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        // Calculate monthly statistics
+        $monthlyStats = [
+            'total_sales' => $monthlySales->sum('total_amount'),
+            'total_transactions' => $monthlySales->count(),
+            'average_sale' => $monthlySales->count() > 0 ? $monthlySales->sum('total_amount') / $monthlySales->count() : 0,
+        ];
+
+        // Group sales by day for chart data (sorted by date)
+        $dailyBreakdown = $monthlySales->groupBy(function($sale) {
+            return Carbon::parse($sale->created_at)->format('Y-m-d');
+        })->map(function($sales) {
+            return [
+                'total_amount' => $sales->sum('total_amount'),
+                'count' => $sales->count()
+            ];
+        })->sortKeys();
+
+        return view('reports.sales.monthly', compact(
+            'monthlySales', 
+            'monthlyStats', 
+            'dailyBreakdown',
+            'startDate',
+            'endDate',
+            'monthInput'
+        ));
     }
 
     /**
@@ -218,12 +253,14 @@ class ReportsController extends Controller
             ->select(
                 'products.id',
                 'products.name',
-                'products.sku',
+                'products.code',
                 'products.price',
                 DB::raw('SUM(sale_items.quantity) as total_sold'),
-                DB::raw('SUM(sale_items.quantity * sale_items.unit_price) as total_revenue')
+                DB::raw('SUM(sale_items.quantity * sale_items.unit_price) as total_revenue'),
+                DB::raw('AVG(sale_items.unit_price) as avg_unit_price'),
+                DB::raw('COUNT(DISTINCT sales.id) as total_orders')
             )
-            ->groupBy('products.id', 'products.name', 'products.sku', 'products.price')
+            ->groupBy('products.id', 'products.name', 'products.code', 'products.price')
             ->orderByDesc('total_sold')
             ->limit(50)
             ->get();
@@ -232,111 +269,245 @@ class ReportsController extends Controller
     }
 
     /**
-     * Top customers report
+     * Get top customers report
      */
     public function topCustomers(Request $request)
     {
-        $period = $request->get('period', '30'); // days
-        $startDate = now()->subDays($period)->startOfDay();
+        // Get filter parameters with defaults
+        $period = $request->get('period', 30);
+        $limit = $request->get('limit', 10);
         
-        $topCustomers = DB::table('sales')
-            ->join('customers', 'sales.customer_id', '=', 'customers.id')
-            ->where('sales.created_at', '>=', $startDate)
-            ->select(
+        // Validate parameters
+        $period = in_array($period, [7, 30, 90, 180, 365]) ? $period : 30;
+        $limit = in_array($limit, [5, 10, 20, 50]) ? $limit : 10;
+        
+        // Calculate date range
+        $startDate = now()->subDays($period);
+        
+        // First, let's get the basic customer data with sales statistics
+        $query = DB::table('customers')
+            ->leftJoin('customer_groups', 'customers.customer_group_id', '=', 'customer_groups.id')
+            ->leftJoin('sales', function($join) use ($startDate) {
+                $join->on('customers.id', '=', 'sales.customer_id')
+                     ->where('sales.created_at', '>=', $startDate);
+            })
+            ->leftJoin('customer_interactions', function($join) use ($startDate) {
+                $join->on('customers.id', '=', 'customer_interactions.customer_id')
+                     ->where('customer_interactions.created_at', '>=', $startDate);
+            })
+            ->leftJoin('customer_documents', function($join) use ($startDate) {
+                $join->on('customers.id', '=', 'customer_documents.customer_id')
+                     ->where('customer_documents.created_at', '>=', $startDate);
+            })
+            ->select([
                 'customers.id',
+                'customers.customer_code',
+                'customers.type',
                 'customers.name',
+                'customers.first_name',
+                'customers.last_name',
+                'customers.company_name',
                 'customers.email',
                 'customers.phone',
-                DB::raw('COUNT(sales.id) as total_orders'),
-                DB::raw('SUM(sales.total_amount) as total_spent'),
-                DB::raw('AVG(sales.total_amount) as average_order'),
-                DB::raw('MAX(sales.created_at) as last_purchase')
-            )
-            ->groupBy('customers.id', 'customers.name', 'customers.email', 'customers.phone')
-            ->orderByDesc('total_spent')
-            ->limit(50)
-            ->get();
+                'customers.mobile',
+                'customers.status',
+                'customers.created_at',
+                'customers.updated_at',
+                'customer_groups.name as group_name',
+                DB::raw('COUNT(DISTINCT sales.id) as sales_count'),
+                DB::raw('COALESCE(SUM(sales.total_amount), 0) as total_revenue'),
+                DB::raw('CASE WHEN COUNT(DISTINCT sales.id) > 0 THEN AVG(sales.total_amount) ELSE 0 END as avg_sale_amount'),
+                DB::raw('COUNT(DISTINCT customer_interactions.id) as interactions_count'),
+                DB::raw('COUNT(DISTINCT customer_documents.id) as documents_count'),
+                DB::raw('MAX(sales.created_at) as last_sale_date')
+            ])
+            ->groupBy([
+                'customers.id',
+                'customers.customer_code',
+                'customers.type',
+                'customers.name',
+                'customers.first_name',
+                'customers.last_name',
+                'customers.company_name',
+                'customers.email',
+                'customers.phone',
+                'customers.mobile',
+                'customers.status',
+                'customers.created_at',
+                'customers.updated_at',
+                'customer_groups.name'
+            ])
+            ->having('sales_count', '>', 0)
+            ->orderBy('total_revenue', 'desc')
+            ->limit($limit);
+
+        $results = $query->get();
+
+        // Transform the results into the format expected by the view
+        $topCustomers = $results->map(function ($customer) {
+            // Calculate display name
+            if ($customer->type === 'company') {
+                $displayName = $customer->company_name ?: $customer->name;
+            } else {
+                if ($customer->first_name && $customer->last_name) {
+                    $displayName = $customer->first_name . ' ' . $customer->last_name;
+                } else {
+                    $displayName = $customer->name;
+                }
+            }
             
-        return view('reports.customers.top', compact('topCustomers', 'period'));
+            return (object) [
+                'id' => $customer->id,
+                'customer_code' => $customer->customer_code,
+                'display_name' => $displayName,
+                'name' => $customer->name, // Add this property explicitly
+                'first_name' => $customer->first_name,
+                'last_name' => $customer->last_name,
+                'company_name' => $customer->company_name,
+                'email' => $customer->email,
+                'phone' => $customer->phone ?: $customer->mobile,
+                'type' => $customer->type,
+                'status' => $customer->status,
+                'group_name' => $customer->group_name ?: 'Aucun groupe',
+                'sales_count' => (int) $customer->sales_count,
+                'total_revenue' => (float) $customer->total_revenue,
+                'avg_sale_amount' => (float) $customer->avg_sale_amount,
+                'interactions_count' => (int) $customer->interactions_count,
+                'documents_count' => (int) $customer->documents_count,
+                'last_sale_date' => $customer->last_sale_date ? Carbon::parse($customer->last_sale_date) : null,
+            ];
+        });
+
+        // Find the most active customer (with proper error handling)
+        $mostActiveCustomer = null;
+        if ($topCustomers->isNotEmpty()) {
+            $mostActiveCustomer = $topCustomers->sortByDesc('interactions_count')->first();
+            // Ensure it has interactions before setting it
+            if ($mostActiveCustomer && $mostActiveCustomer->interactions_count == 0) {
+                $mostActiveCustomer = null;
+            }
+        }
+
+        // Calculate statistics
+        $stats = [
+            'total_customers' => DB::table('customers')->count(),
+            'active_customers' => DB::table('customers')->where('status', 'active')->count(),
+            'period_days' => $period,
+            'total_revenue_period' => $topCustomers->sum('total_revenue'),
+            'customers_with_sales' => $topCustomers->count(),
+            'average_revenue_per_customer' => $topCustomers->count() > 0 
+                ? $topCustomers->sum('total_revenue') / $topCustomers->count() 
+                : 0,
+            'most_active_customer' => $mostActiveCustomer
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'customers' => $topCustomers,
+                'stats' => $stats,
+                'period' => $period,
+                'limit' => $limit
+            ]);
+        }
+
+        return view('reports.customers.top', compact('topCustomers', 'stats', 'period', 'limit'));
     }
-/**
- * Get sales statistics for the given date range
- */
-private function getSalesStats($startDate, $endDate)
-{
-    $sales = Sale::whereBetween('created_at', [$startDate, $endDate]);
-    
-    return [
-        'total_amount' => $sales->sum('total_amount'),
-        'total_transactions' => $sales->count(),
-        'average_sale' => $sales->count() > 0 ? $sales->sum('total_amount') / $sales->count() : 0,
-        'today_amount' => Sale::whereDate('created_at', today())->sum('total_amount'),
-        'today_transactions' => Sale::whereDate('created_at', today())->count(),
-    ];
-}
 
-/**
- * Get returns statistics for the given date range
- */
-private function getReturnsStats($startDate, $endDate)
-{
-    $saleReturns = SaleReturn::whereBetween('created_at', [$startDate, $endDate]);
-    
-    // Check if OrderReturn model exists, if not, comment out or remove these lines
-    try {
-        $orderReturns = OrderReturn::whereBetween('created_at', [$startDate, $endDate]);
-        $orderReturnsAmount = $orderReturns->sum('refund_amount'); // Use refund_amount column
-        $orderReturnsCount = $orderReturns->count();
-    } catch (\Exception $e) {
-        $orderReturnsAmount = 0;
-        $orderReturnsCount = 0;
+    /**
+     * Helper method to get customer display name
+     */
+    private function getCustomerDisplayName($customer)
+    {
+        if ($customer->type === 'company') {
+            return $customer->company_name ?: $customer->name;
+        }
+        
+        if ($customer->first_name && $customer->last_name) {
+            return $customer->first_name . ' ' . $customer->last_name;
+        }
+        
+        return $customer->name;
     }
-    
-    return [
-        'sale_returns_amount' => $saleReturns->sum('refund_amount'), // Use refund_amount column
-        'sale_returns_count' => $saleReturns->count(),
-        'order_returns_count' => $orderReturnsCount,
-        'total_returns_amount' => $saleReturns->sum('refund_amount') + $orderReturnsAmount,
-    ];
-}
 
-/**
- * Get expenses statistics for the given date range
- */
-private function getExpensesStats($startDate, $endDate)
-{
-    $expenses = Expense::whereBetween('expense_date', [$startDate, $endDate]);
-    
-    return [
-        'total_amount' => $expenses->sum('amount'),
-        'total_transactions' => $expenses->count(),
-        'average_expense' => $expenses->count() > 0 ? $expenses->sum('amount') / $expenses->count() : 0,
-        'today_amount' => Expense::whereDate('expense_date', today())->sum('amount'),
-        'by_category' => Expense::with('category')
-            ->whereBetween('expense_date', [$startDate, $endDate])
-            ->selectRaw('expense_category_id, SUM(amount) as total')
-            ->groupBy('expense_category_id')
-            ->get(),
-    ];
-}
+    /**
+     * Get sales statistics for the given date range
+     */
 
-/**
- * Get banking statistics for the given date range
- */
-private function getBankingStats($startDate, $endDate)
-{
-    $deposits = BankDeposit::whereBetween('deposit_date', [$startDate, $endDate]);
-    
-    return [
-        'total_deposits' => $deposits->sum('amount'),
-        'total_deposit_transactions' => $deposits->count(),
-        'average_deposit' => $deposits->count() > 0 ? $deposits->sum('amount') / $deposits->count() : 0,
-        'pending_deposits' => BankDeposit::where('status', 'pending')->sum('amount'),
-        'confirmed_deposits' => BankDeposit::where('status', 'confirmed')
-            ->whereBetween('deposit_date', [$startDate, $endDate])
-            ->sum('amount'),
-    ];
-}
+    public function getSalesStats($startDate, $endDate)
+    {
+        $sales = Sale::whereBetween('created_at', [$startDate, $endDate]);
+        
+        return [
+            'total_amount' => $sales->sum('total_amount'),
+            'total_transactions' => $sales->count(),
+            'average_sale' => $sales->count() > 0 ? $sales->sum('total_amount') / $sales->count() : 0,
+            'today_amount' => Sale::whereDate('created_at', today())->sum('total_amount'),
+            'today_transactions' => Sale::whereDate('created_at', today())->count(),
+        ];
+    }
+
+    /**
+     * Get returns statistics for the given date range
+     */
+    private function getReturnsStats($startDate, $endDate)
+    {
+        $saleReturns = SaleReturn::whereBetween('created_at', [$startDate, $endDate]);
+        
+        // Check if OrderReturn model exists, if not, comment out or remove these lines
+        try {
+            $orderReturns = OrderReturn::whereBetween('created_at', [$startDate, $endDate]);
+            $orderReturnsAmount = $orderReturns->sum('refund_amount'); // Use refund_amount column
+            $orderReturnsCount = $orderReturns->count();
+        } catch (\Exception $e) {
+            $orderReturnsAmount = 0;
+            $orderReturnsCount = 0;
+        }
+        
+        return [
+            'sale_returns_amount' => $saleReturns->sum('refund_amount'), // Use refund_amount column
+            'sale_returns_count' => $saleReturns->count(),
+            'order_returns_count' => $orderReturnsCount,
+            'total_returns_amount' => $saleReturns->sum('refund_amount') + $orderReturnsAmount,
+        ];
+    }
+
+    /**
+     * Get expenses statistics for the given date range
+     */
+    private function getExpensesStats($startDate, $endDate)
+    {
+        $expenses = Expense::whereBetween('expense_date', [$startDate, $endDate]);
+        
+        return [
+            'total_amount' => $expenses->sum('amount'),
+            'total_transactions' => $expenses->count(),
+            'average_expense' => $expenses->count() > 0 ? $expenses->sum('amount') / $expenses->count() : 0,
+            'today_amount' => Expense::whereDate('expense_date', today())->sum('amount'),
+            'by_category' => Expense::with('category')
+                ->whereBetween('expense_date', [$startDate, $endDate])
+                ->selectRaw('expense_category_id, SUM(amount) as total')
+                ->groupBy('expense_category_id')
+                ->get(),
+        ];
+    }
+
+    /**
+     * Get banking statistics for the given date range
+     */
+    private function getBankingStats($startDate, $endDate)
+    {
+        $deposits = BankDeposit::whereBetween('deposit_date', [$startDate, $endDate]);
+        
+        return [
+            'total_deposits' => $deposits->sum('amount'),
+            'total_deposit_transactions' => $deposits->count(),
+            'average_deposit' => $deposits->count() > 0 ? $deposits->sum('amount') / $deposits->count() : 0,
+            'pending_deposits' => BankDeposit::where('status', 'pending')->sum('amount'),
+            'confirmed_deposits' => BankDeposit::where('status', 'confirmed')
+                ->whereBetween('deposit_date', [$startDate, $endDate])
+                ->sum('amount'),
+        ];
+    }
 
     /**
      * Export reports to PDF

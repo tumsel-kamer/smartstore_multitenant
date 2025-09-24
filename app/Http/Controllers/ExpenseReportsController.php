@@ -152,15 +152,16 @@ class ExpenseReportsController extends Controller
             ->groupBy('month')
             ->pluck('total', 'month');
 
+        // Convert to array for JavaScript consumption
         $monthlyData = collect(range(1, 12))->map(function ($month) use ($monthlyTotals, $year) {
             return [
                 'month' => $month,
                 'month_name' => Carbon::create($year, $month, 1)->monthName,
-                'total' => $monthlyTotals->get($month, 0)
+                'total' => (float) $monthlyTotals->get($month, 0)
             ];
-        });
+        })->toArray(); // Convert Collection to array
 
-        $yearTotal = $monthlyData->sum('total');
+        $yearTotal = array_sum(array_column($monthlyData, 'total'));
         $averageMonthly = $yearTotal / 12;
         
         // Get previous year for comparison
@@ -189,12 +190,12 @@ class ExpenseReportsController extends Controller
             ->take(5)
             ->get();
 
-        // Quarterly breakdown
+        // Quarterly breakdown - convert to array for JavaScript
         $quarterlyData = [
-            'Q1' => $monthlyData->slice(0, 3)->sum('total'),
-            'Q2' => $monthlyData->slice(3, 3)->sum('total'),
-            'Q3' => $monthlyData->slice(6, 3)->sum('total'),
-            'Q4' => $monthlyData->slice(9, 3)->sum('total'),
+            'Q1' => (float) array_sum(array_slice(array_column($monthlyData, 'total'), 0, 3)),
+            'Q2' => (float) array_sum(array_slice(array_column($monthlyData, 'total'), 3, 3)),
+            'Q3' => (float) array_sum(array_slice(array_column($monthlyData, 'total'), 6, 3)),
+            'Q4' => (float) array_sum(array_slice(array_column($monthlyData, 'total'), 9, 3)),
         ];
         
         return view('expenses.reports.yearly', compact(
