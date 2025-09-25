@@ -1,11 +1,11 @@
 {
   "name": "smartstore",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "main.js",
   "scripts": {
-    "start":"electron .",
+    "start": "electron .",
     "dist": "electron-builder",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "debug": "electron --inspect ."
   },
   "keywords": [],
   "author": "BANG NTEME Jean-Baptiste",
@@ -13,17 +13,29 @@
   "description": "Application de gestion de boutique",
   "devDependencies": {
     "electron": "^38.1.2",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^24.13.3"
   },
   "dependencies": {
     "php-server-manager": "^1.3.3"
   },
   "build": {
-    "appId": "com.smartstore.app",
+    "appId": "com.votreentreprise.smartstore",
     "productName": "SmartStore",
+    "directories": {
+      "buildResources": "assets",
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/assets/icon.ico",
+      "publisherName": "Votre Nom ou Entreprise",
+      "rfc3161TimeStampServer": "http://timestamp.sectigo.com",
+      "signExts": [".exe", ".dll"]
+    },
     "files": [
-      "main.js",
-      "package.json"
+      "**/*",
+      "!desktop/node_modules/",
+      "node_modules/php-server-manager/**/*"
     ],
     "extraResources": [
       {
@@ -31,49 +43,23 @@
         "to": "app",
         "filter": [
           "**/*",
-          "!node_modules/**/*",
-          "!desktop/**/*",
-          "!vendor/**/*",
-          "!*.log",
-          "!*.json",
-          "!.git/**/*",
-          "!.vscode/**/*",
-          "!tests/**/*",
-          "!storage/**/*",
-          "!*.bat",
-          "!*.sh",
+          "!desktop/",
+          "!node_modules/",
+          "!.git/**",
           "!*.md",
-          "!*.lock",
-          "!*.xml",
-          "!*.yml",
-          "!*.yaml",
-          "!*.dist",
-          "!*.env",
-          "!*.env.example",
-          "!composer.json",
-          "!composer.lock",
-          "!package.json"
+          "!/.env",
+          "!/database/database.sqlite",
+          "!/storage/logs/*"
         ]
       },
       {
         "from": "../php-portable",
-        "to": "app/php",
+        "to": "php",
         "filter": [
           "**/*"
         ]
       }
     ],
-    "directories": {
-      "buildResources": "assets",
-      "output": "dist"
-    },
-    "win": {
-      "target": [
-        "msi",
-        "nsis"
-        ],
-        "icon": "assets/icon.ico"       
-    },
     "nsis": {
       "oneClick": false,
       "perMachine": true,

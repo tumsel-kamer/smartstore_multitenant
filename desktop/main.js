@@ -1,5 +1,5 @@
 // desktop/main.js
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain } = require('electron');
 const path = require('path');
 const { PhpServerManager } = require('php-server-manager');
 const { exec } = require('child_process');
@@ -14,12 +14,49 @@ const isDev = !app.isPackaged;
 const appBasePath = isDev ? path.join(__dirname, '..') : path.join(process.resourcesPath, 'app');
 const laravelPath = isDev ? path.join(__dirname, '..') : appBasePath;
 
+async function checkFirstRun() {
+  const envFile = path.join(laravelPath, '.env');
+  if (fs.existsSync(envFile)) {
+    return; // Déjà installé
+  }
+
+  // Afficher une boîte de dialogue pour informer l'utilisateur
+  dialog.showMessageBox(null, {
+    type: 'info',
+    title: 'Première configuration',
+    message: 'L\'application va maintenant être configurée pour son premier lancement. Cela peut prendre quelques instants.',
+    buttons: ['OK']
+  });
+
+  const phpPath = path.join(appBasePath, 'php', 'php.exe');
+  const artisanPath = path.join(laravelPath, 'artisan');
+  const command = `"${phpPath}" "${artisanPath}" app:install --quiet`;
+
+  try {
+    await new Promise((resolve, reject) => {
+      exec(command, { cwd: laravelPath }, (error, stdout, stderr) => {
+        if (error) {
+          console.error('Erreur d\'installation:', stderr);
+          dialog.showErrorBox('Erreur d\'installation', `Impossible de configurer l'application. Détails : ${stderr}`);
+          return reject(error);
+        }
+        console.log('Installation terminée:', stdout);
+        resolve();
+      });
+    });
+  } catch (error) {
+    // L'erreur est déjà affichée, on quitte l'application
+    app.quit();
+    throw error; // Empêche la suite de l'exécution
+  }
+}
+
 function createWindow() {
     // Créer la fenêtre du navigateur.
     mainWindow = new BrowserWindow({
         width: 1280,
         height: 800,
-        icon: path.join(__dirname, 'icon.ico'),
+        icon: path.join(__dirname, 'assets', 'icon.ico'),
         webPreferences: {
             nodeIntegration: false,
             contextIsolation: true,
@@ -27,14 +64,13 @@ function createWindow() {
         show: false, // Ne pas montrer la fenêtre tout de suite
     });
 
-    // Afficher une page de chargement
+    // Afficher une page de chargement pendant que le serveur démarre
     mainWindow.loadFile(path.join(__dirname, 'loading.html'));
     mainWindow.once('ready-to-show', () => {
         mainWindow.show();
+        // Charger l'URL de l'application Laravel une fois le serveur prêt
+        mainWindow.loadURL(serverUrl);
     });
-
-    // Charger l'URL de l'application Laravel
-    mainWindow.loadURL(serverUrl);
 
     // Gérer les liens externes pour qu'ils s'ouvrent dans le navigateur par défaut
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -42,36 +78,10 @@ function createWindow() {
         return { action: 'deny' };
     });
 
-    // Optionnel: ouvrir les outils de développement en mode dev
-    if (isDev) {
-        mainWindow.webContents.openDevTools();
-    }
+    // Ouvrir les DevTools automatiquement en mode développement
+    if (isDev) mainWindow.webContents.openDevTools();
 
-    mainWindow.on('closed', () => {
-        mainWindow = null;
-    });
-}
-
-async function checkFirstRun() {
-    const envFile = path.join(laravelPath, '.env');
-    if (!fs.existsSync(envFile)) {
-        return new Promise((resolve, reject) => {
-            const phpPath = path.join(appBasePath, 'php', 'php.exe');
-            const artisanPath = path.join(laravelPath, 'artisan');
-            const command = `"${phpPath}" "${artisanPath}" app:install --quiet`;
-
-            exec(command, { cwd: laravelPath }, (error, stdout, stderr) => {
-                if (error) {
-                    console.error('Erreur d\'installation:', stderr);
-                    dialog.showErrorBox('Erreur d\'installation', `Impossible de configurer l'application. Détails : ${stderr}`);
-                    return reject(error);
-                }
-                console.log('Installation terminée:', stdout);
-                resolve();
-            });
-        });
-    }
-    return Promise.resolve();
+    mainWindow.on('closed', () => mainWindow = null);
 }
 
 function startPhpServer() {
@@ -89,30 +99,9 @@ function startPhpServer() {
     // Démarrer le serveur PHP
     phpServer.run()
         .then(() => {
-            console.log(`Serveur PHP démarré sur http://${phpServer.host}:${phpServer.port}`);
-
-            // Créer la fenêtre du navigateur.
-            mainWindow = new BrowserWindow({
-                width: 1280,
-                height: 800,
-                icon: path.join(__dirname, 'icon.ico'),
-                webPreferences: {
-                    nodeIntegration: false,
-                    contextIsolation: true,
-                }
-            });
-
-            // Charger l'URL de l'application Laravel
-            mainWindow.loadURL(`http://${phpServer.host}:${phpServer.port}`);
-
-            // Optionnel: ouvrir les outils de développement en mode dev
-            if (isDev) {
-                mainWindow.webContents.openDevTools();
-            }
-
-            mainWindow.on('closed', () => {
-                mainWindow = null;
-            });
+            serverUrl = `http://${phpServer.host}:${phpServer.port}`;
+            console.log(`Serveur PHP démarré sur ${serverUrl}`);
+            createWindow(); // Créer la fenêtre une fois le serveur démarré
         })
         .catch(error => {
             console.error('Erreur au démarrage du serveur PHP', error);
@@ -121,7 +110,15 @@ function startPhpServer() {
         });
 }
 
-app.on('ready', createWindow);
+app.on('ready', async () => {
+    try {
+        await checkFirstRun();
+        startPhpServer();
+    } catch (error) {
+        // Si checkFirstRun échoue et quitte, cet événement ne devrait pas continuer.
+        console.error("Échec du processus de démarrage après checkFirstRun.");
+    }
+});
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
@@ -141,4 +138,32 @@ app.on('activate', () => {
     if (mainWindow === null) {
         createWindow();
     }
+});
+
+// --- GESTION DES SAUVEGARDES ---
+ipcMain.handle('backup-database', async () => {
+  const dbPath = path.join(laravelPath, 'database', 'database.sqlite');
+
+  // 1. Vérifier si la base de données existe
+  if (!fs.existsSync(dbPath)) {
+    return { success: false, message: 'Le fichier de la base de données est introuvable.' };
+  }
+
+  // 2. Ouvrir la boîte de dialogue "Enregistrer sous"
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+    title: 'Sauvegarder la base de données',
+    defaultPath: `backup-smartstore-${new Date().toISOString().slice(0, 10)}.sqlite`,
+    filters: [
+      { name: 'Fichiers SQLite', extensions: ['sqlite'] },
+      { name: 'Tous les fichiers', extensions: ['*'] }
+    ]
+  });
+
+  if (canceled || !filePath) {
+    return { success: false, message: 'Sauvegarde annulée par l\'utilisateur.' };
+  }
+
+  // 3. Copier le fichier de la base de données
+  fs.copyFileSync(dbPath, filePath);
+  return { success: true, message: `Sauvegarde réussie dans : ${filePath}` };
 });

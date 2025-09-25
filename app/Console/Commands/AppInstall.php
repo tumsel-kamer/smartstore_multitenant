@@ -43,6 +43,8 @@ class AppInstall extends Command
             $this->info('🚀 Première configuration de l\'application SmartStore...');
         }
 
+        $bar = $this->option('quiet') ? null : $this->output->createProgressBar(5);
+
         // --- Étape 1 : Création du fichier .env ---
         try {
             File::copy(base_path('.env.example'), $envPath);
@@ -53,36 +55,38 @@ class AppInstall extends Command
                 'DB_DATABASE=' . $dbAbsolutePath,
                 file_get_contents($envPath)
             ));
-            $this->line('   [1/5] Fichier .env créé avec succès.');
+            if ($bar) { $bar->advance(); $this->line(' Fichier .env créé.'); }
         } catch (\Exception $e) {
             $this->error('   ❌ Impossible de créer le fichier .env. Vérifiez les permissions.');
             return 1;
         }
 
         // --- Étape 2 : Génération de la clé d'application ---
-        Artisan::call('key:generate');
-        $this->line('   [2/5] Clé d\'application générée.');
+        Artisan::call('key:generate', ['--force' => true]);
+        if ($bar) { $bar->advance(); $this->line(' Clé d\'application générée.'); }
 
         // --- Étape 3 : Création du fichier de base de données SQLite ---
-        // C'est l'étape cruciale que vous demandiez.
-        $this->line('   [3/5] Création de la base de données SQLite...');
         if (!File::exists($dbPath)) {
             try {
                 File::put($dbPath, ''); // Crée un fichier vide
-                $this->line('   ✓ Fichier de base de données (database.sqlite) créé.');
+                if ($bar) { $this->line('   ✓ Fichier de base de données (database.sqlite) créé.'); }
             } catch (\Exception $e) {
                 $this->error('   ❌ Impossible de créer le fichier de base de données. Vérifiez les permissions du dossier `database`.');
                 return 1;
             }
         } else {
-            $this->line('   ✓ Fichier de base de données déjà existant.');
+            if ($bar) { $this->line('   ✓ Fichier de base de données déjà existant.'); }
         }
+        if ($bar) { $bar->advance(); $this->line(' Base de données prête.'); }
 
         // --- Étape 4 : Lancement des migrations et des seeders ---
-        $this->line('   [4/5] Création de la structure de la base de données et des données initiales...');
         try {
-            Artisan::call('migrate:fresh', ['--seed' => true, '--force' => true]);
-            $this->line('   ✓ Migrations et seeders exécutés.');
+            // L'option --quiet est propagée automatiquement aux sous-commandes
+            Artisan::call('migrate:fresh', [
+                '--seed' => true, 
+                '--force' => true
+            ]);
+            if ($bar) { $bar->advance(); $this->line(' Structure et données initiales créées.'); }
         } catch (\Exception $e) {
             $this->error('   ❌ Échec des migrations ou des seeders. Erreur : ' . $e->getMessage());
             // Nettoyage partiel pour permettre une nouvelle tentative
@@ -92,12 +96,12 @@ class AppInstall extends Command
         }
 
         // --- Étape 5 : Optimisation de l'application ---
-        $this->info('   [5/5] Optimisation des caches...');
         Artisan::call('config:cache');
         Artisan::call('route:cache');
-        $this->info('   ✓ Caches de configuration et de routes créés.');
+        if ($bar) { $bar->advance(); $this->line(' Caches optimisés.'); }
 
         if (!$this->option('quiet')) {
+            $bar->finish();
             $this->info("\n✅ Installation terminée avec succès ! L'application est prête à être lancée.");
         }
         return 0;
