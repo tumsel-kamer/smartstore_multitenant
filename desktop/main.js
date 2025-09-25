@@ -167,3 +167,50 @@ ipcMain.handle('backup-database', async () => {
   fs.copyFileSync(dbPath, filePath);
   return { success: true, message: `Sauvegarde réussie dans : ${filePath}` };
 });
+
+// --- GESTION DE LA RESTAURATION ---
+ipcMain.handle('restore-database', async () => {
+  // 1. Demander à l'utilisateur de choisir le fichier de sauvegarde
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: 'Restaurer la base de données',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Fichiers SQLite', extensions: ['sqlite'] },
+      { name: 'Tous les fichiers', extensions: ['*'] }
+    ]
+  });
+
+  if (canceled || filePaths.length === 0) {
+    return { success: false, message: 'Restauration annulée.' };
+  }
+
+  const backupPath = filePaths[0];
+  const dbPath = path.join(laravelPath, 'database', 'database.sqlite');
+
+  // 2. Demander une confirmation TRÈS claire
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title: 'Confirmation de la restauration',
+    message: 'Êtes-vous absolument certain de vouloir restaurer cette sauvegarde ?',
+    detail: 'Toutes vos données actuelles seront définitivement perdues et remplacées par les données de la sauvegarde. Cette action est irréversible.',
+    buttons: ['Restaurer', 'Annuler'],
+    defaultId: 1, // 'Annuler' est le bouton par défaut
+    cancelId: 1
+  });
+
+  if (response === 1) { // 1 est 'Annuler'
+    return { success: false, message: 'Restauration annulée par l\'utilisateur.' };
+  }
+
+  // 3. Procéder à la restauration en redémarrant l'application
+  try {
+    fs.copyFileSync(backupPath, dbPath);
+    console.log(`Base de données restaurée depuis : ${backupPath}`);
+    app.relaunch();
+    app.quit();
+    return { success: true }; // Ne sera probablement pas atteint, mais c'est une bonne pratique
+  } catch (error) {
+    console.error('Erreur lors de la restauration:', error);
+    return { success: false, message: `Échec de la restauration : ${error.message}` };
+  }
+});
