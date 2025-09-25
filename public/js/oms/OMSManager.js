@@ -232,12 +232,12 @@ class OMSManager extends BaseManager {
             return;
         }
 
-    // CORRECTION: Vérifier la disponibilité de manière cohérente
-    const isAvailable = product.available_stock > 0 || product.backorder_allowed;
-    if (!isAvailable) {
-        this.showNotification('Ce produit n\'est pas disponible', 'error');
-        return;
-    }
+        // CORRECTION: Vérifier la disponibilité de manière cohérente
+        const isAvailable = product.available_stock > 0 || product.backorder_allowed;
+        if (!isAvailable) {
+            this.showNotification('Ce produit n\'est pas disponible', 'error');
+            return;
+        }
         
         const existingItem = this.orderItems.find(item => item.product_id === productId);
         if (existingItem) {

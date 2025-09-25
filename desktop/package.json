@@ -1,0 +1,83 @@
+{
+  "name": "smartstore",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start":"electron .",
+    "dist": "electron-builder",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "BANG NTEME Jean-Baptiste",
+  "license": "ISC",
+  "description": "Application de gestion de boutique",
+  "devDependencies": {
+    "electron": "^38.1.2",
+    "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "php-server-manager": "^1.3.3"
+  },
+  "build": {
+    "appId": "com.smartstore.app",
+    "productName": "SmartStore",
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../",
+        "to": "app",
+        "filter": [
+          "**/*",
+          "!node_modules/**/*",
+          "!desktop/**/*",
+          "!vendor/**/*",
+          "!*.log",
+          "!*.json",
+          "!.git/**/*",
+          "!.vscode/**/*",
+          "!tests/**/*",
+          "!storage/**/*",
+          "!*.bat",
+          "!*.sh",
+          "!*.md",
+          "!*.lock",
+          "!*.xml",
+          "!*.yml",
+          "!*.yaml",
+          "!*.dist",
+          "!*.env",
+          "!*.env.example",
+          "!composer.json",
+          "!composer.lock",
+          "!package.json"
+        ]
+      },
+      {
+        "from": "../php-portable",
+        "to": "app/php",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "directories": {
+      "buildResources": "assets",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "msi",
+        "nsis"
+        ],
+        "icon": "assets/icon.ico"       
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

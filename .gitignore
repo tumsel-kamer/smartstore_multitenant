@@ -20,6 +20,7 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/desktop/node_modules
 /vendor
 Homestead.json
 Homestead.yaml
