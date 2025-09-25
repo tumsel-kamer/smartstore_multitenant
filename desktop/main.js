@@ -4,6 +4,7 @@ const path = require('path');
 const { PhpServerManager } = require('php-server-manager');
 const { exec } = require('child_process');
 const fs = require('fs');
+const { autoUpdater } = require('electron-updater');
 
 let mainWindow;
 let phpServer;
@@ -58,11 +59,14 @@ function createWindow() {
         height: 800,
         icon: path.join(__dirname, 'assets', 'icon.ico'),
         webPreferences: {
+            // Ligne ajoutée : Lier notre script de preload
+            preload: path.join(__dirname, 'preload.js'),
             nodeIntegration: false,
             contextIsolation: true,
         },
         show: false, // Ne pas montrer la fenêtre tout de suite
     });
+
 
     // Afficher une page de chargement pendant que le serveur démarre
     mainWindow.loadFile(path.join(__dirname, 'loading.html'));
@@ -110,10 +114,39 @@ function startPhpServer() {
         });
 }
 
+// --- GESTION DES MISES À JOUR AUTOMATIQUES ---
+autoUpdater.on('update-available', () => {
+  // On prévient la fenêtre qu'une mise à jour est disponible
+  if (mainWindow) {
+    mainWindow.webContents.send('update_available');
+  }
+});
+
+autoUpdater.on('download-progress', (progressInfo) => {
+  // On envoie les informations de progression à la fenêtre
+  if (mainWindow) {
+    mainWindow.webContents.send('download-progress', progressInfo);
+  }
+});
+
+autoUpdater.on('update-downloaded', () => {
+  // On prévient la fenêtre que le téléchargement est terminé
+  if (mainWindow) {
+    mainWindow.webContents.send('update_downloaded');
+  }
+});
+
+// L'utilisateur a cliqué sur "Redémarrer" depuis l'interface
+ipcMain.on('restart_app', () => {
+  autoUpdater.quitAndInstall();
+});
+
 app.on('ready', async () => {
     try {
         await checkFirstRun();
         startPhpServer();
+        // On vérifie les mises à jour au démarrage
+        autoUpdater.checkForUpdatesAndNotify();
     } catch (error) {
         // Si checkFirstRun échoue et quitte, cet événement ne devrait pas continuer.
         console.error("Échec du processus de démarrage après checkFirstRun.");
