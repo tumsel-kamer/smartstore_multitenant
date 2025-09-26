@@ -47,6 +47,21 @@ class RoleController extends Controller
     }
 
     /**
+     * Show the form for editing the specified role.
+     *
+     * @param  \Spatie\Permission\Models\Role  $role
+     * @return \Illuminate\View\View
+     */
+    public function edit(Role $role): View
+    {
+        // Eager load the permissions associated with this role
+        $role->load('permissions');
+        // Get all available permissions to display in the form
+        $permissions = Permission::all();
+        return view('admin.roles.edit', compact('role', 'permissions'));
+    }
+
+    /**
      * Update the specified role in storage.
      *
      * @param \Illuminate\Http\Request $request

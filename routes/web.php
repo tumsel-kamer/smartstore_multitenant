@@ -48,8 +48,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     
     // Settings
-    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index'); 
-    Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update'); 
+    Route::prefix('settings')->name('settings.')->group(function () {
+        Route::get('/', [SettingsController::class, 'index'])->name('index');
+        Route::put('/', [SettingsController::class, 'update'])->name('update');
+        Route::get('/clear-cache', [SettingsController::class, 'clearCache'])->name('clear-cache');
+        Route::get('/toggle-maintenance', [SettingsController::class, 'toggleMaintenanceMode'])->name('toggle-maintenance');
+        Route::post('/backup', [SettingsController::class, 'createBackup'])->name('backup');
+    });
     
     // MAIN REPORTS DASHBOARD
     Route::prefix('reports')->name('reports.')->group(function () {
@@ -197,12 +202,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('users/{user}/toggle-email-verification', [AdminUserController::class, 'toggleEmailVerification'])->name('users.toggleEmailVerification');
         Route::resource('users', AdminUserController::class);
 
-        // Roles & Permissions Management (RESTful)
-        Route::resource('roles', RoleController::class)->except(['create', 'show', 'edit']);
-        Route::resource('permissions', PermissionController::class)->only(['store', 'destroy']);
-        
-        // Custom action route
+        // Custom routes BEFORE resource routes
         Route::get('roles/integrity-check', [RoleController::class, 'integrityCheck'])->name('roles.integrity-check');
+        
+        // Roles & Permissions Management
+        Route::resource('roles', RoleController::class)->except(['show']);
+        Route::resource('permissions', PermissionController::class)->only(['store', 'destroy']);
     });
 
     // --- PRODUCTS & CATEGORIES ---
@@ -303,7 +308,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('reports/cashflow', [BankReportController::class, 'cashflow'])->name('reports.cashflow');
         Route::get('reports/deposits', [BankReportController::class, 'deposits'])->name('reports.deposits');
         Route::resource('reports', BankReportController::class)->except(['index']);
-    });
+    }); 
 });
-
 require __DIR__.'/auth.php';

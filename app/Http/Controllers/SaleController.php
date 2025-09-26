@@ -188,21 +188,88 @@ class SaleController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Sale::with(['customer', 'user', 'items:id,sale_id']); // Optimize items loading
+        $query = Sale::with(['customer', 'user', 'items'])
+            ->withCount(['items as items_count'])
+            ->addSelect([
+                'sales.*',
+                DB::raw('(SELECT SUM(quantity) FROM sale_items WHERE sale_items.sale_id = sales.id) as total_quantity')
+            ])
+            ->orderBy('created_at', 'desc');
 
-        // Apply filters using helper method
-        $this->applySaleFilters($query, $request);
-        $sales = $query->paginate(20);
+        // Créer une copie de la query pour calculer le total filtré
+        $totalQuery = clone $query;
 
-        // Get filter data
-        $customers = Customer::orderBy('name')->get(['id', 'name']);
-        $statuses = collect(SaleStatus::cases())->pluck('value', 'name');
+        // Filtre par période
+        if ($request->filled('period')) {
+            switch ($request->period) {
+                case 'today':
+                    $query->whereDate('created_at', today());
+                    $totalQuery->whereDate('created_at', today());
+                    break;
+                case 'yesterday':
+                    $query->whereDate('created_at', yesterday());
+                    $totalQuery->whereDate('created_at', yesterday());
+                    break;
+                case 'week':
+                    $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]);
+                    $totalQuery->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]);
+                    break;
+                case 'month':
+                    $query->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()]);
+                    $totalQuery->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()]);
+                    break;
+            }
+        }
 
-        return view('sales.index', [
-            'sales' => $sales,
-            'customers' => $customers,
-            'statuses' => $statuses,
-        ]);
+        // Filtre par méthode de paiement
+        if ($request->filled('payment_method')) {
+            $query->where('payment_method', $request->payment_method);
+            $totalQuery->where('payment_method', $request->payment_method);
+        }
+
+        // Filtre par client
+        if ($request->filled('customer_id')) {
+            if ($request->customer_id === 'anonymous') {
+                $query->whereNull('customer_id');
+                $totalQuery->whereNull('customer_id');
+            } else {
+                $query->where('customer_id', $request->customer_id);
+                $totalQuery->where('customer_id', $request->customer_id);
+            }
+        }
+
+        // Filtre par montant minimum
+        if ($request->filled('min_amount')) {
+            $query->where('total_amount', '>=', $request->min_amount);
+            $totalQuery->where('total_amount', '>=', $request->min_amount);
+        }
+
+        // Calculer le total filtré AVANT la pagination
+        $filteredTotal = $totalQuery->sum('total_amount');
+        $filteredCount = $totalQuery->count();
+
+        // Appliquer la pagination
+        $sales = $query->paginate(20)->withQueryString();
+
+        // Calcul des statistiques générales (non filtrées)
+        $todaySales = Sale::whereDate('created_at', today())->sum('total_amount');
+        $todayTransactions = Sale::whereDate('created_at', today())->count();
+        $monthlySales = Sale::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('total_amount');
+        $averageBasket = $todayTransactions > 0 ? $todaySales / $todayTransactions : 0;
+
+        // Récupérer tous les clients pour le filtre
+        $customers = Customer::orderBy('name')->get();
+
+        return view('sales.index', compact(
+            'sales', 
+            'customers', 
+            'todaySales', 
+            'todayTransactions', 
+            'monthlySales', 
+            'averageBasket',
+            'filteredTotal',
+            'filteredCount'
+        ));
     }
 
     /**

@@ -166,9 +166,22 @@
     <!-- Table des ventes POS -->
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">
-                <i class="bi bi-list"></i> Historique des ventes ({{ $sales->total() }} résultats)
-            </h6>
+            <div class="d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="bi bi-list"></i> Historique des ventes 
+                    @if(request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
+                        <span class="badge bg-info">{{ $filteredCount ?? $sales->total() }} résultats filtrés</span>
+                    @else
+                        <span class="text-muted">({{ $sales->total() }} résultats)</span>
+                    @endif
+                </h6>
+                @if(request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
+                    <div class="text-end">
+                        <small class="text-muted">Total filtré:</small><br>
+                        <strong class="text-success h5">{{ format_currency($filteredTotal ?? 0) }}</strong>
+                    </div>
+                @endif
+            </div>
         </div>
         <div class="card-body">
             <div class="table-responsive">
@@ -179,7 +192,7 @@
                             <th>Date</th>
                             <th>Client</th>
                             <th>Articles</th>
-                            <th>Montant</th>
+                            <th class="text-end">Montant</th>
                             <th>Paiement</th>
                             <th>Statut</th>
                             <th>Actions</th>
@@ -265,7 +278,7 @@
                                             <i class="bi bi-eye"></i>
                                         </a>
                                         <a href="{{ route('sales.receipt', $sale) }}" class="btn btn-outline-primary" 
-                                           title="Ticket" target="_blank">
+                                        title="Ticket" target="_blank">
                                             <i class="bi bi-printer"></i>
                                         </a>
                                         @if($sale->status == 'completed' && $sale->can_be_refunded)
@@ -286,15 +299,37 @@
                             </tr>
                         @endforelse
                     </tbody>
+                    
+                    <!-- Ligne de total (seulement si des filtres sont appliqués et qu'il y a des résultats) -->
+                    @if($sales->count() > 0 && request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
+                        <tfoot class="table-secondary">
+                            <tr class="fw-bold">
+                                <td colspan="4" class="text-end">
+                                    <strong>Total des ventes filtrées ({{ $filteredCount }} ventes) :</strong>
+                                </td>
+                                <td class="text-end">
+                                    <strong class="text-success fs-5">{{ format_currency($filteredTotal ?? 0) }}</strong>
+                                </td>
+                                <td colspan="3"></td>
+                            </tr>
+                        </tfoot>
+                    @endif
                 </table>
             </div>
 
-            <!-- Pagination -->
-            @if($sales->hasPages())
+            <!-- Pagination avec informations améliorées -->
+            @if($sales->hasPages() || $sales->total() > 0)
                 <div class="d-flex justify-content-between align-items-center mt-3">
                     <div>
                         <small class="text-muted">
-                            Affichage de {{ $sales->firstItem() }} à {{ $sales->lastItem() }} sur {{ $sales->total() }} résultats
+                            Affichage de {{ $sales->firstItem() ?? 0 }} à {{ $sales->lastItem() ?? 0 }} sur {{ $sales->total() }} résultats
+                            @if(request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
+                                <br>
+                                <span class="badge bg-light text-dark">
+                                    Total filtré: {{ format_currency($filteredTotal ?? 0) }} 
+                                    ({{ $filteredCount ?? 0 }} ventes)
+                                </span>
+                            @endif
                         </small>
                     </div>
                     <div>
