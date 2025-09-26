@@ -1,0 +1,69 @@
+{
+  "name": "smartstore",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "debug": "electron --inspect ."
+  },
+  "keywords": [],
+  "author": "BANG NTEME Jean-Baptiste",
+  "license": "ISC",
+  "description": "Application de gestion de boutique",
+  "devDependencies": {
+    "electron": "^38.1.2",
+    "electron-builder": "^24.13.3"
+  },
+  "dependencies": {
+    "php-server-manager": "^1.3.3"
+  },
+  "build": {
+    "appId": "com.votreentreprise.smartstore",
+    "productName": "SmartStore",
+    "directories": {
+      "buildResources": "assets",
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/assets/icon.ico",
+      "publisherName": "Votre Nom ou Entreprise",
+      "rfc3161TimeStampServer": "http://timestamp.sectigo.com",
+      "signExts": [".exe", ".dll"]
+    },
+    "files": [
+      "**/*",
+      "!desktop/node_modules/",
+      "node_modules/php-server-manager/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../",
+        "to": "app",
+        "filter": [
+          "**/*",
+          "!desktop/",
+          "!node_modules/",
+          "!.git/**",
+          "!*.md",
+          "!/.env",
+          "!/database/database.sqlite",
+          "!/storage/logs/*"
+        ]
+      },
+      {
+        "from": "../php-portable",
+        "to": "php",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
