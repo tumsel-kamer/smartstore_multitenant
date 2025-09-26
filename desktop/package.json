@@ -4,7 +4,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --publish always",
+    "dist": "electron-builder",
     "debug": "electron --inspect ."
   },
   "keywords": [],
@@ -16,8 +16,7 @@
     "electron-builder": "^24.13.3"
   },
   "dependencies": {
-    "php-server-manager": "^1.3.3",
-    "electron-updater": "^6.1.8"
+    "php-server-manager": "^1.3.3"
   },
   "build": {
     "appId": "com.votreentreprise.smartstore",
@@ -25,11 +24,6 @@
     "directories": {
       "buildResources": "assets",
       "output": "dist"
-    },
-    "publish": {
-      "provider": "github",
-      "owner": "votre-nom-github",
-      "repo": "smartstore"
     },
     "win": {
       "target": "nsis",

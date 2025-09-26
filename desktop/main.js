@@ -1,10 +1,9 @@
 // desktop/main.js
-const { app, BrowserWindow, dialog, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain, Menu } = require('electron'); // Supprimé: autoUpdater
 const path = require('path');
 const { PhpServerManager } = require('php-server-manager');
 const { exec } = require('child_process');
 const fs = require('fs');
-const { autoUpdater } = require('electron-updater');
 
 let mainWindow;
 let phpServer;
@@ -114,39 +113,64 @@ function startPhpServer() {
         });
 }
 
-// --- GESTION DES MISES À JOUR AUTOMATIQUES ---
-autoUpdater.on('update-available', () => {
-  // On prévient la fenêtre qu'une mise à jour est disponible
-  if (mainWindow) {
-    mainWindow.webContents.send('update_available');
+// --- CRÉATION DU MENU PERSONNALISÉ ---
+const menuTemplate = [
+  {
+    label: 'Fichier',
+    submenu: [
+      {
+        label: 'Sauvegarder les données',
+        accelerator: 'CmdOrCtrl+S',
+        click: () => {
+          // On peut déclencher la logique de sauvegarde directement ici
+          // ou envoyer un événement à la fenêtre pour qu'elle le gère.
+          if (mainWindow) {
+            mainWindow.webContents.send('trigger-backup');
+          }
+        }
+      },
+      {
+        label: 'Restaurer une sauvegarde',
+        accelerator: 'CmdOrCtrl+O',
+        click: () => {
+          if (mainWindow) {
+            mainWindow.webContents.send('trigger-restore');
+          }
+        }
+      },
+      { type: 'separator' },
+      { role: 'quit', label: 'Quitter' }
+    ]
+  },
+  {
+    label: 'Édition',
+    submenu: [
+      { role: 'undo', label: 'Annuler' },
+      { role: 'redo', label: 'Rétablir' },
+      { type: 'separator' },
+      { role: 'cut', label: 'Couper' },
+      { role: 'copy', label: 'Copier' },
+      { role: 'paste', label: 'Coller' },
+      { role: 'selectAll', label: 'Tout sélectionner' }
+    ]
+  },
+  {
+    label: 'Affichage',
+    submenu: [
+      { role: 'reload', label: 'Recharger' },
+      { role: 'forceReload', label: 'Forcer le rechargement' },
+      { role: 'toggleDevTools', label: 'Outils de développement' },
+    ]
   }
-});
+];
 
-autoUpdater.on('download-progress', (progressInfo) => {
-  // On envoie les informations de progression à la fenêtre
-  if (mainWindow) {
-    mainWindow.webContents.send('download-progress', progressInfo);
-  }
-});
-
-autoUpdater.on('update-downloaded', () => {
-  // On prévient la fenêtre que le téléchargement est terminé
-  if (mainWindow) {
-    mainWindow.webContents.send('update_downloaded');
-  }
-});
-
-// L'utilisateur a cliqué sur "Redémarrer" depuis l'interface
-ipcMain.on('restart_app', () => {
-  autoUpdater.quitAndInstall();
-});
+const menu = Menu.buildFromTemplate(menuTemplate);
+Menu.setApplicationMenu(menu);
 
 app.on('ready', async () => {
     try {
         await checkFirstRun();
         startPhpServer();
-        // On vérifie les mises à jour au démarrage
-        autoUpdater.checkForUpdatesAndNotify();
     } catch (error) {
         // Si checkFirstRun échoue et quitte, cet événement ne devrait pas continuer.
         console.error("Échec du processus de démarrage après checkFirstRun.");
@@ -245,5 +269,25 @@ ipcMain.handle('restore-database', async () => {
   } catch (error) {
     console.error('Erreur lors de la restauration:', error);
     return { success: false, message: `Échec de la restauration : ${error.message}` };
+  }
+});
+
+// --- GESTION DES ÉVÉNEMENTS DU MENU ---
+// Ces événements sont déclenchés par les clics dans le menu "Fichier"
+ipcMain.on('trigger-backup-from-window', async () => {
+  const result = await ipcMain.invoke('backup-database');
+  if (result.success) {
+    dialog.showMessageBox(mainWindow, { type: 'info', title: 'Succès', message: result.message });
+  } else if (result.message !== 'Sauvegarde annulée par l\'utilisateur.') {
+    dialog.showErrorBox('Erreur', result.message);
+  }
+});
+
+ipcMain.on('trigger-restore-from-window', async () => {
+  const result = await ipcMain.invoke('restore-database');
+  if (!result.success && result.message !== 'Restauration annulée.') {
+    dialog.showErrorBox('Erreur', result.message);
+  }
+});
   }
 });
