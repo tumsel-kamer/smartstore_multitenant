@@ -4,13 +4,9 @@ namespace App\Providers;
 
 // app/Providers/AppServiceProvider.php
 use App\Http\View\Composers\AppComposer;
-use App\Http\View\Composers\CustomerFormComposer;
-use App\Http\View\Composers\HeaderComposer;
-use App\Models\BlockedIp;
 use App\Models\Product;
 use Illuminate\Support\Facades\Schema;
 use App\Observers\ProductObserver;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
@@ -19,70 +15,49 @@ class AppServiceProvider extends ServiceProvider
 {
     /**
      * Register any application services.
+     * 
+     * @return void
      */
     public function register(): void
     {
         // Register any application services.
-        //$this->app->bind('block.suspicious.ips', BlockedIp::class);
     }
 
     /**
      * Bootstrap any application services.
+     * 
+     * @return void
      */
     public function boot(): void
     {
+        // Manually register the guest layout component
+        Blade::component('guest-layout', 'layouts.guest');
+
         // Enregistrer le middleware API
         $this->app['router']->aliasMiddleware('api.response', \App\Http\Middleware\ApiResponseMiddleware::class);
         
         // Pour éviter les erreurs de longueur de clé avec MySQL
-        Schema::defaultStringLength(191);
-        
-        // Partager les données communes avec toutes les vues.
-        // Les deux appels `view()->composer('*', ...)` ont été fusionnés ici.
-        view()->composer('*', function ($view) {
-            $view->with([
-                'storeName' => config('app.store_name', 'SmartStore'),
-                'storeLogo' => config('app.store_logo', null),
-                'currencySymbol' => config('app_settings.currency_symbol', 'FCFA'),
-            ]);
-        });
+        Schema::defaultStringLength(191);       
 
         Product::observe(ProductObserver::class);
 
-        // Use a View Composer to share data with specific views.
-        // This is more targeted and maintainable than View::share().
-        View::composer(
-            ['layouts.partials.header', 'layouts.partials.footer', 'layouts.app'],
-            AppComposer::class
-        );
-
-        // Register the HeaderComposer to share store name and logo with the header view.
-        View::composer(
-            'layouts.partials.header',
-            HeaderComposer::class);
-       
-        View::composer(
-            ['customers.create', 'customers.edit'],
-            CustomerFormComposer::class
-        );
-
         // Directive Blade pour formater les montants
-        \Blade::directive('currency', function ($expression) {
+        Blade::directive('currency', function ($expression) {
             return "<?php echo format_currency($expression); ?>";
         });
         
         // Directive pour le symbole seul
-        \Blade::directive('currencySymbol', function () {
+        Blade::directive('currencySymbol', function () {
             return "<?php echo currency_symbol(); ?>";
         });
 
         // Register custom Blade directive for currency formatting
-        \Blade::directive('fcfa', function ($expression) {
+        Blade::directive('fcfa', function ($expression) {
             return "<?php echo number_format((float)($expression), 0, '.', ' ') . ' FCFA'; ?>";
         });
         
         // Alternative directive for amounts without currency symbol
-        \Blade::directive('amount', function ($expression) {
+        Blade::directive('amount', function ($expression) {
             return "<?php echo number_format((float)($expression), 0, '.', ' '); ?>";
         });
     }
