@@ -1,11 +1,9 @@
 /* resources/css/app.css */
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-@import '../sass/app.scss';
+/* Import Bootstrap CSS */
+@import 'bootstrap/dist/css/bootstrap.min.css';
 
-
+/* Vos styles personnalisés */
 [x-cloak] {
     display: none;
 }

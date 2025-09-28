@@ -30,6 +30,15 @@
                     <li><a class="dropdown-item" href="{{ route('sales.returns.create') }}"><i class="fas fa-plus me-2"></i>Nouveau retour</a></li>
                     <li><a class="dropdown-item" href="{{ route('sales.returns.pending') }}"><i class="fas fa-clock me-2"></i>Retours en attente</a></li>
                     <li><a class="dropdown-item" href="{{ route('sales.returns.reports') }}"><i class="fas fa-chart-line me-2"></i>Rapports sur les retours</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{{ route('products.create') }}"><i class="fas fa-plus me-2"></i>Créer une vente</a></li>
+                    <li><a class="dropdown-item" href="{{ route('products.index') }}"><i class="fas fa-list me-2"></i>Historique des ventes</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header"><i class="fas fa-undo me-2"></i>Retours des commandes</h6></li>
+                    <li><a class="dropdown-item" href="{{ route('orders.returns.index') }}"><i class="fas fa-list me-2"></i>Liste des retours</a></li>
+                    <li><a class="dropdown-item" href="{{ route('orders.returns.create') }}"><i class="fas fa-plus me-2"></i>Nouveau retour</a></li>
+                    <li><a class="dropdown-item" href="{{ route('orders.returns.pending') }}"><i class="fas fa-clock me-2"></i>Retours en attente</a></li>
+                    <li><a class="dropdown-item" href="{{ route('orders.returns.reports') }}"><i class="fas fa-chart-line me-2"></i>Rapports sur les retours</a></li>
                 </x-nav-dropdown>
 
                 {{-- Ajoute ici tes autres menus déroulants ou liens --}}

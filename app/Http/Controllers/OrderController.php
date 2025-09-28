@@ -3,11 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class OrderController extends Controller
 {
+    /**
+     * Affiche la liste des commandes.
+     */
+    public function index(): View
+    {
+        // Récupérer les commandes, les plus récentes en premier, avec pagination
+        $orders = Order::with('customer')->latest()->paginate(15);
+
+        return view('orders.index', compact('orders'));
+    }
+
     /**
      * Affiche le formulaire de création d'une nouvelle commande.
      */

@@ -29,17 +29,19 @@
                 <!-- Recherche et ajout de produits -->
                 <div class="mb-3">
                     <label for="product_search" class="form-label">Ajouter un produit</label>
-                    <div class="input-group">
+                    <div class="input-group" style="position: relative;">
                         <input type="text" id="product_search" class="form-control" placeholder="Rechercher par nom ou SKU...">
-                        <button class="btn btn-outline-secondary" type="button">
+                        <button class="btn btn-outline-secondary" type="button" id="search-button">
                             <i class="fas fa-search"></i>
                         </button>
+                        <!-- Conteneur pour les résultats de recherche -->
+                        <div id="product-search-results" class="list-group position-absolute w-100" style="z-index: 1000; top: 100%;"></div>
                     </div>
                 </div>
 
                 <!-- Liste des produits de la commande -->
                 <div id="order-items-container">
-                    <p class="text-muted text-center">Aucun produit ajouté à la commande.</p>
+                    <div class="alert alert-secondary text-center">Aucun produit ajouté à la commande.</div>
                     {{-- Les produits seront ajoutés ici via JavaScript --}}
                 </div>
             </div>
@@ -62,10 +64,24 @@
                     </select>
                 </div>
 
-                <div class="d-flex justify-content-between fw-bold mb-3">
-                    <span>Total :</span>
-                    <span id="order-total">0.00 FCFA</span>
-                </div>
+                <ul class="list-group mb-3">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>Sous-total</span>
+                        <strong id="order-subtotal">0 FCFA</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>TVA ({{ config('app.tax_rate', 19.25) }}%)</span>
+                        <strong id="order-tax">0 FCFA</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>Livraison</span>
+                        <strong id="order-shipping">0 FCFA</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between bg-light">
+                        <h5 class="mb-0">Total</h5>
+                        <h5 class="mb-0" id="order-total">0 FCFA</h5>
+                    </li>
+                </ul>
 
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-success">

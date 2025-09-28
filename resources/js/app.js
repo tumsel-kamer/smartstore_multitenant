@@ -1,6 +1,7 @@
 ﻿// Import Bootstrap JavaScript
 import 'bootstrap';
-
+// resources/js/app.js
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 // Import Bootstrap CSS (si vous préférez l'importer ici plutôt que dans le CSS)
 // import 'bootstrap/dist/css/bootstrap.min.css';
 

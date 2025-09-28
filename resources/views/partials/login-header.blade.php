@@ -15,7 +15,7 @@
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 <li class="nav-item">
-                    <a class="nav-link" href="{{ route('login') }}">{{ __('Se connecter') }}</a>
+                    <a class="nav-link" href="{{ route('login') }}">{{ __('Bienvenue sur votre gestionnaire de boutique !') }}</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="{{ route('register') }}">{{ __('Créer un compte') }}</a>

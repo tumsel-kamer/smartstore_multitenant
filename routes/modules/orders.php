@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 // Routes pour la création et le stockage des commandes
 Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
+Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
 Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
 
 
