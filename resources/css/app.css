@@ -1,6 +1,10 @@
+/* resources/css/app.css */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@import '../sass/app.scss';
+
 
 [x-cloak] {
     display: none;

@@ -121,6 +121,7 @@ const menuTemplate = [
       {
         label: 'Sauvegarder les données',
         accelerator: 'CmdOrCtrl+S',
+        enabled: !!mainWindow, // Désactiver si aucune fenêtre n'est ouverte
         click: () => {
           // On peut déclencher la logique de sauvegarde directement ici
           // ou envoyer un événement à la fenêtre pour qu'elle le gère.
@@ -132,6 +133,7 @@ const menuTemplate = [
       {
         label: 'Restaurer une sauvegarde',
         accelerator: 'CmdOrCtrl+O',
+        enabled: !!mainWindow, // Désactiver si aucune fenêtre n'est ouverte
         click: () => {
           if (mainWindow) {
             mainWindow.webContents.send('trigger-restore');
@@ -168,6 +170,9 @@ const menu = Menu.buildFromTemplate(menuTemplate);
 Menu.setApplicationMenu(menu);
 
 app.on('ready', async () => {
+    // Construire et appliquer le menu ici, après que l'app soit prête
+    const menu = Menu.buildFromTemplate(menuTemplate);
+    Menu.setApplicationMenu(menu);
     try {
         await checkFirstRun();
         startPhpServer();

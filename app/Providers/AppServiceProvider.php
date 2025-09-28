@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
-// app/Providers/AppServiceProvider.php
+use App\Models\Setting;
+use Illuminate\Support\Facades\Cache; 
+use Illuminate\Support\Facades\Log;
 use App\Http\View\Composers\AppComposer;
 use App\Models\Product;
 use Illuminate\Support\Facades\Schema;
@@ -30,6 +32,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Partager les paramètres globaux depuis la base de données avec mise en cache (Commenté temporairement)
+        try {
+            if (Schema::hasTable('settings')) {
+                // Mettre en cache pour toujours (ou jusqu'à ce qu'il soit vidé manuellement)
+                $settings = Cache::rememberForever('app_settings', function () {
+                    // Charger tous les paramètres et les transformer en un tableau associatif
+                    return Setting::all()->pluck('value', 'key')->all();
+                });
+        
+                // Partager chaque paramètre avec les vues
+                View::share('storeName', $settings['store_name'] ?? config('app.name', 'SmartStore'));
+                View::share('storeLogo', $settings['store_logo'] ?? null);
+                View::share('currentYear', \Carbon\Carbon::now()->year);
+            }
+        } catch (\Exception $e) {
+            // En cas d'erreur (ex: pendant les migrations), ne pas bloquer l'application
+            Log::error("Impossible de charger les paramètres de l'application: " . $e->getMessage());
+            View::share('storeName', config('app.name', 'SmartStore'));
+            View::share('storeLogo', null);
+            View::share('currentYear', \Carbon\Carbon::now()->year);
+        }
+
         // Manually register the guest layout component
         Blade::component('guest-layout', 'layouts.guest');
 

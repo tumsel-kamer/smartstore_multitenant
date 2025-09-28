@@ -13,6 +13,12 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// Routes pour la création et le stockage des commandes
+Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
+Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+
+
+
 // Orders specific routes (BEFORE resource route)
 Route::get('orders/search/products', [OrderController::class, 'searchProducts'])->name('orders.searchProducts');
 Route::post('orders/{order}/update-status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');

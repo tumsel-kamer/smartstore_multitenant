@@ -49,14 +49,14 @@
 
     {{-- Stat Cards Row --}}
     <div class="row">
-        <x-stat-card
+        <x-dashboard.stat-card
             title="Revenu (Mensuel)"
             :value="$financialStats['monthly_revenue'] ?? 0"
             icon="fa-euro-sign"
             color="primary"
             is-currency="true"
         />
-        <x-stat-card
+        <x-dashboard.stat-card
             title="Revenu (Annuel)"
             :value="$financialStats['annual_revenue'] ?? 0"
             icon="fa-chart-line"
@@ -70,7 +70,7 @@
             color="info"
             is-currency="true"
         />
-        <x-stat-card
+        <x-dashboard.stat-card
             title="Clients Totaux"
             :value="$quickStats['total_customers'] ?? 0"
             icon="fa-users"
@@ -122,46 +122,7 @@
     {{-- Recent Orders --}}
     <div class="row">
         <div class="col-12">
-            <x-card class="mb-4">
-                <x-slot name="title">
-                    <i class="fas fa-list-alt me-2"></i>Commandes Récentes
-                </x-slot>
-
-                <x-slot name="actions">
-                    @if(Route::has('orders.index'))
-                        <a href="{{ route('orders.index') }}" class="btn btn-sm btn-primary">Voir toutes</a>
-                    @endif
-                </x-slot>
-
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>N° Commande</th>
-                                <th>Client</th>
-                                <th>Montant</th>
-                                <th>Statut</th>
-                                <th>Date</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($recentOrders ?? [] as $order)
-                                @if(is_object($order))
-                                    <tr>
-                                        <td>#{{ $order->order_number ?? $order->id }}</td>
-                                        <td>{{ $order->customer?->name ?? 'Client inconnu' }}</td>
-                                        <td>{{ format_currency($order->total_amount) }}</td>
-                                        <td><span class="badge {{ $order->status->badgeClass() }}">{{ $order->status->label() }}</span></td>
-                                        <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
-                                    </tr>
-                                @endif
-                            @empty
-                                <tr><td colspan="5" class="text-center text-muted py-4">Aucune commande récente</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </x-card>
+            <x-dashboard.recent-orders :orders="$recentOrders ?? []" />
         </div>
     </div>
 </div>
