@@ -166,6 +166,19 @@ const menuTemplate = [
   }
 ];
 
+function runArtisanCommand(command, args = []) {
+  const phpPath = path.join(appBasePath, 'php', 'php.exe');
+  const artisanPath = path.join(laravelPath, 'artisan');
+  const fullCommand = `"${phpPath}" "${artisanPath}" ${command} ${args.join(' ')}`;
+
+  return new Promise((resolve, reject) => {
+    exec(fullCommand, { cwd: laravelPath }, (error, stdout, stderr) => {
+      if (error) return reject(new Error(stderr || error.message));
+      resolve(stdout);
+    });
+  });
+}
+
 const menu = Menu.buildFromTemplate(menuTemplate);
 Menu.setApplicationMenu(menu);
 
@@ -189,11 +202,41 @@ app.on('window-all-closed', () => {
 });
 
 // Arrêter le serveur PHP à la fermeture de l'application
-app.on('quit', () => {
+app.on('quit', async (event) => {
+    // Empêche la fermeture immédiate pour nous laisser le temps de faire la sauvegarde
+    event.preventDefault();
+
+    // --- Logique de sauvegarde automatique quotidienne ---
+    const userDataPath = app.getPath('userData'); // Dossier fiable pour stocker les données de l'app
+    const lastBackupFilePath = path.join(userDataPath, 'last-backup-date.txt');
+    const today = new Date().toISOString().slice(0, 10); // Format YYYY-MM-DD
+
+    let lastBackupDate = '';
+    if (fs.existsSync(lastBackupFilePath)) {
+        lastBackupDate = fs.readFileSync(lastBackupFilePath, 'utf8');
+    }
+
+    // Si la dernière sauvegarde ne date pas d'aujourd'hui, on en fait une nouvelle.
+    if (lastBackupDate !== today) {
+        console.log('Lancement de la sauvegarde automatique quotidienne...');
+        try {
+            // Exécute la commande de sauvegarde sans nom de fichier pour un horodatage automatique
+            await runArtisanCommand('smartstore:backup-db');
+            // Met à jour le fichier avec la date du jour pour ne pas refaire la sauvegarde
+            fs.writeFileSync(lastBackupFilePath, today, 'utf8');
+            console.log('Sauvegarde automatique terminée avec succès.');
+        } catch (error) {
+            console.error('Échec de la sauvegarde automatique:', error.message);
+            // On ne bloque pas la fermeture en cas d'échec, mais on le consigne.
+        }
+    }
+
+    // --- Arrêt propre du serveur et fermeture de l'application ---
     if (phpServer) {
         phpServer.close();
         console.log('Serveur PHP arrêté.');
     }
+    app.exit(); // Force la fermeture de l'application
 });
 
 app.on('activate', () => {
@@ -203,41 +246,53 @@ app.on('activate', () => {
 });
 
 // --- GESTION DES SAUVEGARDES ---
-ipcMain.handle('backup-database', async () => {
-  const dbPath = path.join(laravelPath, 'database', 'database.sqlite');
-
-  // 1. Vérifier si la base de données existe
-  if (!fs.existsSync(dbPath)) {
-    return { success: false, message: 'Le fichier de la base de données est introuvable.' };
-  }
-
-  // 2. Ouvrir la boîte de dialogue "Enregistrer sous"
+ipcMain.handle('backup-database', async (event) => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
     title: 'Sauvegarder la base de données',
-    defaultPath: `backup-smartstore-${new Date().toISOString().slice(0, 10)}.sqlite`,
+    defaultPath: `backup-smartstore-${new Date().toISOString().slice(0, 10)}.zip`,
     filters: [
-      { name: 'Fichiers SQLite', extensions: ['sqlite'] },
+      { name: 'Archives ZIP', extensions: ['zip'] },
       { name: 'Tous les fichiers', extensions: ['*'] }
     ]
   });
 
   if (canceled || !filePath) {
-    return { success: false, message: 'Sauvegarde annulée par l\'utilisateur.' };
+    return { success: false, message: 'Sauvegarde annulée.' };
   }
 
-  // 3. Copier le fichier de la base de données
-  fs.copyFileSync(dbPath, filePath);
-  return { success: true, message: `Sauvegarde réussie dans : ${filePath}` };
+  try {
+    // Utilise la commande Artisan pour créer une sauvegarde ZIP propre
+    const filenameWithoutExt = path.basename(filePath, '.zip');
+    const backupDir = path.dirname(filePath);
+    
+    // L'astuce est de créer la sauvegarde dans son dossier par défaut, puis de la déplacer.
+    const output = await runArtisanCommand('smartstore:backup-db', [`--filename=${filenameWithoutExt}`]);
+    
+    // Extraire le chemin du fichier créé depuis la sortie de la commande
+    const createdFilePathMatch = output.match(/Fichier : (.*)/);
+    if (!createdFilePathMatch) {
+      throw new Error("Impossible de trouver le chemin du fichier de sauvegarde dans la sortie de la commande.");
+    }
+    const sourcePath = createdFilePathMatch[1].trim();
+
+    // Déplacer le fichier vers l'emplacement choisi par l'utilisateur
+    fs.renameSync(sourcePath, filePath);
+
+    return { success: true, message: `Sauvegarde réussie : ${filePath}` };
+  } catch (error) {
+    console.error('Erreur lors de la sauvegarde:', error);
+    return { success: false, message: `Échec de la sauvegarde : ${error.message}` };
+  }
 });
 
 // --- GESTION DE LA RESTAURATION ---
-ipcMain.handle('restore-database', async () => {
+ipcMain.handle('restore-database', async (event) => {
   // 1. Demander à l'utilisateur de choisir le fichier de sauvegarde
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
     title: 'Restaurer la base de données',
     properties: ['openFile'],
     filters: [
-      { name: 'Fichiers SQLite', extensions: ['sqlite'] },
+      { name: 'Archives ZIP', extensions: ['zip'] },
       { name: 'Tous les fichiers', extensions: ['*'] }
     ]
   });
@@ -247,27 +302,30 @@ ipcMain.handle('restore-database', async () => {
   }
 
   const backupPath = filePaths[0];
-  const dbPath = path.join(laravelPath, 'database', 'database.sqlite');
-
-  // 2. Demander une confirmation TRÈS claire
-  const { response } = await dialog.showMessageBox(mainWindow, {
-    type: 'warning',
-    title: 'Confirmation de la restauration',
-    message: 'Êtes-vous absolument certain de vouloir restaurer cette sauvegarde ?',
-    detail: 'Toutes vos données actuelles seront définitivement perdues et remplacées par les données de la sauvegarde. Cette action est irréversible.',
-    buttons: ['Restaurer', 'Annuler'],
-    defaultId: 1, // 'Annuler' est le bouton par défaut
-    cancelId: 1
-  });
-
-  if (response === 1) { // 1 est 'Annuler'
-    return { success: false, message: 'Restauration annulée par l\'utilisateur.' };
-  }
 
   // 3. Procéder à la restauration en redémarrant l'application
   try {
-    fs.copyFileSync(backupPath, dbPath);
-    console.log(`Base de données restaurée depuis : ${backupPath}`);
+    // La commande Artisan gère déjà la confirmation, mais une confirmation Electron est plus "native".
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'Confirmation de la restauration',
+      message: 'Êtes-vous absolument certain de vouloir restaurer cette sauvegarde ?',
+      detail: 'Toutes vos données actuelles seront définitivement perdues et remplacées par les données de la sauvegarde. L\'application va redémarrer.',
+      buttons: ['Restaurer', 'Annuler'],
+      defaultId: 1,
+      cancelId: 1
+    });
+
+    if (response === 1) { // 1 est 'Annuler'
+      return { success: false, message: 'Restauration annulée.' };
+    }
+
+    // Exécute la commande Artisan. Le "--force" est nécessaire pour bypasser la confirmation en ligne de commande.
+    await runArtisanCommand('smartstore:restore-db', [`"${backupPath}"`, '--force']);
+
+    dialog.showMessageBox(mainWindow, { type: 'info', title: 'Succès', message: 'Restauration réussie. L\'application va maintenant redémarrer.' });
+
+    // Redémarrer l'application pour que les changements prennent effet
     app.relaunch();
     app.quit();
     return { success: true }; // Ne sera probablement pas atteint, mais c'est une bonne pratique
@@ -279,18 +337,19 @@ ipcMain.handle('restore-database', async () => {
 
 // --- GESTION DES ÉVÉNEMENTS DU MENU ---
 // Ces événements sont déclenchés par les clics dans le menu "Fichier"
-ipcMain.on('trigger-backup-from-window', async () => {
-  const result = await ipcMain.invoke('backup-database');
-  if (result.success) {
-    dialog.showMessageBox(mainWindow, { type: 'info', title: 'Succès', message: result.message });
-  } else if (result.message !== 'Sauvegarde annulée par l\'utilisateur.') {
-    dialog.showErrorBox('Erreur', result.message);
-  }
+ipcMain.on('trigger-backup', async () => {
+    const result = await ipcMain.invoke('backup-database');
+    if (result.success) {
+        dialog.showMessageBox(mainWindow, { type: 'info', title: 'Succès', message: result.message });
+    } else if (result.message !== 'Sauvegarde annulée.') {
+        dialog.showErrorBox('Erreur de sauvegarde', result.message);
+    }
 });
 
-ipcMain.on('trigger-restore-from-window', async () => {
-  const result = await ipcMain.invoke('restore-database');
-  if (!result.success && result.message !== 'Restauration annulée.') {
-    dialog.showErrorBox('Erreur', result.message);
-  }
+ipcMain.on('trigger-restore', async () => {
+    const result = await ipcMain.invoke('restore-database');
+    // Si la restauration échoue avant le redémarrage, on affiche une erreur.
+    if (!result.success && result.message !== 'Restauration annulée.') {
+        dialog.showErrorBox('Erreur de restauration', result.message);
+    }
 });
