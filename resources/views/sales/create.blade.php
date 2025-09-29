@@ -63,6 +63,16 @@
                                 <div class="col-md-4">
                                     <label class="form-label">Actions rapides</label>
                                     <div class="btn-group w-100">
+                                        <button type="button" class="btn btn-outline-secondary" 
+                                                id="backup-db-button"
+                                                title="Sauvegarder la base de données">
+                                            <i class="bi bi-database-down"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary" 
+                                                id="restore-db-button"
+                                                title="Restaurer la base de données">
+                                            <i class="bi bi-database-up"></i>
+                                        </button>
                                         <button type="button" class="btn btn-outline-primary" 
                                                 onclick="if(window.posManager) window.posManager.saveDraftPOS()"
                                                 title="Sauvegarder le brouillon">
@@ -144,6 +154,7 @@
         </div>
     </div>
 </div>
+
 <!-- Container pour les notifications -->
 <div id="notifications-container"></div>
 
@@ -471,8 +482,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const backupButton = document.getElementById('backup-db-button');
     if (backupButton) {
         backupButton.addEventListener('click', async () => {
-            // Vérifier si l'API ipcRenderer est disponible (elle est injectée par le preload script d'Electron)
-            if (window.electron && typeof window.electron.ipcRenderer.invoke === 'function') {
+            if (window.electron && typeof window.electron.ipcRenderer !== 'undefined' && typeof window.electron.ipcRenderer.invoke === 'function') {
                 try {
                     backupButton.disabled = true;
                     backupButton.innerHTML = '<i class="bi bi-hourglass-split"></i>';
@@ -485,7 +495,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         window.posManager.showNotification(result.message, 'error');
                     }
                 } catch (error) {
-                    window.posManager.showNotification(`Erreur critique : ${error.message}`, 'error');
+                    window.posManager.showNotification(`Erreur de sauvegarde : ${error.message}`, 'error');
                 } finally {
                     backupButton.disabled = false;
                     backupButton.innerHTML = '<i class="bi bi-database-down"></i>';
@@ -500,11 +510,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const restoreButton = document.getElementById('restore-db-button');
     if (restoreButton) {
         restoreButton.addEventListener('click', async () => {
-            if (window.electron && typeof window.electron.ipcRenderer.invoke === 'function') {
+            if (window.electron && typeof window.electron.ipcRenderer !== 'undefined' && typeof window.electron.ipcRenderer.invoke === 'function') {
                 try {
                     restoreButton.disabled = true;
                     restoreButton.innerHTML = '<i class="bi bi-hourglass-split"></i>';
-
+                    
                     const result = await window.electron.ipcRenderer.invoke('restore-database');
 
                     // Si la restauration est lancée, l'application va redémarrer.
@@ -513,7 +523,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         window.posManager.showNotification(result.message, 'error');
                     }
                 } catch (error) {
-                    window.posManager.showNotification(`Erreur critique : ${error.message}`, 'error');
+                    window.posManager.showNotification(`Erreur de restauration : ${error.message}`, 'error');
                 } finally {
                     // On ne réactive le bouton que si l'opération a été annulée ou a échoué
                     restoreButton.disabled = false;
@@ -524,31 +534,43 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
-    }, window.posConfig.autoSaveInterval
-);
 
-// Nettoyage au déchargement de la page
-window.autoSaveDraft = function() {
-    // Ne pas sauvegarder si le formulaire est en cours de soumission volontaire
-    if (isSubmitting) {
-        return;
+    // Écouter les événements venant du menu principal
+    if (window.electron && typeof window.electron.on === 'function') {
+        window.electron.on('trigger-backup', () => {
+            const backupBtn = document.getElementById('backup-db-button');
+            if (backupBtn) backupBtn.click();
+        });
+
+        window.electron.on('trigger-restore', () => {
+            const restoreBtn = document.getElementById('restore-db-button');
+            if (restoreBtn) restoreBtn.click();
+        });
     }
 
-    // Sauvegarder automatiquement si des items sont présents
-    if (window.posManager && window.posManager.saleItems.size > 0) {
-        window.posManager.saveDraftPOS();
-    }
-};
-window.addEventListener('beforeunload', window.autoSaveDraft);
+    // Nettoyage au déchargement de la page
+    window.autoSaveDraft = function() {
+        // Ne pas sauvegarder si le formulaire est en cours de soumission volontaire
+        if (isSubmitting) {
+            return;
+        }
 
-// Gestion des erreurs JavaScript globales
-window.addEventListener('error', function(e) {
-    console.error('Erreur JavaScript POS:', e.error);
-    
-    // Notification utilisateur pour les erreurs critiques
-    if (window.posManager) {
-        window.posManager.showNotification('Une erreur est survenue. Rechargez la page si nécessaire.', 'error');
-    }
+        // Sauvegarder automatiquement si des items sont présents
+        if (window.posManager && window.posManager.saleItems.size > 0) {
+            window.posManager.saveDraftPOS();
+        }
+    };
+    window.addEventListener('beforeunload', window.autoSaveDraft);
+
+    // Gestion des erreurs JavaScript globales
+    window.addEventListener('error', function(e) {
+        console.error('Erreur JavaScript POS:', e.error);
+        
+        // Notification utilisateur pour les erreurs critiques
+        if (window.posManager) {
+            window.posManager.showNotification('Une erreur est survenue. Rechargez la page si nécessaire.', 'error');
+        }
+    });
 });
 </script>
 @endpush
