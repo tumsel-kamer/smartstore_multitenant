@@ -353,3 +353,68 @@ ipcMain.on('trigger-restore', async () => {
         dialog.showErrorBox('Erreur de restauration', result.message);
     }
 });
+
+// --- GESTION DE LA PAGE DE SAUVEGARDES ---
+
+// Lister les fichiers de sauvegarde
+ipcMain.handle('list-backups', async () => {
+    const backupPath = path.join(storage_path('app/backups'));
+    if (!fs.existsSync(backupPath)) {
+        return []; // Retourne un tableau vide si le dossier n'existe pas
+    }
+
+    try {
+        const files = fs.readdirSync(backupPath);
+        const backupDetails = files
+            .filter(file => path.extname(file) === '.zip')
+            .map(file => {
+                const filePath = path.join(backupPath, file);
+                const stats = fs.statSync(filePath);
+                return {
+                    name: file,
+                    size: stats.size,
+                    date: stats.mtime.toISOString(),
+                };
+            })
+            .sort((a, b) => new Date(b.date) - new Date(a.date)); // Trier par date, du plus récent au plus ancien
+
+        return backupDetails;
+    } catch (error) {
+        console.error('Erreur lors du listage des sauvegardes:', error);
+        throw new Error('Impossible de lire le dossier des sauvegardes.');
+    }
+});
+
+// Restaurer depuis un nom de fichier spécifique
+ipcMain.handle('restore-backup-from-file', async (event, filename) => {
+    const backupFilePath = path.join(storage_path('app/backups'), filename);
+
+    if (!fs.existsSync(backupFilePath)) {
+        return { success: false, message: 'Fichier de sauvegarde introuvable.' };
+    }
+
+    // On utilise la même logique que la restauration manuelle, y compris la confirmation et le redémarrage
+    return await ipcMain.invoke('restore-database', backupFilePath);
+});
+
+// Supprimer un fichier de sauvegarde
+ipcMain.handle('delete-backup', async (event, filename) => {
+    const backupFilePath = path.join(storage_path('app/backups'), filename);
+
+    if (!fs.existsSync(backupFilePath)) {
+        return { success: false, message: 'Fichier de sauvegarde introuvable.' };
+    }
+
+    try {
+        fs.unlinkSync(backupFilePath);
+        return { success: true, message: `La sauvegarde "${filename}" a été supprimée.` };
+    } catch (error) {
+        console.error(`Erreur lors de la suppression de ${filename}:`, error);
+        return { success: false, message: `Échec de la suppression : ${error.message}` };
+    }
+});
+
+// Helper pour obtenir le chemin du storage de Laravel
+function storage_path(subpath = '') {
+    return path.join(laravelPath, 'storage', subpath);
+}
