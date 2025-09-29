@@ -265,9 +265,10 @@
     </div>
 
     <!-- Bootstrap JS - Local avec fallback CDN -->
-    <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}" 
-            onerror="this.onerror=null;var script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js';document.body.appendChild(script);">
+    <script src="{{ asset('js/bootstrap.bundle.min.js') }}" 
+            onerror="this.onerror=null; this.src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js';">
     </script>
+    
     
     <!-- Vérification JavaScript alternative -->
     <script>
