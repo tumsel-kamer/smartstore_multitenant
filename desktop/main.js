@@ -294,5 +294,3 @@ ipcMain.on('trigger-restore-from-window', async () => {
     dialog.showErrorBox('Erreur', result.message);
   }
 });
-  }
-});
