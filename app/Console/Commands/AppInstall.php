@@ -43,9 +43,20 @@ class AppInstall extends Command
             $this->info('🚀 Première configuration de l\'application SmartStore...');
         }
 
-        $bar = $this->option('quiet') ? null : $this->output->createProgressBar(5);
+        $bar = $this->option('quiet') ? null : $this->output->createProgressBar(6);
 
-        // --- Étape 1 : Création du fichier .env ---
+        // --- Étape 1 : Nettoyage des caches ---
+        try {
+            Artisan::call('cache:clear');
+            Artisan::call('config:clear');
+            Artisan::call('route:clear');
+            Artisan::call('view:clear');
+            if ($bar) { $bar->advance(); $this->line(' Caches précédents nettoyés.'); }
+        } catch (\Exception $e) {
+            $this->warn('   ⚠️ Avertissement : Le nettoyage du cache a échoué, mais l\'installation continue. Erreur : ' . $e->getMessage());
+        }
+
+        // --- Étape 2 : Création du fichier .env ---
         try {
             File::copy(base_path('.env.example'), $envPath);
             // Remplacer les valeurs par défaut pour SQLite
@@ -61,11 +72,11 @@ class AppInstall extends Command
             return 1;
         }
 
-        // --- Étape 2 : Génération de la clé d'application ---
+        // --- Étape 3 : Génération de la clé d'application ---
         Artisan::call('key:generate', ['--force' => true]);
         if ($bar) { $bar->advance(); $this->line(' Clé d\'application générée.'); }
 
-        // --- Étape 3 : Création du fichier de base de données SQLite ---
+        // --- Étape 4 : Création du fichier de base de données SQLite ---
         if (!File::exists($dbPath)) {
             try {
                 File::put($dbPath, ''); // Crée un fichier vide
@@ -79,7 +90,7 @@ class AppInstall extends Command
         }
         if ($bar) { $bar->advance(); $this->line(' Base de données prête.'); }
 
-        // --- Étape 4 : Lancement des migrations et des seeders ---
+        // --- Étape 5 : Lancement des migrations et des seeders ---
         try {
             // L'option --quiet est propagée automatiquement aux sous-commandes
             Artisan::call('migrate:fresh', [
@@ -95,10 +106,12 @@ class AppInstall extends Command
             return 1;
         }
 
-        // --- Étape 5 : Optimisation de l'application ---
-        Artisan::call('config:cache');
-        Artisan::call('route:cache');
-        if ($bar) { $bar->advance(); $this->line(' Caches optimisés.'); }
+        // --- Étape 6 : Optimisation de l'application ---
+        // Les commandes de cache peuvent causer des problèmes dans un environnement hybride.
+        // Elles ne sont pas critiques pour une application de bureau et peuvent être désactivées.
+        // Artisan::call('config:cache');
+        // Artisan::call('route:cache');
+        if ($bar) { $bar->advance(); $this->line(' Optimisation ignorée (recommandé pour bureau).'); }
 
         if (!$this->option('quiet')) {
             $bar->finish();
