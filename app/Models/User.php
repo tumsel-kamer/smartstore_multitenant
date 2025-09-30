@@ -33,10 +33,29 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * The attributes that should be cast.
      *
-     * @return array<string, string>
+     * @var array<string, string>
      */
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'password' => 'hashed',
+    ];
+
+    /**
+     * Accessor pour l'URL de la photo de profil avec cache-busting
+     */
+    public function getProfilePhotoUrlAttribute()
+    {
+        if ($this->profile_photo_path) {
+            // Utiliser updated_at pour éviter le cache
+            $timestamp = $this->updated_at ? $this->updated_at->timestamp : time();
+            return asset('storage/' . $this->profile_photo_path) . '?t=' . $timestamp;
+        }
+        
+        return asset('images/default-avatar.png');
+    }
+    
     protected function casts(): array
     {
         return ['password' => 'hashed'];

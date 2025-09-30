@@ -21,20 +21,36 @@
     $user = $user ?? auth()->user();
     $showName = $showName ?? false;
     $classes = $classes ?? '';
+    
+    // Générer les initiales à partir du nom
+    $nameParts = explode(' ', $user->name);
+    $initials = strtoupper(
+        (isset($nameParts[0]) ? substr($nameParts[0], 0, 1) : '') . 
+        (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : '')
+    );
+    if (strlen($initials) === 0) {
+        $initials = strtoupper(substr($user->name, 0, 2));
+    }
 @endphp
 
 <div class="d-inline-flex align-items-center {{ $classes }}">
-    @if($user->profile_photo_path)
+    @if($user->profile_photo_path && file_exists(public_path($user->profile_photo_path)))
         {{-- Photo de profil personnalisée --}}
-        <img src="{{ $user->profile_photo_url }}" 
+        <img src="{{ asset($user->profile_photo_path) }}" 
              alt="{{ $user->name }}" 
              class="rounded-circle user-avatar"
-             style="width: {{ $dimension }}; height: {{ $dimension }}; object-fit: cover;">
+             style="width: {{ $dimension }}; height: {{ $dimension }}; object-fit: cover;"
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+        {{-- Fallback avec initiales si l'image ne charge pas --}}
+        <div class="rounded-circle bg-primary text-white align-items-center justify-content-center user-avatar-initials"
+             style="width: {{ $dimension }}; height: {{ $dimension }}; font-size: calc({{ $dimension }} / 2.5); display: none;">
+            <span>{{ $initials }}</span>
+        </div>
     @else
         {{-- Avatar avec initiales --}}
         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center user-avatar-initials"
              style="width: {{ $dimension }}; height: {{ $dimension }}; font-size: calc({{ $dimension }} / 2.5);">
-            <span>{{ $user->initials }}</span>
+            <span>{{ $initials }}</span>
         </div>
     @endif
     

@@ -59,10 +59,18 @@
                             <div class="col-md-4 text-center mb-3 mb-md-0">
                                 {{-- Aperçu de la photo actuelle --}}
                                 <div class="position-relative d-inline-block">
-                                    <img id="profilePhotoPreview" 
-                                         src="{{ auth()->user()->profile_photo_url ?? asset('images/default-avatar.png') }}" 
-                                         alt="Photo de profil" 
-                                         class="rounded-circle img-thumbnail profile-photo-large">
+                                    @if(auth()->user()->profile_photo_path && file_exists(public_path(auth()->user()->profile_photo_path)))
+                                        <img id="profilePhotoPreview" 
+                                            src="{{ asset(auth()->user()->profile_photo_path) }}?v={{ time() }}" 
+                                            alt="Photo de profil" 
+                                            class="rounded-circle img-thumbnail profile-photo-large"
+                                            onerror="this.src='{{ asset('images/default-avatar.png') }}'">
+                                    @else
+                                        <img id="profilePhotoPreview" 
+                                            src="{{ asset('images/default-avatar.png') }}" 
+                                            alt="Photo de profil" 
+                                            class="rounded-circle img-thumbnail profile-photo-large">
+                                    @endif
                                     
                                     @if(auth()->user()->profile_photo_path)
                                     <button type="button" 
@@ -80,11 +88,11 @@
                                         <i class="fas fa-upload me-1"></i>Choisir une photo
                                     </label>
                                     <input type="file" 
-                                           id="profilePhotoInput" 
-                                           name="profile_photo" 
-                                           accept="image/*" 
-                                           class="d-none"
-                                           onchange="previewPhoto(event)">
+                                        id="profilePhotoInput" 
+                                        name="profile_photo" 
+                                        accept="image/*" 
+                                        class="d-none"
+                                        onchange="previewPhoto(event)">
                                 </div>
                             </div>
 
@@ -284,6 +292,7 @@
 </style>
 @endpush
 
+
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -349,4 +358,3 @@ function deletePhoto() {
 }
 </script>
 @endpush
-</document_content>

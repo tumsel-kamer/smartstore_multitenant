@@ -4,7 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Facades\Image;
+use Intervention\Image\ImageManager;
+use Intervention\Image\Drivers\Gd\Driver;
 
 class ProfilePhotoController extends Controller
 {
@@ -25,31 +26,37 @@ class ProfilePhotoController extends Controller
         $user = $request->user();
 
         // Supprimer l'ancienne photo si elle existe
-        if ($user->profile_photo_path) {
+        if ($user->profile_photo_path && Storage::disk('public')->exists($user->profile_photo_path)) {
             Storage::disk('public')->delete($user->profile_photo_path);
         }
 
-        // Traiter et enregistrer la nouvelle photo
+        // Traiter et enregistrer la nouvelle photo avec Intervention Image v3
         $file = $request->file('profile_photo');
-        $filename = 'profile-photos/' . $user->id . '-' . time() . '.' . $file->getClientOriginalExtension();
-
-        // Option 1 : Avec Intervention Image (redimensionnement)
-        // Décommentez si vous avez installé intervention/image
         
-        $image = Image::make($file);
-        $image->fit(400, 400); // Redimensionne en 400x400
-        Storage::disk('public')->put($filename, (string) $image->encode());
-        
+        // Utiliser un nom unique avec timestamp pour éviter le cache
+        $filename = 'profile-photos/' . $user->id . '-' . time() . '-' . uniqid() . '.' . $file->getClientOriginalExtension();
 
-        // Option 2 : Sans Intervention Image (simple upload)
-        $path = $file->storeAs('profile-photos', $user->id . '-' . time() . '.' . $file->getClientOriginalExtension(), 'public');
+        // Créer une instance du manager avec le driver GD
+        $manager = new ImageManager(new Driver());
+        
+        // Lire et redimensionner l'image
+        $image = $manager->read($file);
+        $image->cover(400, 400); // Redimensionne et recadre en 400x400
+        
+        // Sauvegarder l'image
+        $encodedImage = $image->encode();
+        Storage::disk('public')->put($filename, (string) $encodedImage);
 
         // Mettre à jour le chemin dans la base de données
-        $user->update([
-            'profile_photo_path' => $path,
-        ]);
+        $user->profile_photo_path = $filename;
+        $user->save();
 
-        return redirect()->back()->with('success', 'Photo de profil mise à jour avec succès !');
+        // Retourner avec un paramètre pour forcer le rafraîchissement côté client
+        return redirect()->back()->with([
+            'success' => 'Photo de profil mise à jour avec succès !',
+            'photo_updated' => true,
+            'new_photo_url' => asset('storage/' . $filename) . '?t=' . time()
+        ]);
     }
 
     /**
@@ -61,14 +68,18 @@ class ProfilePhotoController extends Controller
 
         if ($user->profile_photo_path) {
             // Supprimer le fichier
-            Storage::disk('public')->delete($user->profile_photo_path);
+            if (Storage::disk('public')->exists($user->profile_photo_path)) {
+                Storage::disk('public')->delete($user->profile_photo_path);
+            }
 
             // Mettre à jour la base de données
-            $user->update([
-                'profile_photo_path' => null,
-            ]);
+            $user->profile_photo_path = null;
+            $user->save();
 
-            return redirect()->back()->with('success', 'Photo de profil supprimée avec succès !');
+            return redirect()->back()->with([
+                'success' => 'Photo de profil supprimée avec succès !',
+                'photo_deleted' => true
+            ]);
         }
 
         return redirect()->back()->with('status', 'Aucune photo de profil à supprimer.');
