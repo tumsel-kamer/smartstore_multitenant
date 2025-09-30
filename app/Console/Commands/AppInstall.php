@@ -30,7 +30,7 @@ class AppInstall extends Command
     public function handle()
     {
         $envPath = base_path('.env');
-        $dbPath = database_path(env('DB_DATABASE', 'database.sqlite'));
+        $dbPath = database_path('database.sqlite'); // Chemin fixe pour la version bureau
 
         // Si le .env existe, on considère que l'installation est déjà faite.
         if (File::exists($envPath)) {
@@ -58,15 +58,16 @@ class AppInstall extends Command
 
         // --- Étape 2 : Création du fichier .env ---
         try {
-            File::copy(base_path('.env.example'), $envPath);
-            // Remplacer les valeurs par défaut pour SQLite
-            $dbAbsolutePath = realpath($dbPath);
-            file_put_contents($envPath, preg_replace(
-                '/^DB_DATABASE=.*$/m',
-                'DB_DATABASE=' . $dbAbsolutePath,
-                file_get_contents($envPath)
-            ));
-            if ($bar) { $bar->advance(); $this->line(' Fichier .env créé.'); }
+            // Utiliser .env.desktop comme modèle
+            if (!File::exists(base_path('.env.desktop'))) {
+                $this->error('   ❌ Fichier modèle .env.desktop introuvable.');
+                return 1;
+            }
+            File::copy(base_path('.env.desktop'), $envPath);
+            
+            // Mettre à jour le chemin absolu de la base de données dans le .env
+            $this->updateEnvVariable($envPath, 'DB_DATABASE', realpath($dbPath));
+            if ($bar) { $bar->advance(); $this->line(' Fichier .env créé à partir du modèle bureau.'); }
         } catch (\Exception $e) {
             $this->error('   ❌ Impossible de créer le fichier .env. Vérifiez les permissions.');
             return 1;
@@ -107,10 +108,6 @@ class AppInstall extends Command
         }
 
         // --- Étape 6 : Optimisation de l'application ---
-        // Les commandes de cache peuvent causer des problèmes dans un environnement hybride.
-        // Elles ne sont pas critiques pour une application de bureau et peuvent être désactivées.
-        // Artisan::call('config:cache');
-        // Artisan::call('route:cache');
         if ($bar) { $bar->advance(); $this->line(' Optimisation ignorée (recommandé pour bureau).'); }
 
         if (!$this->option('quiet')) {
@@ -118,5 +115,22 @@ class AppInstall extends Command
             $this->info("\n✅ Installation terminée avec succès ! L'application est prête à être lancée.");
         }
         return 0;
+    }
+
+    /**
+     * Met à jour une variable dans un fichier .env.
+     *
+     * @param string $path
+     * @param string $key
+     * @param string $value
+     * @return void
+     */
+    protected function updateEnvVariable(string $path, string $key, string $value): void
+    {
+        $content = file_get_contents($path);
+        $escapedValue = str_replace('\\', '\\\\', $value); // Échapper les backslashes pour Windows
+        $pattern = "/^{$key}=.*/m";
+        $replacement = "{$key}={$escapedValue}";
+        file_put_contents($path, preg_replace($pattern, $replacement, $content));
     }
 }

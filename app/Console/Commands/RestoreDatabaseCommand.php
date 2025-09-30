@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
 use ZipArchive;
 
@@ -14,7 +15,7 @@ class RestoreDatabaseCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'smartstore:restore-db {backupFile : Le chemin vers le fichier de sauvegarde ZIP.}';
+    protected $signature = 'smartstore:restore-db {backupFile : Le chemin vers le fichier de sauvegarde ZIP.} {--force}';
 
     /**
      * The console command description.
@@ -45,11 +46,25 @@ class RestoreDatabaseCommand extends Command
         }
 
         // 3. Demander une confirmation claire et explicite
-        if (!$this->confirm('ÊTES-VOUS SÛR ? Toutes les données actuelles seront écrasées par cette sauvegarde. Cette action est irréversible.')) {
+        if (!$this->option('force') && !$this->confirm('ÊTES-VOUS SÛR ? Toutes les données actuelles seront écrasées par cette sauvegarde. Cette action est irréversible.')) {
             $this->info('Restauration annulée.');
             return Command::SUCCESS;
         }
 
+        // 3.1. Créer une sauvegarde de la base de données actuelle avant de l'écraser
+        $this->info('🛡️  Création d\'une sauvegarde de sécurité de la base de données actuelle...');
+        $safetyBackupName = 'backup-before-restore-' . now()->format('Y-m-d_H-i-s');
+        
+        try {
+            Artisan::call('smartstore:backup-db', ['--filename' => $safetyBackupName]);
+            $output = Artisan::output();
+            $this->info("   Sauvegarde de sécurité créée. Vous pouvez la trouver dans le dossier storage/app/backups/");
+        } catch (\Exception $e) {
+            $this->error("❌ Impossible de créer la sauvegarde de sécurité. La restauration est annulée.");
+            Log::error("Échec de la sauvegarde de sécurité avant restauration: " . $e->getMessage());
+            return Command::FAILURE;
+        }
+        
         $this->info('🔄 Restauration de la base de données en cours...');
 
         $dbPath = config('database.connections.sqlite.database');

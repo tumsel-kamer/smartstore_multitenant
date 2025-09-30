@@ -179,9 +179,6 @@ function runArtisanCommand(command, args = []) {
   });
 }
 
-const menu = Menu.buildFromTemplate(menuTemplate);
-Menu.setApplicationMenu(menu);
-
 app.on('ready', async () => {
     // Construire et appliquer le menu ici, après que l'app soit prête
     const menu = Menu.buildFromTemplate(menuTemplate);
@@ -201,10 +198,10 @@ app.on('window-all-closed', () => {
     }
 });
 
-// Arrêter le serveur PHP à la fermeture de l'application
-app.on('quit', async (event) => {
-    // Empêche la fermeture immédiate pour nous laisser le temps de faire la sauvegarde
-    event.preventDefault();
+// Logique de sauvegarde avant de quitter
+app.on('before-quit', async (event) => {
+    // Empêche la fermeture immédiate pour laisser le temps de faire la sauvegarde
+    // Note: 'before-quit' est plus fiable pour les opérations asynchrones.
 
     // --- Logique de sauvegarde automatique quotidienne ---
     const userDataPath = app.getPath('userData'); // Dossier fiable pour stocker les données de l'app
@@ -219,10 +216,11 @@ app.on('quit', async (event) => {
     // Si la dernière sauvegarde ne date pas d'aujourd'hui, on en fait une nouvelle.
     if (lastBackupDate !== today) {
         console.log('Lancement de la sauvegarde automatique quotidienne...');
+        event.preventDefault(); // On empêche la fermeture uniquement si une sauvegarde est nécessaire
         try {
             // Exécute la commande de sauvegarde sans nom de fichier pour un horodatage automatique
             await runArtisanCommand('smartstore:backup-db');
-            // Met à jour le fichier avec la date du jour pour ne pas refaire la sauvegarde
+            // Met à jour le fichier avec la date du jour pour ne pas refaire la sauvegarde le même jour
             fs.writeFileSync(lastBackupFilePath, today, 'utf8');
             console.log('Sauvegarde automatique terminée avec succès.');
         } catch (error) {
@@ -230,13 +228,15 @@ app.on('quit', async (event) => {
             // On ne bloque pas la fermeture en cas d'échec, mais on le consigne.
         }
     }
+});
 
-    // --- Arrêt propre du serveur et fermeture de l'application ---
+// Arrêter le serveur PHP à la fermeture de l'application
+app.on('quit', () => {
+    // --- Arrêt propre du serveur ---
     if (phpServer) {
         phpServer.close();
         console.log('Serveur PHP arrêté.');
     }
-    app.exit(); // Force la fermeture de l'application
 });
 
 app.on('activate', () => {
@@ -262,16 +262,15 @@ ipcMain.handle('backup-database', async (event) => {
 
   try {
     // Utilise la commande Artisan pour créer une sauvegarde ZIP propre
-    const filenameWithoutExt = path.basename(filePath, '.zip');
-    const backupDir = path.dirname(filePath);
+    const filenameWithoutExt = path.basename(filePath, '.zip');    
     
     // L'astuce est de créer la sauvegarde dans son dossier par défaut, puis de la déplacer.
     const output = await runArtisanCommand('smartstore:backup-db', [`--filename=${filenameWithoutExt}`]);
     
-    // Extraire le chemin du fichier créé depuis la sortie de la commande
-    const createdFilePathMatch = output.match(/Fichier : (.*)/);
+    // Extraire le chemin du fichier créé depuis la sortie de la commande (plus robuste)
+    const createdFilePathMatch = output.match(/Fichier\s*:\s*<comment>(.*?)<\/comment>/);
     if (!createdFilePathMatch) {
-      throw new Error("Impossible de trouver le chemin du fichier de sauvegarde dans la sortie de la commande.");
+      throw new Error("Impossible de trouver le chemin du fichier de sauvegarde dans la sortie de la commande Artisan.");
     }
     const sourcePath = createdFilePathMatch[1].trim();
 
@@ -327,7 +326,7 @@ ipcMain.handle('restore-database', async (event) => {
 
     // Redémarrer l'application pour que les changements prennent effet
     app.relaunch();
-    app.quit();
+    app.exit(); // Utiliser exit() pour une fermeture plus immédiate après relaunch
     return { success: true }; // Ne sera probablement pas atteint, mais c'est une bonne pratique
   } catch (error) {
     console.error('Erreur lors de la restauration:', error);
@@ -411,6 +410,36 @@ ipcMain.handle('delete-backup', async (event, filename) => {
     } catch (error) {
         console.error(`Erreur lors de la suppression de ${filename}:`, error);
         return { success: false, message: `Échec de la suppression : ${error.message}` };
+    }
+});
+
+// Télécharger une sauvegarde spécifique
+ipcMain.handle('download-backup', async (event, filename) => {
+    const sourcePath = path.join(storage_path('app/backups'), filename);
+
+    if (!fs.existsSync(sourcePath)) {
+        return { success: false, message: 'Fichier de sauvegarde introuvable.' };
+    }
+
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+        title: 'Télécharger la sauvegarde',
+        defaultPath: filename,
+        filters: [
+            { name: 'Archives ZIP', extensions: ['zip'] },
+            { name: 'Tous les fichiers', extensions: ['*'] }
+        ]
+    });
+
+    if (canceled || !filePath) {
+        return { success: false, message: 'Téléchargement annulé.' };
+    }
+
+    try {
+        fs.copyFileSync(sourcePath, filePath);
+        return { success: true, message: `Sauvegarde téléchargée avec succès dans : ${filePath}` };
+    } catch (error) {
+        console.error('Erreur lors de la copie de la sauvegarde:', error);
+        return { success: false, message: `Échec du téléchargement : ${error.message}` };
     }
 });
 

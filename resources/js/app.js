@@ -1,15 +1,6 @@
-﻿// Import Bootstrap JavaScript
-import 'bootstrap';
-// resources/js/app.js
+﻿﻿// Importe Bootstrap (JS et Popper.js inclus)
+// C'est la seule ligne nécessaire pour le JS de Bootstrap.
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
-// Import Bootstrap CSS (si vous préférez l'importer ici plutôt que dans le CSS)
-// import 'bootstrap/dist/css/bootstrap.min.css';
-
-// Make sure Bootstrap is imported and available globally
-import 'bootstrap';
-
-// If you want Bootstrap available globally
-window.bootstrap = require('bootstrap');
 
 // Import des autres dépendances
 import $ from 'jquery';

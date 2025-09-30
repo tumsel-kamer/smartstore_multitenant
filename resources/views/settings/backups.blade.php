@@ -106,7 +106,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         <td>${new Date(backup.date).toLocaleString('fr-FR')}</td>
                         <td class="text-end">${formatBytes(backup.size)}</td>
                         <td class="text-center">
-                            <button class="btn btn-sm btn-outline-success btn-restore" data-filename="${backup.name}" title="Restaurer"><i class="bi bi-arrow-clockwise"></i></button>
+                            <button class="btn btn-sm btn-outline-primary btn-download" data-filename="${backup.name}" title="Télécharger"><i class="bi bi-download"></i></button>
+                            <button class="btn btn-sm btn-outline-success btn-restore ms-1" data-filename="${backup.name}" title="Restaurer"><i class="bi bi-arrow-clockwise"></i></button>
                             <button class="btn btn-sm btn-outline-danger btn-delete" data-filename="${backup.name}" title="Supprimer"><i class="bi bi-trash"></i></button>
                         </td>
                     `;
@@ -143,6 +144,22 @@ document.addEventListener('DOMContentLoaded', function() {
                 showNotification(result.message, result.success ? 'success' : 'error');
                 if (result.success) loadBackups(); // Recharger la liste
             }
+        } else if (button.classList.contains('btn-download')) {
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+            try {
+                const result = await window.electron.invoke('download-backup', filename);
+                if (result.success) {
+                    showNotification(result.message, 'success');
+                } else if (result.message !== 'Téléchargement annulé.') {
+                    showNotification(result.message, 'error');
+                }
+            } catch (error) {
+                showNotification(`Erreur de téléchargement : ${error.message}`, 'error');
+            } finally {
+                button.disabled = false;
+                button.innerHTML = '<i class="bi bi-download"></i>';
+            }
         }
     });
 
@@ -160,5 +177,30 @@ document.addEventListener('DOMContentLoaded', function() {
     // Chargement initial
     loadBackups();
 });
+
+/**
+ * Affiche une notification à l'utilisateur.
+ * Cette fonction est nécessaire car elle est appelée dans le code ci-dessus.
+ */
+function showNotification(message, type = 'info') {
+    const colorMap = { success: 'success', error: 'danger', warning: 'warning', info: 'info' };
+    const bgColor = colorMap[type] || 'info';
+
+    const toastContainer = document.getElementById('notifications-container') || (() => {
+        const container = document.createElement('div');
+        container.id = 'notifications-container';
+        container.className = 'toast-container position-fixed top-0 end-0 p-3'
+        document.body.appendChild(container);
+        return container;
+    })();
+
+    const toastWrapper = document.createElement('div');
+    toastWrapper.innerHTML = `<div class="toast align-items-center text-white bg-${bgColor} border-0" role="alert" aria-live="assertive" aria-atomic="true"><div class="d-flex"><div class="toast-body">${message}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div></div>`;
+    const toastElement = toastWrapper.firstChild;
+    toastContainer.appendChild(toastElement);
+    const toast = new bootstrap.Toast(toastElement, { delay: 5000 });
+    toast.show();
+    toastElement.addEventListener('hidden.bs.toast', () => toastElement.remove());
+}
 </script>
 @endpush
