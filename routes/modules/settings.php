@@ -10,4 +10,5 @@ Route::prefix('settings')->name('settings.')->group(function () {
     Route::get('/clear-cache', [SettingsController::class, 'clearCache'])->name('clear-cache');
     Route::get('/toggle-maintenance', [SettingsController::class, 'toggleMaintenanceMode'])->name('toggle-maintenance');
     Route::post('/backup', [SettingsController::class, 'createBackup'])->name('backup');
+    Route::get('/backups', [SettingsController::class, 'backups'])->name('backups');
 });
