@@ -10,9 +10,9 @@ let phpServer;
 let serverUrl;
 
 // Détermine si l'application est packagée ou en développement
-const isDev = !app.isPackaged;
-const appBasePath = isDev ? path.join(__dirname, '..') : path.join(process.resourcesPath, 'app');
-const laravelPath = isDev ? path.join(__dirname, '..') : appBasePath;
+const isDev = process.env.NODE_ENV !== 'production';
+const appBasePath = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..');
+const laravelPath = app.isPackaged ? path.join(process.resourcesPath, 'app') : path.join(__dirname, '..');
 
 async function checkFirstRun() {
   const envFile = path.join(laravelPath, '.env');
@@ -28,7 +28,7 @@ async function checkFirstRun() {
     buttons: ['OK']
   });
 
-  const phpPath = path.join(appBasePath, 'php', 'php.exe');
+  const phpPath = app.isPackaged ? path.join(process.resourcesPath, 'php', 'php.exe') : path.join(__dirname, 'php', 'php.exe');
   const artisanPath = path.join(laravelPath, 'artisan');
   const command = `"${phpPath}" "${artisanPath}" app:install --quiet`;
 
@@ -90,7 +90,7 @@ function createWindow() {
 function startPhpServer() {
     // Configuration du serveur PHP
     const serverConfig = {
-        php: path.join(appBasePath, 'php', 'php.exe'), // Chemin vers un PHP portable
+        php: app.isPackaged ? path.join(process.resourcesPath, 'php', 'php.exe') : path.join(__dirname, 'php', 'php.exe'), // Chemin vers un PHP portable
         host: '127.0.0.1',
         port: 8000, // Port standard pour Laravel
         root: path.join(laravelPath, 'public'),
@@ -167,7 +167,7 @@ const menuTemplate = [
 ];
 
 function runArtisanCommand(command, args = []) {
-  const phpPath = path.join(appBasePath, 'php', 'php.exe');
+  const phpPath = isPackaged ? path.join(appBasePath, 'php', 'php.exe') : path.join(__dirname, 'php', 'php.exe');
   const artisanPath = path.join(laravelPath, 'artisan');
   const fullCommand = `"${phpPath}" "${artisanPath}" ${command} ${args.join(' ')}`;
 

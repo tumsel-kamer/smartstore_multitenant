@@ -4,8 +4,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder",
-    "debug": "electron --inspect ."
+    "dist": "electron-builder --win --x64 --ia32"
   },
   "keywords": [],
   "author": "BANG NTEME Jean-Baptiste",
@@ -21,16 +20,40 @@
   "build": {
     "appId": "com.votreentreprise.smartstore",
     "productName": "SmartStore",
+    "copyright": "copyright © 2025 Votre Nom ou Entreprise",
+    "extraMetadata": {
+      "main": "main.js"
+    },
     "directories": {
       "buildResources": "assets",
       "output": "dist"
     },
     "win": {
-      "target": "nsis",
-      "icon": "desktop/assets/icon.ico",
-      "publisherName": "Votre Nom ou Entreprise",
-      "rfc3161TimeStampServer": "http://timestamp.sectigo.com",
-      "signExts": [".exe", ".dll"]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SmartStore",
+      "uninstallDisplayName": "Désinstaller SmartStore",
+      "installerIcon": "desktop/assets/icon.ico",
+      "uninstallerIcon": "desktop/assets/icon.ico",
+      "installerHeaderIcon": "desktop/assets/icon.ico",
+      "license": "LICENSE.txt",
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "icon": "desktop/assets/icon.ico"
     },
     "files": [
       "**/*",
@@ -59,11 +82,5 @@
           "**/*"
         ]
       }
-    ],
-    "nsis": {
-      "oneClick": false,
-      "perMachine": true,
-      "allowToChangeInstallationDirectory": true
-    }
-  }
-}
+    ]
+} 
