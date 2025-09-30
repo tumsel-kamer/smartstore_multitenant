@@ -7,3 +7,430 @@
 [x-cloak] {
     display: none;
 }
+
+/**
+ * Styles CSS avancés pour les avatars
+ * À placer dans : public/css/avatar-styles.css
+ * Ou dans : resources/css/app.css
+ */
+
+/* ========================================
+   BASE STYLES
+   ======================================== */
+
+.user-avatar {
+    position: relative;
+    display: inline-block;
+    transition: all 0.3s ease;
+}
+
+.user-avatar img,
+.user-avatar-initials {
+    border: 2px solid #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* ========================================
+   HOVER EFFECTS
+   ======================================== */
+
+/* Effet Zoom */
+.user-avatar.hover-zoom:hover img,
+.user-avatar.hover-zoom:hover .user-avatar-initials {
+    transform: scale(1.1);
+}
+
+/* Effet Rotation */
+.user-avatar.hover-rotate:hover img,
+.user-avatar.hover-rotate:hover .user-avatar-initials {
+    transform: rotate(5deg) scale(1.05);
+}
+
+/* Effet Glow */
+.user-avatar.hover-glow:hover img,
+.user-avatar.hover-glow:hover .user-avatar-initials {
+    box-shadow: 0 0 20px rgba(0, 123, 255, 0.6);
+}
+
+/* Effet Bounce */
+.user-avatar.hover-bounce:hover img,
+.user-avatar.hover-bounce:hover .user-avatar-initials {
+    animation: bounce 0.5s ease;
+}
+
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+/* Effet Pulse */
+.user-avatar.hover-pulse:hover img,
+.user-avatar.hover-pulse:hover .user-avatar-initials {
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+
+/* ========================================
+   BADGES & STATUS
+   ======================================== */
+
+/* Badge de statut en ligne */
+.user-avatar-status {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.user-avatar-status.online {
+    background-color: #28a745;
+}
+
+.user-avatar-status.away {
+    background-color: #ffc107;
+}
+
+.user-avatar-status.busy {
+    background-color: #dc3545;
+}
+
+.user-avatar-status.offline {
+    background-color: #6c757d;
+}
+
+/* Animation du statut en ligne */
+.user-avatar-status.online::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    right: -2px;
+    bottom: -2px;
+    border-radius: 50%;
+    border: 2px solid #28a745;
+    animation: statusPulse 2s infinite;
+}
+
+@keyframes statusPulse {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1.5);
+        opacity: 0;
+    }
+}
+
+/* Badge de notification */
+.user-avatar-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background-color: #dc3545;
+    color: white;
+    font-size: 0.7rem;
+    font-weight: bold;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* ========================================
+   BORDERS & FRAMES
+   ======================================== */
+
+/* Bordure dégradée */
+.user-avatar.border-gradient {
+    padding: 3px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 50%;
+}
+
+.user-avatar.border-gradient img {
+    border: 3px solid #fff;
+}
+
+/* Bordure animée */
+.user-avatar.border-animated {
+    position: relative;
+}
+
+.user-avatar.border-animated::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    right: -4px;
+    bottom: -4px;
+    border-radius: 50%;
+    background: linear-gradient(45deg, #ff0081, #00d4ff, #ff0081);
+    background-size: 400%;
+    animation: borderRotate 3s linear infinite;
+    z-index: -1;
+}
+
+@keyframes borderRotate {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+}
+
+/* Cadre hexagonal */
+.user-avatar.hexagon {
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
+/* Cadre étoile */
+.user-avatar.star {
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+/* ========================================
+   GROUPS & STACKS
+   ======================================== */
+
+/* Pile d'avatars */
+.avatar-stack {
+    display: flex;
+    padding-left: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.avatar-stack .user-avatar {
+    margin-left: -15px;
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+.avatar-stack .user-avatar:first-child {
+    margin-left: 0;
+}
+
+.avatar-stack .user-avatar:hover {
+    transform: translateY(-5px);
+    z-index: 10;
+}
+
+/* Grille d'avatars */
+.avatar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    gap: 1rem;
+}
+
+/* ========================================
+   LOADING & SKELETON
+   ======================================== */
+
+/* Skeleton loading */
+.user-avatar-skeleton {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+    background-size: 200% 100%;
+    animation: loading 1.5s ease-in-out infinite;
+}
+
+@keyframes loading {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* Spinner de chargement */
+.user-avatar-loading {
+    position: relative;
+}
+
+.user-avatar-loading::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 80%;
+    height: 80%;
+    margin: -40% 0 0 -40%;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* ========================================
+   THEMES
+   ======================================== */
+
+/* Thème sombre */
+.dark-theme .user-avatar img,
+.dark-theme .user-avatar-initials {
+    border-color: #2d3748;
+}
+
+.dark-theme .user-avatar-status {
+    border-color: #2d3748;
+}
+
+/* Thème minimal */
+.minimal-theme .user-avatar img,
+.minimal-theme .user-avatar-initials {
+    border: none;
+    box-shadow: none;
+}
+
+/* Thème glassmorphism */
+.glass-theme .user-avatar-initials {
+    background: rgba(255, 255, 255, 0.1);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* ========================================
+   RESPONSIVE
+   ======================================== */
+
+@media (max-width: 768px) {
+    .avatar-stack .user-avatar {
+        margin-left: -10px;
+    }
+
+    .avatar-grid {
+        grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+        gap: 0.5rem;
+    }
+
+    .user-avatar-badge {
+        min-width: 16px;
+        height: 16px;
+        font-size: 0.6rem;
+    }
+}
+
+/* ========================================
+   UTILITY CLASSES
+   ======================================== */
+
+/* Ombres */
+.avatar-shadow-sm {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+}
+
+.avatar-shadow-md {
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+.avatar-shadow-lg {
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Opacités */
+.avatar-opacity-50 {
+    opacity: 0.5;
+}
+
+.avatar-opacity-75 {
+    opacity: 0.75;
+}
+
+/* Filtres */
+.avatar-grayscale {
+    filter: grayscale(100%);
+}
+
+.avatar-grayscale:hover {
+    filter: grayscale(0%);
+}
+
+.avatar-blur {
+    filter: blur(5px);
+    transition: filter 0.3s ease;
+}
+
+.avatar-blur:hover {
+    filter: blur(0);
+}
+
+/* ========================================
+   ANIMATIONS D'ENTRÉE
+   ======================================== */
+
+.avatar-fade-in {
+    animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.avatar-scale-in {
+    animation: scaleIn 0.3s ease;
+}
+
+@keyframes scaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.avatar-slide-in {
+    animation: slideIn 0.4s ease;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* ========================================
+   PRINT STYLES
+   ======================================== */
+
+@media print {
+    .user-avatar-status,
+    .user-avatar-badge {
+        display: none;
+    }
+
+    .user-avatar img,
+    .user-avatar-initials {
+        box-shadow: none;
+        border: 1px solid #000;
+    }
+}
