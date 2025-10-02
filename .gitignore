@@ -22,6 +22,7 @@
 /storage/pail
 /desktop/node_modules
 /desktop/dist
+/desktop/smartstore-app
 /php-portable
 /vendor
 Homestead.json

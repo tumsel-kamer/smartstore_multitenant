@@ -12,7 +12,7 @@ use Spatie\Permission\Models\Role;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
-use App\Http\Requests\StoreUserRequest; // Assuming you have a Form Request
+use App\Http\Requests\StoreUserRequest;
 
 class UserController extends Controller
 {
@@ -29,9 +29,32 @@ class UserController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $users = $this->userService->getPaginatedUsers(10);
+        $query = User::with('roles');
+        
+        // Recherche par nom ou email
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+        
+        // Filtre par statut
+        if ($request->filter === 'active') {
+            $query->whereNotNull('email_verified_at');
+        } elseif ($request->filter === 'pending') { // Fix: 'id' was not a method, it was a property. Changed to 'email_verified_at'
+            $query->whereNull('email_verified_at');
+        }
+        
+        // Tri par date de création (plus récent en premier)
+        $query->latest();
+        
+        // Pagination
+        $users = $query->paginate(15)->withQueryString();
+        
         return view('admin.users.index', compact('users'));
     }
 
@@ -51,10 +74,14 @@ class UserController extends Controller
     {
         try {
             $user = $this->userService->createUser($request->validated());
-            return redirect()->route('admin.users.index')->with('success', 'Utilisateur créé avec succès.');
+            return redirect()
+                ->route('admin.users.index')
+                ->with('success', 'Utilisateur créé avec succès.');
         } catch (\Throwable $e) {
             Log::error('Failed to create user: ' . $e->getMessage());
-            return back()->withInput()->with('error', 'Une erreur est survenue lors de la création de l\'utilisateur.');
+            return back()
+                ->withInput()
+                ->with('error', 'Une erreur est survenue lors de la création de l\'utilisateur.');
         }
     }
 
@@ -64,7 +91,7 @@ class UserController extends Controller
     public function show(User $user)
     {
         $user->load('roles', 'permissions');
-        $temporalPermissions = $this->rbacService->getActiveTemporalPermissions($user); // This method exists in SmartStoreRBACService
+        $temporalPermissions = $this->rbacService->getActiveTemporalPermissions($user);
         return view('admin.users.show', compact('user', 'temporalPermissions'));
     }
 
@@ -85,10 +112,14 @@ class UserController extends Controller
     {
         try {
             $this->userService->updateUser($user, $request->validated());
-            return redirect()->route('admin.users.index')->with('success', 'Utilisateur mis à jour avec succès.');
+            return redirect()
+                ->route('admin.users.index')
+                ->with('success', 'Utilisateur mis à jour avec succès.');
         } catch (\Throwable $e) {
             Log::error('Failed to update user: ' . $e->getMessage());
-            return back()->withInput()->with('error', 'Une erreur est survenue lors de la mise à jour de l\'utilisateur.');
+            return back()
+                ->withInput()
+                ->with('error', 'Une erreur est survenue lors de la mise à jour de l\'utilisateur.');
         }
     }
 
@@ -97,12 +128,20 @@ class UserController extends Controller
      */
     public function destroy(User $user): RedirectResponse
     {
+        // Empêcher l'utilisateur de se supprimer lui-même
+        if (auth()->id() === $user->id) {
+            return back()->with('error', 'Vous ne pouvez pas supprimer votre propre compte.');
+        }
+
         try {
             $this->userService->deleteUser($user);
-            return redirect()->route('admin.users.index')->with('success', 'Utilisateur supprimé avec succès.');
+            return redirect()
+                ->route('admin.users.index')
+                ->with('success', 'Utilisateur supprimé avec succès.');
         } catch (\Throwable $e) {
             Log::error('Failed to delete user: ' . $e->getMessage());
-            return back()->with('error', 'Une erreur est survenue lors de la suppression de l\'utilisateur: ' . $e->getMessage());
+            return back()
+                ->with('error', 'Une erreur est survenue lors de la suppression de l\'utilisateur: ' . $e->getMessage());
         }
     }
 
@@ -121,7 +160,8 @@ class UserController extends Controller
             return back()->with('success', 'Permission temporaire accordée avec succès.');
         } catch (\Throwable $e) {
             Log::error('Failed to grant temporal permission: ' . $e->getMessage());
-            return back()->with('error', 'Erreur lors de l\'octroi de la permission temporaire: ' . $e->getMessage());
+            return back()
+                ->with('error', 'Erreur lors de l\'octroi de la permission temporaire: ' . $e->getMessage());
         }
     }
 
@@ -130,6 +170,11 @@ class UserController extends Controller
      */
     public function deactivate(User $user): RedirectResponse
     {
+        // Empêcher l'utilisateur de se désactiver lui-même
+        if (auth()->id() === $user->id) {
+            return back()->with('error', 'Vous ne pouvez pas désactiver votre propre compte.');
+        }
+
         $this->userService->deactivateUser($user);
         return back()->with('success', 'Utilisateur désactivé avec succès.');
     }
@@ -142,8 +187,22 @@ class UserController extends Controller
         $this->userService->reactivateUser($user);
         return back()->with('success', 'Utilisateur réactivé avec succès.');
     }
-}
 
-/*
-[PROMPT_SUGGESTION]Can you add a method to the `UserService` to handle user deletion and soft-deletion?[/PROMPT_SUGGESTION]
-*/
+    /**
+     * Export users to Excel.
+     */
+    public function exportExcel()
+    {
+        // TODO: Implement Excel export
+        return back()->with('info', 'Fonctionnalité d\'export Excel à venir.');
+    }
+
+    /**
+     * Export users to PDF.
+     */
+    public function exportPdf()
+    {
+        // TODO: Implement PDF export
+        return back()->with('info', 'Fonctionnalité d\'export PDF à venir.');
+    }
+}
