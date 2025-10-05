@@ -2,27 +2,50 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
-    public function run(): void
+    public function run()
     {
-        // User::factory(10)->create();
-
         $this->call([
-            ActivitySeeder::class,
-            ProductSeeder::class,
+            // Core tables first
+            UsersTableSeeder::class,
+            CategoriesTableSeeder::class,
+            CustomerGroupsTableSeeder::class,
+            CustomersTableSeeder::class, // Customers before customer documents
+            CustomerDocumentsTableSeeder::class, // Add this line - depends on customers and users
+            
+            ProductsTableSeeder::class,
+            
+            // Expenses
+            ExpenseCategoriesTableSeeder::class,
+            ExpensesTableSeeder::class,
+            
+            // Roles & Permissions
+            RolesTableSeeder::class,
+            PermissionsTableSeeder::class,
+            RoleHasPermissionsTableSeeder::class,
+            ModelHasRolesTableSeeder::class,
+            RoleLimitsTableSeeder::class,
+            
+            // Quotes
+            QuotesTableSeeder::class,
+            QuoteItemsTableSeeder::class,
+            
+            // Sales
+            SalesTableSeeder::class,
+            SaleItemsTableSeeder::class,
+            SaleReturnsTableSeeder::class,
+            
+            // Banking
+            BankAccountsTableSeeder::class,
+            BankDepositsTableSeeder::class,
+            
+            // System tables
+            ActivitiesTableSeeder::class,
+            InventoryMovementsTableSeeder::class,
+            SystemNotificationsTableSeeder::class,
         ]);
-
-        $this->call(RolesAndPermissionsSeeder::class);
     }
 }
-    
-
-

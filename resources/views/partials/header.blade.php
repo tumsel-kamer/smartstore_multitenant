@@ -2,11 +2,11 @@
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container-fluid">
         <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ route('dashboard') }}">
-            @if ($storeLogo)
+            @if (isset($storeLogo) && $storeLogo)
                 <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 30px;" class="me-2">
-                <!-- <span>{{ $storeName ?? 'SmartStore' }}</span> -->
             @else
-                <i class="fas fa-store me-2"></i>{{ $storeName ?? 'SmartStore' }}
+                <i class="fas fa-store me-2"></i>
+                <span>{{ $storeName ?? config('app.name', 'SmartStore') }}</span>
             @endif
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">

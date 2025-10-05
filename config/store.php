@@ -9,7 +9,7 @@ return [
     | This value is displayed in the header and footer of your application.
     | You can set this in your .env file as ACTIVE_STORE_NAME.
     */
-    'name' => env('ACTIVE_STORE_NAME', 'SmartStore'),
+    'name' => env('ACTIVE_STORE_NAME', 'BestComputer'),
 
     /*
     |--------------------------------------------------------------------------

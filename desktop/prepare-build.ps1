@@ -65,7 +65,11 @@ if (-not (Test-Path $seederFile)) {
 Write-Host "`n[4/4] Copie de PHP portable..." -ForegroundColor Green
 $phpSource = Join-Path $rootDir "php-portable"
 if (Test-Path $phpSource) {
-    Copy-Item $phpSource $phpPortableDir -Recurse -Force
+    # Créer le dossier de destination
+    New-Item -ItemType Directory -Path $phpPortableDir -Force | Out-Null
+    
+    # Copier le CONTENU du dossier (pas le dossier lui-même)
+    Copy-Item (Join-Path $phpSource "*") $phpPortableDir -Recurse -Force
     Write-Host "  - PHP copié depuis: $phpSource" -ForegroundColor Gray
     
     $phpExe = Join-Path $phpPortableDir "php.exe"

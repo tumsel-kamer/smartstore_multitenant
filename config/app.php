@@ -14,7 +14,6 @@ return [
          */
         App\Providers\AppServiceProvider::class,
         App\Providers\AuthServiceProvider::class,
-        App\Providers\ViewComposerServiceProvider::class,
         App\Providers\ViewServiceProvider::class,
         App\Providers\RouteServiceProvider::class,
         //AuthServiceProvider, EventServiceProvider, and RouteServiceProvider are included in defaultProviders().
@@ -30,7 +29,7 @@ return [
     */
 
     'store' => [
-        'name' => env('ACTIVE_STORE_NAME', 'LENORVEGIEN'),
+        'name' => env('ACTIVE_STORE_NAME', 'BestComputer'),
         'logo' => env('ACTIVE_STORE_LOGO', null),
         'address' => env('ACTIVE_STORE_ADDRESS', '123 Avenue Kennedy, Yaoundé, Cameroun'),
         'phone' => env('ACTIVE_STORE_PHONE', '+1234567890'),

@@ -8,17 +8,46 @@ const { contextBridge, ipcRenderer } = require('electron');
  * `contextBridge` expose de manière sécurisée des API spécifiques au processus de rendu,
  * sans exposer l'ensemble de l'objet `ipcRenderer` ou d'autres API Node.js.
  */
-contextBridge.exposeInMainWorld('electron', {
-  // Expose une fonction pour invoquer des actions dans le processus principal
-  // et attendre une réponse. C'est idéal pour les opérations comme la sauvegarde/restauration.
-  invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
 
-  // Expose une fonction pour écouter les événements envoyés par le processus principal
-  // (par exemple, un clic sur un élément de menu).
+// Expose les API Electron au contexte web de manière sécurisée
+contextBridge.exposeInMainWorld('electron', {
+  // Pour écouter les événements du menu
   on: (channel, callback) => {
-    const newCallback = (_, ...args) => callback(...args);
-    ipcRenderer.on(channel, newCallback);
-    // Retourne une fonction pour se désabonner de l'événement
-    return () => ipcRenderer.removeListener(channel, newCallback);
-  }
+    // Liste des canaux autorisés
+    const validChannels = ['menu-action'];
+    
+    if (validChannels.includes(channel)) {
+      // Wrapper pour ne pas exposer l'objet event complet
+      const subscription = (event, ...args) => callback(...args);
+      ipcRenderer.on(channel, subscription);
+      
+      // Retourner une fonction de nettoyage
+      return () => {
+        ipcRenderer.removeListener(channel, subscription);
+      };
+    }
+  },
+
+  // Pour envoyer des messages au processus principal
+  send: (channel, data) => {
+    const validChannels = ['log-message'];
+    if (validChannels.includes(channel)) {
+      ipcRenderer.send(channel, data);
+    }
+  },
+
+  // Pour invoquer des actions et attendre une réponse
+  invoke: (channel, ...args) => {
+    const validChannels = ['show-dialog', 'save-file', 'read-file'];
+    if (validChannels.includes(channel)) {
+      return ipcRenderer.invoke(channel, ...args);
+    }
+  },
+
+  // Informations sur l'environnement
+  platform: process.platform,
+  isElectron: true
 });
+
+// Log de démarrage
+console.log('Preload script chargé pour Laravel Breeze');

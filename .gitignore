@@ -23,7 +23,7 @@
 /desktop/node_modules
 /desktop/dist
 /desktop/smartstore-app
-/php-portable
+/desktop/php-portable
 /vendor
 Homestead.json
 Homestead.yaml

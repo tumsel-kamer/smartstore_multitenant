@@ -6,28 +6,37 @@
     <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'SmartStore') }} - @yield('title', 'Tableau de Bord')</title>
+    <title>{{ config('app.name', 'BestComputer') }} - @yield('title', 'Tableau de Bord')</title>
 
-    <!-- Styles -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Styles Locaux -->
+    <link href="{{ asset('css/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/fontawesome.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/all.min.css') }}">
 
-    <!-- Fonts -->
-    <link rel="dns-prefetch" href="//fonts.gstatic.com">
-    <link href="https://fonts.googleapis.com/css?family=Nunito" rel="stylesheet">
+    <!-- Fonts Locaux -->
+    <link href="{{ asset('fonts/nunito.css') }}" rel="stylesheet">
 
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chart.js Local -->
+    <script src="{{ asset('js/chart.min.js') }}"></script>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     @stack('styles')
+    
+    <!-- Détection Electron -->
+    <script>
+        // Détection simple pour savoir si on est dans Electron
+        window.isElectron = (typeof window.electron !== 'undefined' && window.electron.isElectron === true);
+        
+        if (window.isElectron) {
+            console.log('🖥️ Application exécutée dans Electron');
+        }
+    </script>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light">
     <div id="app">
-        {{-- J'inclus ici un en-tête. Vous pouvez le remplacer par 'partials.login-header' si vous le souhaitez,
-             mais il est recommandé d'avoir un en-tête différent pour les utilisateurs connectés. --}}
-        @include('partials.header') {{-- Assurez-vous que 'partials.header.blade.php' existe et est configuré pour les utilisateurs connectés --}}
+        {{-- En-tête de l'application --}}
+        @include('partials.header')
 
         <main class="flex-grow-1 py-4">
             {{-- Messages flash pour les notifications de succès ou d'erreur --}}
@@ -51,6 +60,21 @@
                 </div>
             @endif
 
+            @if ($errors->any())
+                <div class="container-fluid mb-3">
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Erreur(s) :</strong>
+                        <ul class="mb-0 mt-2">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                </div>
+            @endif
+
             {{-- Contenu principal de la page --}}
             @yield('content')
         </main>
@@ -59,7 +83,27 @@
         @include('partials.footer')
     </div>
 
+    {{-- Scripts Bootstrap Local --}}
+    <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
+
     {{-- Scripts spécifiques à la page --}}
     @stack('scripts')
+    
+    {{-- Menu Handler Electron - Chargé uniquement si dans Electron --}}
+    <script>
+        // Charger le menu-handler seulement si on est dans Electron
+        if (window.isElectron) {
+            const script = document.createElement('script');
+            script.src = "{{ asset('js/menu-handler.js') }}";
+            script.onerror = function() {
+                console.error('❌ Impossible de charger menu-handler.js');
+                console.log('Vérifiez que le fichier existe dans public/js/menu-handler.js');
+            };
+            script.onload = function() {
+                console.log('✅ menu-handler.js chargé avec succès');
+            };
+            document.body.appendChild(script);
+        }
+    </script>
 </body>
 </html>

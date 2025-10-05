@@ -24,28 +24,22 @@ class ViewServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Partager les données globales avec toutes les vues
-        View::composer('*', function ($view) {
-            $view->with([
-                'storeName' => config('app.store.name', 'SmartStore'),
-                'storeLogo' => config('app.store.logo', null),
-                'currencySymbol' => config('app_settings.currency_symbol', 'FCFA'),
-            ]);
-        });
+        // Les variables globales (storeName, storeLogo, currencySymbol) sont maintenant
+        // partagées via AppServiceProvider pour une meilleure centralisation et performance.
 
         // Appliquer des View Composers spécifiques à certaines vues
         View::composer([
             'auth.login',
             'auth.register',
             'layouts.app',
-            'layouts.guest'
+            'layouts.guest',
         ], StoreViewComposer::class);
-        
+
         View::composer(
             ['layouts.partials.header', 'layouts.partials.footer', 'layouts.app'],
             AppComposer::class
         );
-        
+
         View::composer('layouts.partials.header', HeaderComposer::class);
         View::composer(['customers.create', 'customers.edit'], CustomerFormComposer::class);
     }

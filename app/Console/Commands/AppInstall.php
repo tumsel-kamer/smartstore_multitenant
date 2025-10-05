@@ -9,90 +9,127 @@ use Throwable;
 
 class AppInstall extends Command
 {
-    protected $signature = 'app:install';
-    protected $description = 'Finalise l\'installation de l\'application en environnement de bureau (création du .env, de la base de données SQLite, migrations).';
+    protected $signature = 'app:install {--force : Force l\'installation}';
+    protected $description = 'Installation de l\'application en environnement de bureau';
 
     public function handle()
     {
         $envPath = base_path('.env');
         $dbPath = database_path('database.sqlite');
 
-        // Si le .env existe, on considère que l'installation est déjà faite.
-        if (File::exists($envPath)) {
-            $this->info('L\'application semble déjà configurée. Aucune action requise.');
+        if (File::exists($envPath) && !$this->option('force')) {
+            $this->info('Application déjà configurée.');
             return Command::SUCCESS;
         }
 
-        if (!$this->option('quiet')) {
-            $this->info('🚀 Première configuration de l\'application SmartStore...');
-        }
-
-        $bar = $this->option('quiet') ? null : $this->output->createProgressBar(6);
+        $this->info('🚀 Configuration de SmartStore...');
+        $bar = $this->output->createProgressBar(6);
+        $bar->start();
 
         try {
-            // --- Étape 1 : Création du fichier .env ---
+            // Étape 1 : .env
+            $bar->advance();
+            $this->newLine();
+            $this->info('   [1/6] Création du .env...');
+            
             if (!File::exists(base_path('.env.desktop'))) {
-                $this->error('   ❌ Fichier modèle .env.desktop introuvable.');
-                return Command::FAILURE;
+                throw new \Exception('.env.desktop introuvable');
             }
             File::copy(base_path('.env.desktop'), $envPath);
-            if ($bar) { $bar->advance(); $this->line(' Fichier .env créé à partir du modèle bureau.'); }
+            $this->info('   ✓ .env créé');
 
-            // --- Étape 2 : Création du fichier de base de données SQLite ---
+            // Étape 2 : Dossiers
+            $bar->advance();
+            $this->newLine();
+            $this->info('   [2/6] Création des dossiers...');
+            
+            $directories = [
+                storage_path('framework/cache/data'),
+                storage_path('framework/sessions'),
+                storage_path('framework/views'),
+                storage_path('logs'),
+                storage_path('app/public'),
+                database_path(),
+                base_path('bootstrap/cache')
+            ];
+
+            foreach ($directories as $dir) {
+                if (!File::isDirectory($dir)) {
+                    File::makeDirectory($dir, 0755, true, true);
+                }
+            }
+            $this->info('   ✓ Dossiers créés');
+
+            // Étape 3 : Base de données
+            $bar->advance();
+            $this->newLine();
+            $this->info('   [3/6] Base de données...');
+            
             if (!File::exists($dbPath)) {
                 File::put($dbPath, '');
-                if ($bar) { $this->line('   ✓ Fichier de base de données (database.sqlite) créé.'); }
-            } else {
-                if ($bar) { $this->line('   ✓ Fichier de base de données déjà existant.'); }
             }
-            if ($bar) { $bar->advance(); $this->line(' Base de données prête.'); }
-
-            // --- Étape 3 : Mise à jour du .env avec le chemin absolu ---
             $this->updateEnvVariable($envPath, 'DB_DATABASE', realpath($dbPath) ?: $dbPath);
-            if ($bar) { $bar->advance(); $this->line(' Chemin de la base de données mis à jour dans .env.'); }
-
-            // --- Étape 4 : Nettoyage du cache de configuration (pour forcer la lecture du nouveau .env) ---
             Artisan::call('config:clear');
-            if ($bar) { $bar->advance(); $this->line(' Cache de configuration nettoyé.'); }
+            $this->info('   ✓ Base configurée');
 
-            // --- Étape 5 : Génération de la clé d'application ---
-            $this->call('key:generate', ['--force' => true]);
-            if ($bar) { $bar->advance(); $this->line(' Clé d\'application générée.'); }
+            // Étape 4 : Clé
+            $bar->advance();
+            $this->newLine();
+            $this->info('   [4/6] Génération de la clé...');
+            
+            Artisan::call('key:generate', ['--force' => true]);
+            Artisan::call('config:clear');
+            $this->info('   ✓ Clé générée');
 
-            // --- Étape 6 : Lancement des migrations et des seeders ---
-            $this->call('migrate:fresh', ['--seed' => true, '--force' => true]);
-            if ($bar) { $bar->advance(); $this->line(' Structure et données initiales créées.'); }
-
-            if (!$this->option('quiet')) {
-                $bar->finish();
-                $this->info("\n✅ Installation terminée avec succès ! L'application est prête à être lancée.");
+            // Étape 5 : Migrations
+            $bar->advance();
+            $this->newLine();
+            $this->info('   [5/6] Création des tables...');
+            
+            try {
+                \DB::connection()->getPdo();
+            } catch (\Exception $e) {
+                throw new \Exception('Connexion BD impossible: ' . $e->getMessage());
             }
+
+            Artisan::call('migrate:fresh', ['--force' => true]);
+            $this->info('   ✓ Tables créées');
+
+            // Étape 6 : Seeders
+            $bar->advance();
+            $this->newLine();
+            $this->info('   [6/6] Données initiales...');
+            
+            try {
+                Artisan::call('db:seed', ['--force' => true]);
+                $this->info('   ✓ Données créées');
+            } catch (\Exception $e) {
+                $this->warn('   ⚠ Seeders ignorés: ' . $e->getMessage());
+            }
+
+            $bar->finish();
+            $this->newLine(2);
+            $this->info('✅ Installation terminée !');
+            
             return Command::SUCCESS;
 
         } catch (Throwable $e) {
-            $this->error('❌ Erreur : ' . $e->getMessage());
+            $this->newLine();
+            $this->error('❌ Erreur: ' . $e->getMessage());
 
-            // Rollback des fichiers créés
             if (File::exists($envPath)) {
                 File::delete($envPath);
-                $this->warn("↩️ Rollback : suppression de .env");
+                $this->warn('↩️ Rollback : .env supprimé');
             }
-            // On ne supprime pas la DB pour ne pas perdre de données si elle existait déjà
 
             return Command::FAILURE;
         }
     }
 
-    /**
-     * Met à jour une variable dans le fichier .env.
-     */
     protected function updateEnvVariable(string $path, string $key, string $value): void
     {
         $content = file_get_contents($path);
-
-        // Échapper les backslashes pour Windows, puis les doubler pour la regex
         $escapedValue = str_replace('\\', '\\\\', $value);
-
         $pattern = "/^{$key}=.*/m";
         $replacement = "{$key}={$escapedValue}";
 

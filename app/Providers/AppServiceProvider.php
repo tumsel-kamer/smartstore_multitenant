@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Models\Setting;
-use Illuminate\Support\Facades\Cache; 
 use Illuminate\Support\Facades\Log;
 use App\Http\View\Composers\AppComposer;
 use App\Models\Product;
@@ -11,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 use App\Observers\ProductObserver;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -32,26 +32,27 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Partager les paramètres globaux depuis la base de données avec mise en cache (Commenté temporairement)
+        // Partager les paramètres globaux depuis la base de données avec mise en cache.
         try {
             if (Schema::hasTable('settings')) {
-                // Mettre en cache pour toujours (ou jusqu'à ce qu'il soit vidé manuellement)
                 $settings = Cache::rememberForever('app_settings', function () {
-                    // Charger tous les paramètres et les transformer en un tableau associatif
+                    Log::info('Mise en cache des paramètres de l\'application.');
                     return Setting::all()->pluck('value', 'key')->all();
                 });
-        
-                // Partager chaque paramètre avec les vues
-                View::share('storeName', $settings['store_name'] ?? config('app.name', 'SmartStore'));
+
+                // Partager les paramètres avec toutes les vues.
+                // View::share est plus performant que View::composer('*') pour des variables simples.
+                View::share('storeName', $settings['store_name'] ?? config('app.name', 'SmartStore Manager'));
                 View::share('storeLogo', $settings['store_logo'] ?? null);
-                View::share('currentYear', \Carbon\Carbon::now()->year);
+                View::share('currencySymbol', $settings['currency_symbol'] ?? 'FCFA');
             }
         } catch (\Exception $e) {
             // En cas d'erreur (ex: pendant les migrations), ne pas bloquer l'application
             Log::error("Impossible de charger les paramètres de l'application: " . $e->getMessage());
-            View::share('storeName', config('app.name', 'SmartStore'));
+            // Fournir des valeurs par défaut sûres
+            View::share('storeName', config('app.name', 'BestComputer'));
             View::share('storeLogo', null);
-            View::share('currentYear', \Carbon\Carbon::now()->year);
+            View::share('currencySymbol', 'FCFA');
         }
 
         // Manually register the guest layout component
@@ -60,7 +61,7 @@ class AppServiceProvider extends ServiceProvider
         // Enregistrer le middleware API
         $this->app['router']->aliasMiddleware('api.response', \App\Http\Middleware\ApiResponseMiddleware::class);
         
-        // Pour éviter les erreurs de longueur de clé avec MySQL
+        // Pour la compatibilité avec les anciennes versions de MySQL.
         Schema::defaultStringLength(191);       
 
         Product::observe(ProductObserver::class);
@@ -69,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('currency', function ($expression) {
             return "<?php echo format_currency($expression); ?>";
         });
-        
+
         // Directive pour le symbole seul
         Blade::directive('currencySymbol', function () {
             return "<?php echo currency_symbol(); ?>";
@@ -84,5 +85,8 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('amount', function ($expression) {
             return "<?php echo number_format((float)($expression), 0, '.', ' '); ?>";
         });
+
+        // Variable partagée simple pour l'année en cours
+        View::share('currentYear', now()->year);
     }
 }
