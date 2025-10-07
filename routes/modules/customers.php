@@ -68,5 +68,8 @@ Route::get('customers/{customer}/stats', [CustomerController::class, 'getCustome
 Route::patch('customers/{customer}/credit-limit', [CustomerController::class, 'updateCreditLimit'])->name('customers.updateCreditLimit');
 Route::patch('customers/{customer}/status', [CustomerController::class, 'updateStatus'])->name('customers.updateStatus');
 
+// Added route for sending payment reminder
+Route::post('/customers/{customer}/reminders', [CustomerController::class, 'sendReminder'])->name('customers.sendReminder');
+
 // CUSTOMER RESOURCE ROUTE - MUST BE LAST
 Route::resource('customers', CustomerController::class);
