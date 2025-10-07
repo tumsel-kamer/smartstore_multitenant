@@ -197,6 +197,20 @@ class CustomerController extends Controller
     }
 
     /**
+     * Afficher la page de suivi des créances clients.
+     */
+    public function receivables(): View
+    {
+        // Logique pour récupérer les créances clients
+        $customersWithReceivables = Customer::where('current_balance', '>', 0)
+            ->with('group')
+            ->orderBy('current_balance', 'desc')
+            ->get();
+
+        return view('customers.receivables', compact('customersWithReceivables'));
+    }
+
+    /**
      * Export customers
      */
     public function export(Request $request)
