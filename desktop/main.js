@@ -698,6 +698,7 @@ function setupIpcHandlers() {
     
     if (mainWindow && mainWindow.webContents) {
       mainWindow.webContents.send('menu-action', action);
+      debugLog(`Événement 'menu-action' avec l'action '${action}' envoyé à la fenêtre de rendu.`);
     }
   });
   
