@@ -180,11 +180,17 @@ function createMenu(mainWindow, debugLog) {
             mainWindow.webContents.send('menu-action', 'financial-dashboard');
           }
         },
+        {
+          label: 'Suivi des Créances',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'receivables-tracking');
+          }
+        },
         { type: 'separator' },
         {
-          label: 'Encaissements',
+          label: 'Encaissements banque',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'payments');
+            mainWindow.webContents.send('menu-action', 'bank-receipts');
           }
         },
         {
