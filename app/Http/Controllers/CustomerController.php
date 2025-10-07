@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -208,6 +209,48 @@ class CustomerController extends Controller
             ->get();
 
         return view('customers.receivables', compact('customersWithReceivables'));
+    }
+
+    /**
+     * Enregistre un paiement pour un client et met à jour son solde.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param \App\Models\Customer $customer
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function storePayment(Request $request, Customer $customer)
+    {
+        // Valider les données reçues du formulaire
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'payment_method' => 'required|string',
+            'payment_date' => 'required|date',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            // Mettre à jour le solde du client
+            $customer->current_balance -= $validated['amount'];
+            $customer->save();
+
+            // Ici, vous devriez aussi enregistrer la transaction dans une table `payments`
+            // pour garder un historique. Pour l'instant, nous nous concentrons sur la mise à jour du solde.
+            // Exemple:
+            // Payment::create([
+            //     'customer_id' => $customer->id,
+            //     'amount' => $validated['amount'],
+            //     ...etc
+            // ]);
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'message' => 'Paiement enregistré avec succès.', 'new_balance' => $customer->current_balance]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => 'Erreur: ' . $e->getMessage()], 500);
+        }
     }
 
     /**
