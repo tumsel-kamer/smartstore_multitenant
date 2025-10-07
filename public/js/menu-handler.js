@@ -49,6 +49,7 @@
     'financial-dashboard': () => navigateTo('/banking/reports'),
     'payments': () => navigateTo('/banking/deposits'),
     'expenses': () => navigateTo('/expenses'),
+    'receivables-tracking': () => navigateTo('/receivables'),
     'financial-reports': () => navigateTo('/banking/reports'),
 
     // ========== RAPPORTS ==========
