@@ -17,7 +17,7 @@ class ProductObserver
     {
         if (class_exists(Activity::class)) {
             Activity::record(ActivityType::ProductAdd, $product, [
-                'description' => $product->name,
+                'description' => $product->name . ' (Code: ' . $product->code . ')',
             ]);
         }
     }
@@ -28,44 +28,141 @@ class ProductObserver
     public function updated(Product $product): void
     {
         if (class_exists(Activity::class)) {
-            // Check for low stock (using 'quantity' as defined in the Product model)
-            if ($product->quantity <= $product->low_stock_threshold && 
-                $product->wasChanged('quantity')) {
+            // Check for low stock
+            if ($product->quantity <= $product->min_stock_alert && 
+                $product->wasChanged('quantity') &&
+                $product->quantity > 0) {
                 Activity::record(ActivityType::LowStockAlert, $product, [
-                    'description' => $product->name . ' (Stock: ' . $product->quantity . ')',
+                    'description' => $product->name . ' - Code: ' . $product->code . ' (Stock: ' . $product->quantity . ')',
                 ]);
             }
 
-            // Log stock updates
+            // Log stock updates (without metadata for now)
             if ($product->wasChanged('quantity')) {
                 $oldStock = $product->getOriginal('quantity');
                 $newStock = $product->quantity;
                 $difference = $newStock - $oldStock;
 
                 Activity::record(ActivityType::StockUpdate, $product, [
-                    'description' => $product->name . ' - Stock: ' . $oldStock . ' → ' . $newStock,
-                    'icon' => $difference > 0 ? 'fas fa-plus-circle' : 'fas fa-minus-circle',
-                    'icon_color' => $difference > 0 ? '#28a745' : '#dc3545',
-                    'metadata' => [
-                        'old_stock' => $oldStock,
-                        'new_stock' => $newStock,
-                        'difference' => $difference
-                    ]
+                    'description' => $product->name . ' - Code: ' . $product->code . ' - Stock: ' . $oldStock . ' → ' . $newStock,
+                    // Remove metadata until we add the column
                 ]);
 
-                // Create an InventoryMovement record automatically.
-                // NOTE: This directly answers the request, but please read the explanation
-                // below about the potential drawbacks of this approach.
-                InventoryMovement::create([
-                    'product_id'      => $product->id,
-                    'type'            => 'adjustment', // Generic type, as context is unknown here.
-                    'quantity_change' => $difference,
-                    'quantity_before' => $oldStock,
-                    'quantity_after'  => $newStock,
-                    'reason'          => 'Stock changed via direct model update.',
-                    'user_id'         => Auth::id(),
+                // Create inventory movement
+                try {
+                    InventoryMovement::create([
+                        'product_id'      => $product->id,
+                        'user_id'         => Auth::id(),
+                        'order_id'        => null,
+                        'type'            => $difference > 0 ? 'adjustment_in' : 'adjustment_out',
+                        'quantity_change' => $difference,
+                        'quantity_before' => $oldStock,
+                        'quantity_after'  => $newStock,
+                        'reason'          => 'Stock adjustment',
+                        'notes'           => 'Stock changed via direct model update.',
+                        'reference_number' => 'ADJ-' . now()->format('Ymd-His'),
+                        'movement_date'   => now(),
+                    ]);
+                } catch (\Exception $e) {
+                    \Log::error('Failed to create inventory movement: ' . $e->getMessage());
+                }
+            }
+
+            // Log out of stock situation
+            if ($product->wasChanged('quantity') && $product->quantity <= 0 && $product->getOriginal('quantity') > 0) {
+                Activity::record(ActivityType::OutOfStock, $product, [
+                    'description' => $product->name . ' - Code: ' . $product->code . ' (Rupture de stock)',
                 ]);
             }
+
+            // Log product information updates
+            $this->logProductInfoUpdates($product);
+        }
+    }
+
+    /**
+     * Handle the Product "deleted" event.
+     */
+    public function deleted(Product $product): void
+    {
+        if (class_exists(Activity::class)) {
+            Activity::record(ActivityType::ProductRemoved, $product, [
+                'description' => $product->name . ' - Code: ' . $product->code . ' (Produit supprimé)',
+            ]);
+        }
+    }
+
+    /**
+     * Handle the Product "restored" event.
+     */
+    public function restored(Product $product): void
+    {
+        if (class_exists(Activity::class)) {
+            Activity::record(ActivityType::ProductRestore, $product, [
+                'description' => $product->name . ' - Code: ' . $product->code . ' (Produit restauré)',
+            ]);
+        }
+    }
+
+    /**
+     * Handle the Product "force deleted" event.
+     */
+    public function forceDeleted(Product $product): void
+    {
+        if (class_exists(Activity::class)) {
+            Activity::record(ActivityType::ProductForceDelete, $product, [
+                'description' => $product->name . ' - Code: ' . $product->code . ' (Produit supprimé définitivement)',
+            ]);
+        }
+    }
+
+    /**
+     * Log updates to product information (name, code, price, etc.)
+     */
+    private function logProductInfoUpdates(Product $product): void
+    {
+        $changes = [];
+        
+        // Check for name changes
+        if ($product->wasChanged('name')) {
+            $oldName = $product->getOriginal('name');
+            $newName = $product->name;
+            $changes[] = "Nom: {$oldName} → {$newName}";
+        }
+
+        // Check for code changes
+        if ($product->wasChanged('code')) {
+            $oldCode = $product->getOriginal('code');
+            $newCode = $product->code;
+            $changes[] = "Code: {$oldCode} → {$newCode}";
+        }
+
+        // Check for price changes
+        if ($product->wasChanged('price')) {
+            $oldPrice = $product->getOriginal('price');
+            $newPrice = $product->price;
+            $changes[] = "Prix: {$oldPrice} → {$newPrice}";
+        }
+
+        // Check for selling price changes
+        if ($product->wasChanged('selling_price')) {
+            $oldSellingPrice = $product->getOriginal('selling_price');
+            $newSellingPrice = $product->selling_price;
+            $changes[] = "Prix de vente: {$oldSellingPrice} → {$newSellingPrice}";
+        }
+
+        // Check for status changes
+        if ($product->wasChanged('status')) {
+            $oldStatus = $product->getOriginal('status');
+            $newStatus = $product->status;
+            $changes[] = "Statut: {$oldStatus} → {$newStatus}";
+        }
+
+        // If there are any information changes, log them
+        if (!empty($changes)) {
+            Activity::record(ActivityType::ProductUpdate, $product, [
+                'description' => $product->name . ' - Code: ' . $product->code . ' - Modifications: ' . implode(', ', $changes),
+            ]);
         }
     }
 }

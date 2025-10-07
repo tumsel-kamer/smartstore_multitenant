@@ -5,58 +5,182 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Configuration Initiale - SmartStore</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f0f2f5; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
-        .container { background: #fff; padding: 30px 40px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 400px; }
-        h1 { font-size: 24px; margin-bottom: 10px; color: #333; text-align: center; }
-        p { color: #666; font-size: 14px; text-align: center; margin-bottom: 25px; }
-        .form-group { margin-bottom: 20px; }
-        .radio-group { display: flex; justify-content: space-around; margin-bottom: 25px; }
-        label { display: block; margin-bottom: 8px; font-weight: 600; color: #555; }
-        input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 16px; }
-        input:focus { border-color: #007bff; outline: none; box-shadow: 0 0 0 2px rgba(0,123,255,0.25); }
-        #mysql-fields { 
-            transition: opacity 0.3s ease-in-out; 
-            display: none; 
-            opacity: 0; 
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            background-color: #f0f2f5; 
+            margin: 0; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh;
+            padding: 20px;
         }
-        button { width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background-color 0.2s; }
-        button:hover { background-color: #0056b3; }
-        .error-message { color: #dc3545; margin-top: 10px; text-align: center; display: none; }
+        .container { 
+            background: #fff; 
+            padding: 30px 40px; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1); 
+            width: 100%;
+            max-width: 450px;
+        }
+        h1 { 
+            font-size: 24px; 
+            margin-bottom: 10px; 
+            color: #333; 
+            text-align: center; 
+        }
+        p { 
+            color: #666; 
+            font-size: 14px; 
+            text-align: center; 
+            margin-bottom: 25px; 
+        }
+        .form-group { 
+            margin-bottom: 20px; 
+        }
+        .radio-group { 
+            display: flex; 
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 25px; 
+        }
+        .radio-option {
+            flex: 1;
+            text-align: center;
+        }
+        .radio-option input[type="radio"] {
+            margin-right: 8px;
+        }
+        .radio-option label {
+            display: inline-block;
+            cursor: pointer;
+            padding: 10px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+        .radio-option label:hover {
+            background-color: #f0f2f5;
+        }
+        label { 
+            display: block; 
+            margin-bottom: 8px; 
+            font-weight: 600; 
+            color: #555; 
+        }
+        input[type="text"],
+        input[type="password"] { 
+            width: 100%; 
+            padding: 10px; 
+            border: 1px solid #ccc; 
+            border-radius: 4px; 
+            box-sizing: border-box; 
+            font-size: 16px; 
+        }
+        input:focus { 
+            border-color: #007bff; 
+            outline: none; 
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.25); 
+        }
+        #mysql-fields { 
+            transition: all 0.3s ease-in-out; 
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+        }
+        #mysql-fields.show {
+            max-height: 1000px;
+            opacity: 1;
+            margin-top: 20px;
+        }
+        button { 
+            width: 100%; 
+            padding: 12px; 
+            background-color: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 4px; 
+            font-size: 16px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            transition: background-color 0.2s; 
+        }
+        button:hover { 
+            background-color: #0056b3; 
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .error-message { 
+            color: #dc3545; 
+            margin-top: 10px; 
+            text-align: center; 
+            display: none;
+            padding: 10px;
+            background-color: #f8d7da;
+            border-radius: 4px;
+        }
+        .info-box {
+            background-color: #e7f3ff;
+            border-left: 4px solid #007bff;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #004085;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Configuration Initiale</h1>
         <p>Choisissez le mode d'utilisation de votre application.</p>
+        
         <form id="setup-form">
-            <div class="form-group radio-group">
-            <div id="mysql-fields">
-                <label><input type="radio" name="db_mode" value="multipostes"> Multipostes (réseau)</label>
+            <div class="info-box">
+                <strong>Mode Monoposte :</strong> Utilise SQLite, aucune configuration requise.<br>
+                <strong>Mode Multipostes :</strong> Utilise MySQL pour le partage en réseau.
+            </div>
+
+            <div class="radio-group">
+                <div class="radio-option">
+                    <label>
+                        <input type="radio" name="db_mode" value="monoposte" checked>
+                        Monoposte (local)
+                    </label>
+                </div>
+                <div class="radio-option">
+                    <label>
+                        <input type="radio" name="db_mode" value="multipostes">
+                        Multipostes (réseau)
+                    </label>
+                </div>
             </div>
 
             <div id="mysql-fields">
-                <p>Veuillez entrer les informations pour la base de données MySQL.</p>
+                <p style="margin-bottom: 20px;"><strong>Configuration MySQL :</strong></p>
                 <div class="form-group">
-                    <label for="db-host">Hôte (ex: 127.0.0.1)</label>
-                    <input type="text" id="db-host" name="db-host">
+                    <label for="db-host">Hôte</label>
+                    <input type="text" id="db-host" name="db-host" placeholder="127.0.0.1">
                 </div>
                 <div class="form-group">
-                    <label for="db-port">Port (ex: 3306)</label>
+                    <label for="db-port">Port</label>
                     <input type="text" id="db-port" name="db-port" value="3306">
                 </div>
                 <div class="form-group">
                     <label for="db-name">Nom de la base de données</label>
-                    <input type="text" id="db-name" name="db-name">
+                    <input type="text" id="db-name" name="db-name" placeholder="smartstore">
                 </div>
                 <div class="form-group">
                     <label for="db-user">Utilisateur</label>
-                    <input type="text" id="db-user" name="db-user">
+                    <input type="text" id="db-user" name="db-user" placeholder="root">
                 </div>
                 <div class="form-group">
                     <label for="db-password">Mot de passe</label>
                     <input type="password" id="db-password" name="db-password">
                 </div>
             </div>
+
             <button type="submit">Sauvegarder et Continuer</button>
             <p id="error-msg" class="error-message"></p>
         </form>
@@ -67,15 +191,14 @@
         const mysqlFields = document.getElementById('mysql-fields');
         const dbModeRadios = document.querySelectorAll('input[name="db_mode"]');
         const errorMsg = document.getElementById('error-msg');
+        const submitBtn = form.querySelector('button[type="submit"]');
 
         function toggleMysqlFields() {
             const selectedMode = document.querySelector('input[name="db_mode"]:checked').value;
             if (selectedMode === 'multipostes') {
-                mysqlFields.style.display = 'block';
-                setTimeout(() => mysqlFields.style.opacity = 1, 10);
+                mysqlFields.classList.add('show');
             } else {
-                mysqlFields.style.opacity = 0;
-                setTimeout(() => mysqlFields.style.display = 'none', 300);
+                mysqlFields.classList.remove('show');
             }
         }
 
@@ -85,25 +208,55 @@
 
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
+            
+            const dbMode = document.querySelector('input[name="db_mode"]:checked').value;
+            
+            // Désactiver le bouton pendant le traitement
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Configuration en cours...';
+            errorMsg.style.display = 'none';
+
             const config = {
-                db_mode: document.querySelector('input[name="db_mode"]:checked').value,
-                db_host: document.getElementById('db-host').value,
-                db_port: document.getElementById('db-port').value,
-                db_name: document.getElementById('db-name').value,
-                db_user: document.getElementById('db-user').value,
-                db_password: document.getElementById('db-password').value,
+                db_mode: dbMode,
+                db_host: dbMode === 'multipostes' ? document.getElementById('db-host').value : '127.0.0.1',
+                db_port: dbMode === 'multipostes' ? document.getElementById('db-port').value : '3306',
+                db_name: dbMode === 'multipostes' ? document.getElementById('db-name').value : 'smartstore',
+                db_user: dbMode === 'multipostes' ? document.getElementById('db-user').value : 'root',
+                db_password: dbMode === 'multipostes' ? document.getElementById('db-password').value : '',
             };
 
-            // 'electronAPI' est exposé par setup-preload.js
-            const result = await window.electronAPI.saveSecrets(config);
+            // Validation pour le mode multipostes
+            if (dbMode === 'multipostes') {
+                if (!config.db_host || !config.db_name || !config.db_user) {
+                    errorMsg.textContent = 'Veuillez remplir tous les champs obligatoires (hôte, base de données, utilisateur)';
+                    errorMsg.style.display = 'block';
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Sauvegarder et Continuer';
+                    return;
+                }
+            }
 
-            if (result.success) {
-                // Le processus principal fermera cette fenêtre et continuera.
-            } else {
-                errorMsg.textContent = `Erreur: ${result.error}`;
+            try {
+                const result = await window.electronAPI.saveSecrets(config);
+
+                if (result.success) {
+                    // La fenêtre sera fermée par le processus principal
+                } else {
+                    errorMsg.textContent = `Erreur: ${result.error}`;
+                    errorMsg.style.display = 'block';
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Sauvegarder et Continuer';
+                }
+            } catch (error) {
+                errorMsg.textContent = `Erreur inattendue: ${error.message}`;
                 errorMsg.style.display = 'block';
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Sauvegarder et Continuer';
             }
         });
+
+        // Initialiser l'état au chargement
+        toggleMysqlFields();
     </script>
 </body>
 </html>

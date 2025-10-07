@@ -16,7 +16,17 @@ class DatabaseSeeder extends Seeder
             CustomersTableSeeder::class, // Customers before customer documents
             CustomerDocumentsTableSeeder::class, // Add this line - depends on customers and users
             
+            // Products BEFORE sales and quotes
             ProductsTableSeeder::class,
+
+            // Then tables that reference products
+            QuotesTableSeeder::class,
+            QuoteItemsTableSeeder::class,
+
+            // Sales
+            SalesTableSeeder::class,
+            SaleItemsTableSeeder::class,
+            SaleReturnsTableSeeder::class,
             
             // Expenses
             ExpenseCategoriesTableSeeder::class,
@@ -28,15 +38,6 @@ class DatabaseSeeder extends Seeder
             RoleHasPermissionsTableSeeder::class,
             ModelHasRolesTableSeeder::class,
             RoleLimitsTableSeeder::class,
-            
-            // Quotes
-            QuotesTableSeeder::class,
-            QuoteItemsTableSeeder::class,
-            
-            // Sales
-            SalesTableSeeder::class,
-            SaleItemsTableSeeder::class,
-            SaleReturnsTableSeeder::class,
             
             // Banking
             BankAccountsTableSeeder::class,

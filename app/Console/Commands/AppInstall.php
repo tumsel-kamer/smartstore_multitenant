@@ -5,12 +5,20 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class AppInstall extends Command
 {
-    protected $signature = 'app:install {--force : Force l\'installation}';
-    protected $description = 'Installation de l\'application en environnement de bureau';
+    protected $signature = 'app:install 
+                            {--force : Forcer l\'installation même si le .env existe}
+                            {--driver=sqlite : Le driver de la base de données (sqlite, mysql)}
+                            {--host=127.0.0.1 : L\'hôte de la base de données}
+                            {--port=3306 : Le port de la base de données}
+                            {--database=smartstore : Le nom de la base de données}
+                            {--username=root : L\'utilisateur de la base de données}
+                            {--password= : Le mot de passe de la base de données}';
+    protected $description = 'Installation de l\'application pour l\'environnement de bureau (SQLite ou MySQL)';
 
     public function handle()
     {
@@ -23,7 +31,7 @@ class AppInstall extends Command
         }
 
         $this->info('🚀 Configuration de SmartStore...');
-        $bar = $this->output->createProgressBar(6);
+        $bar = $this->output->createProgressBar(5);
         $bar->start();
 
         try {
@@ -32,12 +40,12 @@ class AppInstall extends Command
             $this->newLine();
             $this->info('   [1/6] Création du .env...');
             
-            if (!File::exists(base_path('.env.desktop'))) {
-                throw new \Exception('.env.desktop introuvable');
+            if (!File::exists(base_path('.env.example'))) {
+                throw new \Exception('.env.example introuvable. Ce fichier est nécessaire pour la configuration.');
             }
-            File::copy(base_path('.env.desktop'), $envPath);
+            File::copy(base_path('.env.example'), $envPath);
             $this->info('   ✓ .env créé');
-
+            
             // Étape 2 : Dossiers
             $bar->advance();
             $this->newLine();
@@ -63,15 +71,10 @@ class AppInstall extends Command
             // Étape 3 : Base de données
             $bar->advance();
             $this->newLine();
-            $this->info('   [3/6] Base de données...');
-            
-            if (!File::exists($dbPath)) {
-                File::put($dbPath, '');
-            }
-            $this->updateEnvVariable($envPath, 'DB_DATABASE', realpath($dbPath) ?: $dbPath);
+            $this->info('   [3/6] Configuration de la base de données...');
+            $this->setupDatabaseAndEnv($envPath);
             Artisan::call('config:clear');
             $this->info('   ✓ Base configurée');
-
             // Étape 4 : Clé
             $bar->advance();
             $this->newLine();
@@ -86,13 +89,7 @@ class AppInstall extends Command
             $this->newLine();
             $this->info('   [5/6] Création des tables...');
             
-            try {
-                \DB::connection()->getPdo();
-            } catch (\Exception $e) {
-                throw new \Exception('Connexion BD impossible: ' . $e->getMessage());
-            }
-
-            Artisan::call('migrate:fresh', ['--force' => true]);
+            Artisan::call('migrate:fresh', ['--seed' => true, '--force' => true]);
             $this->info('   ✓ Tables créées');
 
             // Étape 6 : Seeders
@@ -126,13 +123,62 @@ class AppInstall extends Command
         }
     }
 
+    /**
+     * Configure la base de données et met à jour le fichier .env en fonction des options.
+     */
+    protected function setupDatabaseAndEnv(string $envPath): void
+    {
+        $driver = $this->option('driver');
+        $this->info("      -> Driver sélectionné : {$driver}");
+
+        $this->updateEnvVariable($envPath, 'DB_CONNECTION', $driver);
+
+        if ($driver === 'sqlite') {
+            $dbPath = database_path('database.sqlite');
+            if (!File::exists($dbPath)) {
+                File::put($dbPath, '');
+                $this->info('      -> Fichier database.sqlite créé.');
+            }
+            $this->updateEnvVariable($envPath, 'DB_DATABASE', realpath($dbPath) ?: $dbPath);
+            $this->updateEnvVariable($envPath, 'DB_HOST', '');
+            $this->updateEnvVariable($envPath, 'DB_PORT', '');
+            $this->updateEnvVariable($envPath, 'DB_USERNAME', '');
+            $this->updateEnvVariable($envPath, 'DB_PASSWORD', '');
+        } elseif ($driver === 'mysql') {
+            $dbHost = $this->option('host');
+            $dbPort = $this->option('port');
+            $dbName = $this->option('database');
+            $dbUser = $this->option('username');
+            $dbPass = $this->option('password');
+
+            $this->updateEnvVariable($envPath, 'DB_HOST', $dbHost);
+            $this->updateEnvVariable($envPath, 'DB_PORT', $dbPort);
+            $this->updateEnvVariable($envPath, 'DB_DATABASE', $dbName);
+            $this->updateEnvVariable($envPath, 'DB_USERNAME', $dbUser);
+            $this->updateEnvVariable($envPath, 'DB_PASSWORD', '"' . $dbPass . '"');
+
+            // Tentative de création de la base de données si elle n'existe pas
+            try {
+                $pdo = new \PDO("mysql:host=$dbHost;port=$dbPort", $dbUser, $dbPass);
+                $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+                $pdo->exec("CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+                $this->info("      -> Base de données '$dbName' assurée.");
+            } catch (Throwable $e) {
+                throw new \Exception("Impossible de se connecter ou de créer la base de données MySQL. Vérifiez les informations. Erreur: " . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Met à jour une variable dans le fichier .env.
+     */
     protected function updateEnvVariable(string $path, string $key, string $value): void
     {
         $content = file_get_contents($path);
         $escapedValue = str_replace('\\', '\\\\', $value);
         $pattern = "/^{$key}=.*/m";
         $replacement = "{$key}={$escapedValue}";
-
+        
         if (preg_match($pattern, $content)) {
             $content = preg_replace($pattern, $replacement, $content);
         } else {

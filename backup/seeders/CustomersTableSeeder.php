@@ -8,7 +8,7 @@ use App\Models\CustomerGroup;
 use App\Models\CustomerContact;
 use App\Models\User;
 
-class CustomerSeeder extends Seeder
+class CustomerTableSeeder extends Seeder
 {
     public function run()
     {

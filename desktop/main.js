@@ -1,17 +1,26 @@
+// ===== FIX POUR LE CHEMIN SQLite DANS .env =====
+/**
+ * Convertit un chemin Windows en format compatible .env
+ * @param {string} windowsPath - Chemin Windows avec backslashes
+ * @returns {string} - Chemin avec forward slashes
+ */
+function normalizePathForEnv(windowsPath) {
+  return windowsPath.replace(/\\/g, '/');
+}
+
 const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { spawnSync, exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { exec } = require('child_process');
 const { createMenu } = require('./menu');
 const Store = require('electron-store').default;
 const keytar = require('keytar');
- 
 
-// ===== VARIABLES GLOBALES (DÉCLARÉES EN PREMIER) =====
+// ===== VARIABLES GLOBALES =====
 let mainWindow = null;
 let phpServer = null;
 const store = new Store();
-const KEYTAR_SERVICE = 'SmartStoreApp'; // Nom du service pour keytar
+const KEYTAR_SERVICE = 'SmartStoreApp';
 
 // ===== GESTION DES ERREURS GLOBALES =====
 process.on('uncaughtException', (error) => {
@@ -37,15 +46,13 @@ process.on('unhandledRejection', (reason, promise) => {
 // ===== CONFIGURATION DES CHEMINS =====
 const isDev = !app.isPackaged;
 
-// Dossier racine de l'application portable
 let portableDir;
 if (isDev) {
-  portableDir = path.join(__dirname, '..');
+  portableDir = path.join(__dirname, '..'); // dev: repo root
 } else {
-  portableDir = path.dirname(app.getPath('exe'));
+  portableDir = path.dirname(app.getPath('exe')); // packaged: ressources à côté de l'exe
 }
 
-// Chemins vers les ressources
 let laravelPath, phpPath;
 if (isDev) {
   laravelPath = path.join(portableDir);
@@ -55,7 +62,6 @@ if (isDev) {
   phpPath = path.join(process.resourcesPath, 'php', 'php.exe');
 }
 
-// Fichier de log
 const debugLogPath = path.join(portableDir, 'debug.log');
 
 // ===== FONCTION DE LOG SÉCURISÉE =====
@@ -74,7 +80,7 @@ function debugLog(message, isError = false) {
   } catch (err) {
     console.error('Erreur écriture log:', err);
     try {
-      const tempLog = path.join(app.getPath('temp'), 'smartstore-debug.log');
+      const tempLog = path.join(app.getPath ? app.getPath('temp') : '.', 'smartstore-debug.log');
       fs.appendFileSync(tempLog, logMessage);
       fs.appendFileSync(tempLog, `[ERREUR LOG PRINCIPAL]: ${err.message}\n`);
     } catch (e) {
@@ -88,17 +94,13 @@ try {
   debugLog('=== DÉMARRAGE APPLICATION ===');
   debugLog(`Mode: ${isDev ? 'DÉVELOPPEMENT' : 'PRODUCTION'}`);
   debugLog(`Node version: ${process.version}`);
-  debugLog(`Electron version: ${process.versions.electron}`);
+  debugLog(`Electron version: ${process.versions && process.versions.electron ? process.versions.electron : 'unknown'}`);
   debugLog(`Platform: ${process.platform}`);
   debugLog(`Arch: ${process.arch}`);
   debugLog(`app.isPackaged: ${app.isPackaged}`);
   debugLog(`portableDir: ${portableDir}`);
   debugLog(`laravelPath: ${laravelPath}`);
   debugLog(`phpPath: ${phpPath}`);
-  debugLog(`process.resourcesPath: ${process.resourcesPath}`);
-  debugLog(`__dirname: ${__dirname}`);
-  debugLog(`app.getAppPath(): ${app.getAppPath()}`);
-  debugLog(`app.getPath('exe'): ${app.getPath('exe')}`);
   debugLog(`debugLogPath: ${debugLogPath}`);
   
   debugLog(`\n=== VÉRIFICATION DES FICHIERS ===`);
@@ -135,9 +137,11 @@ function getEnvVariable(variableName) {
 
   try {
     const envContent = fs.readFileSync(envPath, 'utf8');
-    const match = envContent.match(new RegExp(`^${variableName}=(.*)`, 'm'));
-    if (match && match[1]) {
-      const value = match[1].replace(/["']/g, '').trim();
+    // Regex plus robuste: capture VALUE même s'il y a des espaces ou des guillemets
+    const re = new RegExp(`^\\s*${variableName}\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^#\\r\\n]*))`, 'm');
+    const match = envContent.match(re);
+    if (match) {
+      const value = (match[1] || match[2] || match[3] || '').toString().trim();
       debugLog(`Variable '${variableName}' trouvée avec la valeur: '${value}'`);
       return value;
     }
@@ -149,12 +153,6 @@ function getEnvVariable(variableName) {
 }
 
 // ===== GESTION SÉCURISÉE DES SECRETS =====
-
-/**
- * Récupère un secret depuis le gestionnaire d'identifiants de l'OS.
- * @param {string} account - Le nom du compte/clé du secret (ex: 'DB_PASSWORD').
- * @returns {Promise<string|null>} Le secret ou null s'il n'est pas trouvé.
- */
 async function getSecret(account) {
   try {
     return await keytar.getPassword(KEYTAR_SERVICE, account);
@@ -164,11 +162,6 @@ async function getSecret(account) {
   }
 }
 
-/**
- * Sauvegarde un secret dans le gestionnaire d'identifiants de l'OS.
- * @param {string} account - Le nom du compte/clé du secret.
- * @param {string} password - Le secret à stocker.
- */
 async function setSecret(account, password) {
   try {
     await keytar.setPassword(KEYTAR_SERVICE, account, password);
@@ -177,32 +170,109 @@ async function setSecret(account, password) {
   }
 }
 
-/**
- * Génère le contenu du fichier .env final en fusionnant la config de la boutique
- * et les secrets stockés de manière sécurisée.
- */
+// ===== GÉNÉRATION DU CONTENU .ENV =====
 async function generateEnvContent(storeEnvContent) {
-  const apiKey = await getSecret('SMARTSTORE_API_KEY') || '';
-  // Ajoutez ici d'autres secrets si nécessaire
-  let finalEnvContent = storeEnvContent;
-  finalEnvContent += `\nDB_PASSWORD=${dbPassword}`;
-  retalEnvContent += `\nSMARTSTORE_API_KEY=${apiKey}`;
+  try {
+    const dbPassword = await getSecret('DB_PASSWORD') || '';
+    const apiKey = await getSecret('SMARTSTORE_API_KEY') || '';
+    
+    const dbMode = store.get('DB_MODE') || 'monoposte';
+    
+    let finalEnvContent = (storeEnvContent || '').trim();
+    finalEnvContent += '\n\n# Database Configuration';
+    
+    if (dbMode === 'monoposte') {
+      const sqlitePath = path.join(laravelPath, 'database', 'database.sqlite');
+      const normalizedPath = normalizePathForEnv(sqlitePath);
+      debugLog(`Configuration SQLite avec chemin: ${normalizedPath}`);
+      
+      finalEnvContent += `\nDB_CONNECTION=sqlite`;
+      finalEnvContent += `\nDB_DATABASE="${normalizedPath}"`;
+    } else {
+      const dbConfig = {
+        host: store.get('DB_HOST') || '127.0.0.1',
+        database: store.get('DB_DATABASE') || 'smartstore',
+        username: store.get('DB_USERNAME') || 'root',
+        port: store.get('DB_PORT') || '3306'
+      };
+      
+      debugLog(`Configuration MySQL: ${dbConfig.host}:${dbConfig.port}/${dbConfig.database}`);
+      
+      finalEnvContent += `\nDB_CONNECTION=mysql`;
+      finalEnvContent += `\nDB_HOST="${dbConfig.host}"`;
+      finalEnvContent += `\nDB_PORT="${dbConfig.port}"`;
+      finalEnvContent += `\nDB_DATABASE="${dbConfig.database}"`;
+      finalEnvContent += `\nDB_USERNAME="${dbConfig.username}"`;
+      finalEnvContent += `\nDB_PASSWORD="${dbPassword}"`;
+    }
+    
+    finalEnvContent += `\nSMARTSTORE_API_KEY="${apiKey}"`;
+    
+    // Forcer le cache et la session en fichier pour monoposte
+    finalEnvContent += `\n\n# Cache & Session Configuration`;
+    finalEnvContent += `\nCACHE_DRIVER=file`;
+    finalEnvContent += `\nCACHE_STORE=file`;
+    finalEnvContent += `\nSESSION_DRIVER=file`;
+    finalEnvContent += `\nQUEUE_CONNECTION=sync\n`;
+
+    debugLog('Fichier .env généré avec succès');
+    return finalEnvContent;
+  } catch (error) {
+    debugLog(`Erreur génération .env: ${error.message}`, true);
+    return storeEnvContent;
+  }
+}
+
+// ===== VÉRIFICATION DU FICHIER .ENV =====
+function verifyEnvFile() {
+  const envPath = path.join(laravelPath, '.env');
+  
+  if (!fs.existsSync(envPath)) {
+    debugLog('Fichier .env introuvable lors de la vérification', true);
+    return false;
+  }
+  
+  const envContent = fs.readFileSync(envPath, 'utf8');
+  const dbLineMatch = envContent.match(/DB_DATABASE\s*=\s*"?(.+?)"?\r?\n/);
+  
+  if (dbLineMatch) {
+    const dbPath = dbLineMatch[1];
+    debugLog(`Chemin DB_DATABASE trouvé: ${dbPath}`);
+    
+    // warning: backslashes non échappés
+    if (dbPath.includes('\\') && !dbPath.includes('\\\\')) {
+      debugLog('⚠️ ATTENTION: Le chemin DB contient des backslashes non échappés!', true);
+      return false;
+    }
+    
+    const normalizedPath = dbPath.replace(/\//g, path.sep);
+    if (fs.existsSync(normalizedPath)) {
+      debugLog('✅ Fichier de base de données trouvé');
+      return true;
+    } else {
+      debugLog(`⚠️ Fichier de base de données introuvable: ${normalizedPath}`, true);
+      return false;
+    }
+  }
+  
+  return false;
 }
 
 // ===== SÉLECTION DE LA BOUTIQUE AU DÉMARRAGE =====
-async function selectStore() {
+async function selectStoreAtStartup() {
   debugLog('\n=== SÉLECTION DE LA BOUTIQUE ===');
+  
   const storesDir = path.join(laravelPath, 'config', 'stores');
   const mainEnvFile = path.join(laravelPath, '.env');
 
   if (!fs.existsSync(storesDir)) {
-    debugLog(`Le dossier des boutiques '${storesDir}' n'existe pas. Démarrage normal.`, true);
-    // Si le dossier n'existe pas, on s'assure qu'un .env existe pour éviter une erreur Laravel
+    debugLog(`Le dossier des boutiques '${storesDir}' n'existe pas. Démarrage normal.`);
     if (!fs.existsSync(mainEnvFile)) {
       dialog.showErrorBox('Erreur de configuration', `Fichier de configuration introuvable. Le dossier 'config/stores' est manquant.`);
       app.quit();
+      return false;
     }
-    return;
+    return true;
   }
 
   const storeFiles = fs.readdirSync(storesDir).filter(file => file.endsWith('.env'));
@@ -210,18 +280,21 @@ async function selectStore() {
   if (storeFiles.length === 0) {
     dialog.showErrorBox('Erreur de configuration', `Aucun fichier de configuration de boutique (.env) trouvé dans le dossier 'config/stores'.`);
     app.quit();
-    return;
+    return false;
   }
 
   if (storeFiles.length === 1) {
     debugLog(`Une seule boutique trouvée ('${storeFiles[0]}'). Sélection automatique.`);
-    fs.copyFileSync(path.join(storesDir, storeFiles[0]), mainEnvFile);
-    return;
+    const storeEnvContent = fs.readFileSync(path.join(storesDir, storeFiles[0]), 'utf8');
+    const finalEnvContent = await generateEnvContent(storeEnvContent);
+    fs.writeFileSync(mainEnvFile, finalEnvContent);
+    verifyEnvFile();
+    return true;
   }
 
   const storeNames = storeFiles.map(file => file.replace('.env', ''));
 
-  const { response, checkboxChecked } = await dialog.showMessageBox(null, {
+  const { response } = await dialog.showMessageBox(null, {
     type: 'question',
     title: 'Sélection de la boutique',
     message: 'Veuillez choisir la boutique à ouvrir :',
@@ -229,36 +302,39 @@ async function selectStore() {
     cancelId: storeNames.length
   });
 
-  if (response === storeNames.length) { // L'utilisateur a cliqué sur "Annuler"
+  if (response === storeNames.length) {
     app.quit();
-    return false; // Indique que le démarrage doit s'arrêter
+    return false;
   } else {
     const selectedStoreFile = storeFiles[response];
     debugLog(`Boutique sélectionnée: '${storeNames[response]}'. Copie de '${selectedStoreFile}' vers '.env'.`);
     const storeEnvContent = fs.readFileSync(path.join(storesDir, selectedStoreFile), 'utf8');
-
-    // Récupérer la configuration de la base de données depuis le store et keytar
-    const dbConfig = {
-      db_connection: store.get('DB_CONNECTION'),
-      db_host: store.get('DB_HOST'),
-      db_database: store.get('DB_DATABASE'),
-      db_username: store.get('DB_USERNAME'),
-      db_password: await getSecret('DB_PASSWORD') || ''
-    };
-    const finalEnvContent = await generateEnvContent(storeEnvContent, dbConfig);
+    const finalEnvContent = await generateEnvContent(storeEnvContent);
     fs.writeFileSync(mainEnvFile, finalEnvContent);
-    store.set('lastSelectedStore', storeNames[response]); // Sauvegarde du choix
-    return true; // Indique que le démarrage peut continuer
+    store.set('lastSelectedStore', storeNames[response]);
+    verifyEnvFile();
+    return true;
   }
-
 }
 
-//====GESTION DE LA CONFIGURATION INITIALE =====
+const cacheFiles = [
+    path.join(laravelPath, 'bootstrap', 'cache', 'config.php'),
+    path.join(laravelPath, 'bootstrap', 'cache', 'services.php'),
+    path.join(laravelPath, 'bootstrap', 'cache', 'packages.php')
+];
 
-/**
- * Crée et affiche la fenêtre de configuration initiale.
- * @returns {Promise<void>} Une promesse qui se résout quand la configuration est terminée.
- */
+cacheFiles.forEach(file => {
+    if (fs.existsSync(file)) {
+        try {
+          fs.unlinkSync(file);
+          console.log(`Cache supprimé: ${path.basename(file)}`);
+        } catch (err) {
+          debugLog(`Impossible de supprimer cache ${file}: ${err.message}`, true);
+        }
+    }
+});
+
+// ===== GESTION DE LA CONFIGURATION INITIALE =====
 function createSetupWindow() {
   return new Promise((resolve, reject) => {
     const setupWindow = new BrowserWindow({
@@ -273,18 +349,22 @@ function createSetupWindow() {
       title: 'Configuration Initiale',
     });
 
-    // Gérer la soumission du formulaire depuis la fenêtre de rendu
     ipcMain.handleOnce('save-secrets', async (event, secrets) => {
       try {
         debugLog('Secrets reçus depuis la fenêtre de configuration.');
-        await setSecret('DB_PASSWORD', secrets.db_password || '');
+        debugLog(`Mode sélectionné: ${secrets.db_mode}`);
         
-        // Sauvegarder les infos non-sensibles dans electron-store
-        store.set('DB_HOST', secrets.db_host);
-        store.set('DB_DATABASE', secrets.db_name);
-        store.set('DB_USERNAME', secrets.db_user);
+        store.set('DB_MODE', secrets.db_mode);
+        
+        if (secrets.db_mode === 'multipostes') {
+          await setSecret('DB_PASSWORD', secrets.db_password || '');
+          store.set('DB_HOST', secrets.db_host);
+          store.set('DB_DATABASE', secrets.db_name);
+          store.set('DB_USERNAME', secrets.db_user);
+          store.set('DB_PORT', secrets.db_port || '3306');
+        }
 
-        debugLog('Secrets et configuration DB sauvegardés.');
+        debugLog('Configuration sauvegardée.');
         setupWindow.close();
         resolve();
         return { success: true };
@@ -311,36 +391,85 @@ ipcMain.handle('get-store-config', async () => {
     db_password: await getSecret('DB_PASSWORD') || '',
     apiKey: await getSecret('SMARTSTORE_API_KEY') || '',
     selectedStore: store.get('lastSelectedStore') || '',
-    // ... autres paramètres non sensibles
   };
 });
 
-
 async function ensureConfigIsSet() {
-  if (!store.get('DB_HOST')) { // On vérifie une config non-sensible
-    debugLog('Configuration de la base de données non trouvée. Lancement de la fenêtre de setup.');
+  if (!store.get('DB_MODE')) {
+    debugLog('Configuration du mode de base de données non trouvée. Lancement de la fenêtre de setup.');
     await createSetupWindow();
   }
 }
 
-/**
- * Exécute une commande Artisan de manière sécurisée et robuste.
- * @param {string} command - La commande Artisan à exécuter (ex: 'app:install').
- * @returns {Promise<string>} Le stdout de la commande en cas de succès.
- */
+// ===== FONCTION: EXÉCUTION DES MIGRATIONS LARAVEL (SYNC) =====
+function runLaravelMigrations(phpPathLocal, laravelPathLocal) {
+  try {
+    // Vérifications préalables
+    if (!fs.existsSync(phpPathLocal)) {
+      debugLog(`Impossible d'exécuter les migrations: php introuvable (${phpPathLocal})`, true);
+      return { ok: false, message: 'php introuvable' };
+    }
+    const artisanPath = path.join(laravelPathLocal, 'artisan');
+    if (!fs.existsSync(artisanPath)) {
+      debugLog(`Impossible d'exécuter les migrations: artisan introuvable (${artisanPath})`, true);
+      return { ok: false, message: 'artisan introuvable' };
+    }
+
+    const dbPath = path.join(laravelPathLocal, 'database', 'database.sqlite');
+
+    // Crée le fichier sqlite s'il n'existe pas
+    if (!fs.existsSync(dbPath)) {
+      fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+      fs.writeFileSync(dbPath, '');
+      debugLog('🆕 Base SQLite créée:', false);
+      debugLog(dbPath);
+    }
+
+    debugLog('⚙️  Exécution de php artisan migrate --force...');
+    // spawnSync avec cwd=laravelPathLocal; utilise phpPathLocal et passe "artisan" en argument
+    const result = spawnSync(phpPathLocal, ['artisan', 'migrate', '--force'], {
+      cwd: laravelPathLocal,
+      encoding: 'utf-8',
+      windowsHide: true,
+      timeout: 120000 // 2 min au cas où
+    });
+
+    if (result.error) {
+      debugLog(`Erreur spawnSync migrations: ${result.error.message}`, true);
+      return { ok: false, message: result.error.message };
+    }
+
+    if (result.stdout) debugLog(`[migrate stdout]: ${result.stdout}`);
+    if (result.stderr) debugLog(`[migrate stderr]: ${result.stderr}`, true);
+
+    if (result.status === 0) {
+      debugLog('✅ Migrations exécutées avec succès');
+      return { ok: true };
+    } else {
+      debugLog(`❌ Migrations échouées (status ${result.status})`, true);
+      return { ok: false, status: result.status, stdout: result.stdout, stderr: result.stderr };
+    }
+
+  } catch (error) {
+    debugLog(`Erreur pendant la vérification des migrations: ${error.message}`, true);
+    return { ok: false, message: error.message };
+  }
+}
+
+// ===== EXÉCUTION DE COMMANDES ARTISAN (PROMISIFIED) =====
 function executeArtisanCommand(command) {
   return new Promise((resolve, reject) => {
     const artisanPath = path.join(laravelPath, 'artisan');
-    const fullCommand = `"${phpPath}" "${artisanPath}" ${command}`;
+    const sanitizedCommand = command; // garder tel quel; attention à l'injection si on passe des valeurs user-controlled
+    const fullCommand = `"${phpPath}" "${artisanPath}" ${sanitizedCommand}`;
     debugLog(`Exécution de la commande Artisan : ${fullCommand}`);
 
-    exec(fullCommand, { cwd: laravelPath }, (error, stdout, stderr) => {
+    exec(fullCommand, { cwd: laravelPath, windowsHide: true, timeout: 120000 }, (error, stdout, stderr) => {
       debugLog(`[Artisan stdout pour '${command}']:\n${stdout}`);
       if (stderr) {
         debugLog(`[Artisan stderr pour '${command}']:\n${stderr}`, true);
       }
 
-      // Même sans 'error', stderr peut contenir des erreurs PHP fatales.
       const hasPhpError = stderr && (
         /Parse error/i.test(stderr) || 
         /Fatal error/i.test(stderr) ||
@@ -350,7 +479,6 @@ function executeArtisanCommand(command) {
       if (error || hasPhpError) {
         let errorMessage = stderr || stdout || (error ? error.message : 'Erreur inconnue');
         
-        // Simplifier les messages d'erreur courants
         if (/Connection refused/i.test(errorMessage)) {
           errorMessage = "La connexion à la base de données a été refusée. Veuillez vérifier que le serveur MySQL est démarré et que les informations de connexion sont correctes.";
         } else if (/Access denied for user/i.test(errorMessage)) {
@@ -369,12 +497,42 @@ function executeArtisanCommand(command) {
   });
 }
 
-// ===== FONCTION CHECK FIRST RUN =====
+// ===== VÉRIFICATION DES LOGS LARAVEL =====
+function checkLaravelLogs() {
+  const logPath = path.join(laravelPath, 'storage', 'logs', 'laravel.log');
+  
+  debugLog('\n=== VÉRIFICATION LOGS LARAVEL ===');
+  debugLog(`Chemin du log: ${logPath}`);
+  
+  if (fs.existsSync(logPath)) {
+    try {
+      const logs = fs.readFileSync(logPath, 'utf8');
+      const lines = logs.split('\n').slice(-100).join('\n');
+      debugLog('\n=== LOGS LARAVEL (100 dernières lignes) ===');
+      debugLog(lines);
+      debugLog('=== FIN LOGS LARAVEL ===\n');
+    } catch (err) {
+      debugLog(`Erreur lecture logs Laravel: ${err.message}`, true);
+    }
+  } else {
+    debugLog(`Fichier de log Laravel introuvable: ${logPath}`, true);
+    debugLog('Vérification de l\'existence du dossier storage/logs...');
+    
+    const logsDir = path.join(laravelPath, 'storage', 'logs');
+    if (fs.existsSync(logsDir)) {
+      const files = fs.readdirSync(logsDir);
+      debugLog(`Fichiers dans storage/logs: ${files.join(', ')}`);
+    } else {
+      debugLog('Le dossier storage/logs n\'existe pas!', true);
+    }
+  }
+}
+
+// ===== VÉRIFICATION PREMIÈRE EXÉCUTION =====
 async function checkFirstRun() {
   debugLog('\n=== CHECK FIRST RUN ===');
   
   try {
-    // Créer les dossiers Laravel nécessaires
     const requiredDirs = [
       path.join(laravelPath, 'storage'),
       path.join(laravelPath, 'storage', 'framework'),
@@ -382,23 +540,52 @@ async function checkFirstRun() {
       path.join(laravelPath, 'storage', 'framework', 'cache', 'data'),
       path.join(laravelPath, 'storage', 'framework', 'sessions'),
       path.join(laravelPath, 'storage', 'framework', 'views'),
+      path.join(laravelPath, 'storage', 'logs'),
       path.join(laravelPath, 'storage', 'app'),
       path.join(laravelPath, 'storage', 'app', 'public'),
       path.join(laravelPath, 'storage', 'app', 'backups'),
-      path.join(laravelPath, 'bootstrap', 'cache')
+      path.join(laravelPath, 'bootstrap', 'cache'),
+      path.join(laravelPath, 'database')
     ];
 
     debugLog('Création des dossiers Laravel nécessaires...');
     requiredDirs.forEach(dir => {
       if (!fs.existsSync(dir)) {
         try {
+          fs.mkdirSync(dir, { recursive: true });
           debugLog(`Dossier créé: ${dir}`);
         } catch (err) {
           debugLog(`ERREUR création dossier ${dir}: ${err.message}`, true);
         }
       }
     });
-    
+
+    const sqlitePath = path.join(laravelPath, 'database', 'database.sqlite');
+    if (!fs.existsSync(sqlitePath)) {
+      debugLog('Création du fichier database.sqlite...');
+      fs.writeFileSync(sqlitePath, '');
+      debugLog(`Fichier SQLite créé: ${sqlitePath}`);
+    }
+
+    debugLog('Vérification des permissions...');
+    const bootstrapCacheDir = path.join(laravelPath, 'bootstrap', 'cache');
+
+    try {
+      const cacheFiles = fs.readdirSync(bootstrapCacheDir);
+      cacheFiles.forEach(file => {
+        if (file !== '.gitignore') {
+          try {
+            fs.unlinkSync(path.join(bootstrapCacheDir, file));
+            debugLog(`Cache supprimé: ${file}`);
+          } catch (err) {
+            debugLog(`Impossible de supprimer ${file}: ${err.message}`, true);
+          }
+        }
+      });
+    } catch (err) {
+      debugLog(`Erreur nettoyage cache: ${err.message}`, true);
+    }
+
     const envFile = path.join(laravelPath, '.env');
     debugLog(`Vérification .env: ${envFile}`);
     
@@ -412,8 +599,7 @@ async function checkFirstRun() {
     const result = dialog.showMessageBoxSync(null, {
       type: 'info',
       title: 'Première configuration',
-      message: 'L\'application va maintenant être configurée pour son premier lancement.\n'+
-      'Cela peut prendre quelques instants.',
+      message: 'L\'application va maintenant être configurée pour son premier lancement.\nCela peut prendre quelques instants.',
       buttons: ['OK', 'Annuler']
     });
     
@@ -431,7 +617,7 @@ async function checkFirstRun() {
     debugLog(`Artisan existe: ${fs.existsSync(artisanPath)}`);
     
     if (!fs.existsSync(phpPath)) {
-      const errorMsg = `Le fichier PHP est introuvable.\n\nChemin attendu: ${phpPath}\n\nDossier parent existe: ${fs.existsSync(path.dirname(phpPath))}\n\nVoir debug.log à :\n${debugLogPath}`;
+      const errorMsg = `Le fichier PHP est introuvable.\n\nChemin attendu: ${phpPath}\n\nVoir debug.log à :\n${debugLogPath}`;
       debugLog(`ERREUR: ${errorMsg}`, true);
       dialog.showErrorBox('Erreur d\'installation', errorMsg);
       app.quit();
@@ -439,7 +625,7 @@ async function checkFirstRun() {
     }
     
     if (!fs.existsSync(artisanPath)) {
-      const errorMsg = `Le fichier artisan est introuvable.\n\nChemin attendu: ${artisanPath}\n\nDossier Laravel existe: ${fs.existsSync(laravelPath)}\n\nVoir debug.log à :\n${debugLogPath}`;
+      const errorMsg = `Le fichier artisan est introuvable.\n\nChemin attendu: ${artisanPath}\n\nVoir debug.log à :\n${debugLogPath}`;
       debugLog(`ERREUR: ${errorMsg}`, true);
       dialog.showErrorBox('Erreur d\'installation', errorMsg);
       app.quit();
@@ -447,7 +633,28 @@ async function checkFirstRun() {
     }
     
     try {
-      await executeArtisanCommand('app:install');
+      const dbMode = store.get('DB_MODE', 'monoposte');
+      let command = 'app:install';
+
+      if (dbMode === 'multipostes') {
+        const dbHost = store.get('DB_HOST', '127.0.0.1');
+        const dbPort = store.get('DB_PORT', '3306');
+        const dbDatabase = store.get('DB_DATABASE', 'smartstore');
+        const dbUsername = store.get('DB_USERNAME', 'root');
+        const dbPassword = await getSecret('DB_PASSWORD') || '';
+
+        command += ` --driver=mysql`;
+        command += ` --host="${dbHost}"`;
+        command += ` --port="${dbPort}"`;
+        command += ` --database="${dbDatabase}"`;
+        command += ` --username="${dbUsername}"`;
+        command += ` --password="${dbPassword}"`;
+      } else {
+        command += ` --driver=sqlite`;
+      }
+
+      await executeArtisanCommand(command);
+
       if (!fs.existsSync(envFile)) {
         const msg = "La commande d'installation s'est terminée mais le fichier .env n'a pas été créé.";
         debugLog(`ERREUR: ${msg}`, true);
@@ -456,9 +663,8 @@ async function checkFirstRun() {
       }
       debugLog('Installation terminée avec succès');
     } catch (error) {
-      // L'erreur est déjà loggée et affichée par executeArtisanCommand
       app.quit();
-      return; // Arrête l'exécution
+      return;
     }
     
   } catch (error) {
@@ -469,16 +675,27 @@ async function checkFirstRun() {
   }
 }
 
-// ===== GESTIONNAIRES IPC POUR LES ACTIONS DU MENU =====
+// ===== GÉNÉRATION DE LA CLÉ D'APPLICATION =====
+async function ensureAppKey() {
+  const envFile = path.join(laravelPath, '.env');
+  
+  if (!fs.existsSync(envFile)) {
+    debugLog('Fichier .env non trouvé, impossible de vérifier APP_KEY');
+    return;
+  }
+  
+  // Optionnel: lire et générer APP_KEY si manquant (décommenter si besoin).
+  // const envContent = fs.readFileSync(envFile, 'utf8');
+  // ...
+}
+
+// ===== GESTIONNAIRES IPC =====
 function setupIpcHandlers() {
   debugLog('\n=== CONFIGURATION DES GESTIONNAIRES IPC ===');
   
-  // Les actions du menu seront reçues ici
   ipcMain.on('menu-action', (event, action) => {
     debugLog(`Action menu reçue: ${action}`);
     
-    // Si votre application Laravel gère les routes, vous pouvez envoyer l'action
-    // au processus de rendu qui redirigera vers la bonne route Laravel
     if (mainWindow && mainWindow.webContents) {
       mainWindow.webContents.send('menu-action', action);
     }
@@ -491,9 +708,8 @@ function setupIpcHandlers() {
 function createWindow() {
   debugLog('\n=== CRÉATION DE LA FENÊTRE ===');
   
-  // Récupérer le chemin du logo depuis le fichier .env
   const logoPathFromEnv = getEnvVariable('ACTIVE_STORE_LOGO');
-  let windowIconPath = path.join(__dirname, 'assets', 'icon.ico'); // Icône par défaut
+  let windowIconPath = path.join(__dirname, 'assets', 'icon.ico');
 
   if (logoPathFromEnv) {
     const potentialIconPath = path.join(laravelPath, 'public', logoPathFromEnv);
@@ -524,7 +740,6 @@ function createWindow() {
 
     mainWindow.loadFile(loadingPath).catch(err => {
       debugLog(`Erreur chargement loading.html: ${err.message}`, true);
-      // En cas d'erreur, charger une page HTML basique
       mainWindow.loadURL(`data:text/html,<html><body><h1>SmartStore - Chargement...</h1></body></html>`);
     });
 
@@ -538,7 +753,6 @@ function createWindow() {
       mainWindow = null;
     });
     
-    // Créer le menu après la fenêtre
     createMenu(mainWindow, debugLog);
     
     debugLog('Fenêtre créée avec succès');
@@ -563,15 +777,26 @@ async function startPhpServer() {
       port: 8000,
       directory: path.join(laravelPath, 'public'),
       directives: {
-        display_errors: 0,
+        display_errors: 1,
+        display_startup_errors: 1,
+        error_reporting: 'E_ALL',
         expose_php: 0
       }
     });
 
+    phpServer.stdout?.on('data', (data) => {
+      debugLog(`[PHP stdout] ${data.toString()}`);
+    });
+
+    phpServer.stderr?.on('data', (data) => {
+      debugLog(`[PHP stderr] ${data.toString()}`, true);
+    });
+
     await phpServer.run();
     debugLog(`Serveur PHP démarré sur http://127.0.0.1:8000`);
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
     
-    // Charger l'application Laravel dans la fenêtre
     if (mainWindow) {
       mainWindow.loadURL('http://127.0.0.1:8000');
     }
@@ -588,26 +813,33 @@ async function startPhpServer() {
 app.whenReady().then(async () => {
   debugLog('\n=== APP READY ===');
   
-  // 0. Demander à l'utilisateur de choisir une boutique
-  const canContinue = await selectStore();
-  if (!canContinue) {
-   
-  // 0.5. S'assurer que la configuration des secrets est faite (pour le mode multipostes)
-  await ensureConfigIsSet(); return; // Arrête le processus si l'utilisateur a annulé
-  }
-
   try {
-    // 1. Configurer les gestionnaires IPC
+    const canContinue = await selectStoreAtStartup();
+    if (!canContinue) {
+      return;
+    }
+
+    await ensureConfigIsSet();
+    
     setupIpcHandlers();
-    
-    // 2. Vérifier/installer l'application
     await checkFirstRun();
-    
-    // 3. Créer la fenêtre (et le menu)
+    await ensureAppKey();
+
+    // --- IMPORTANT: exécute les migrations ici, après checkFirstRun
+    const migrateResult = runLaravelMigrations(phpPath, laravelPath);
+    if (!migrateResult.ok) {
+      // Si les migrations échouent, on logge mais on continue quand même (ou arrêter selon ton besoin)
+      debugLog(`Migrations result: ${JSON.stringify(migrateResult)}`, true);
+      // Optionnel: si tu veux arrêter l'app si migrations échouent, décommente next line:
+      // throw new Error('Impossible d\'exécuter les migrations Laravel. Voir debug.log.');
+    }
+
     createWindow();
-    
-    // 4. Démarrer le serveur PHP
     await startPhpServer();
+    
+    setTimeout(() => {
+      checkLaravelLogs();
+    }, 3000);
     
     debugLog('\n=== DÉMARRAGE TERMINÉ ===');
     
@@ -619,13 +851,9 @@ app.whenReady().then(async () => {
   }
 });
 
-
-
-
 app.on('window-all-closed', () => {
   debugLog('\n=== TOUTES LES FENÊTRES FERMÉES ===');
   
-  // Arrêter le serveur PHP
   if (phpServer) {
     try {
       phpServer.close();
@@ -639,6 +867,7 @@ app.on('window-all-closed', () => {
     app.quit();
   }
 });
+
 app.on('activate', () => {
   debugLog('\n=== ACTIVATION APP ===');
   if (BrowserWindow.getAllWindows().length === 0) {

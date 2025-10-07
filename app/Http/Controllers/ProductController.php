@@ -123,9 +123,9 @@ class ProductController extends Controller
          $search = $request->search;
          $query->where(function($q) use ($search) {
             $q->where('name', 'like', "%{$search}%")
-              ->orWhere('sku', 'like', "%{$search}%")
-              ->orWhere('description', 'like', "%{$search}%");
-      });
+            ->orWhere('code', 'like', "%{$search}%") // Use 'code' instead of 'sku'
+            ->orWhere('description', 'like', "%{$search}%");
+        });
     }
     
     // Filtrage par catégorie
