@@ -50,4 +50,5 @@ contextBridge.exposeInMainWorld('electron', {
 });
 
 // Log de démarrage
-console.log('Preload script chargé pour Laravel Breeze');
+console.log('✅ Preload script chargé pour SmartStore');
+console.log('📡 API Electron disponible dans window.electron');
