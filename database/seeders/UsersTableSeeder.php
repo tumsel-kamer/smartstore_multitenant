@@ -3,103 +3,109 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class UsersTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
-    public function run(): void
+    public function run()
     {
-        // Disable foreign key checks
-        DB::statement('PRAGMA foreign_keys = OFF;');
-        
-        // Truncate the table
-        DB::table('users')->truncate();
-        
-        // Re-enable foreign key checks
-        DB::statement('PRAGMA foreign_keys = ON;');
+        if (!Schema::hasTable('users')) {
+            $this->command->warn('La table users n\'existe pas.');
+            return;
+        }
 
-        // Insert users
-        DB::table('users')->insert([
+        // Vérifier les colonnes disponibles
+        $columns = Schema::getColumnListing('users');
+        $this->command->info('Colonnes disponibles dans users: ' . implode(', ', $columns));
+
+        DB::table('users')->delete();
+
+        if (config('database.default') === 'sqlite') {
+            DB::statement('DELETE FROM sqlite_sequence WHERE name = "users"');
+        }
+
+        $users = [
             [
-                'id' => 1,
-                'username' => 'admin',
-                'name' => 'admin',
-                'email' => 'admin@example.com',
-                'password' => '$2y$12$BPGFGdQtoq07YSvuqmKmIumngPCtBokHD7G8bkEnjPOhcEOKhVu3q',
-                'two_factor_secret' => null,
-                'two_factor_recovery_codes' => null,
-                'two_factor_confirmed_at' => null,
-                'is_active' => 1,
-                'remember_token' => 'heIKgAERdjZOef1ZEbhcvQ9EDDmlat7TTkTJy3xxYBT1qXvN2dfIrlPrWeGx',
-                'created_at' => Carbon::create(2025, 8, 9, 20, 10, 8),
-                'updated_at' => Carbon::create(2025, 8, 9, 20, 10, 8),
-                'theme' => 'default',
-            ],
-            [
-                'id' => 3,
-                'username' => 'jbb',
-                'name' => 'jbb',
-                'email' => 'jbbibiz@gmail.com',
-                'password' => '$2y$12$p7Z.dR8tm9GcfHINerim/e4InDDp8JxsRTSfWfD4i5A3pS0hs3fLu',
-                'two_factor_secret' => null,
-                'two_factor_recovery_codes' => null,
-                'two_factor_confirmed_at' => null,
-                'is_active' => 1,
-                'remember_token' => null,
-                'created_at' => Carbon::create(2025, 8, 21, 7, 21, 11),
-                'updated_at' => Carbon::create(2025, 8, 21, 7, 21, 11),
-                'theme' => 'default',
-            ],
-            [
-                'id' => 5,
-                'username' => 'tumsel',
-                'name' => 'Admin Test',
-                'email' => 'tumsel@test.com',
-                'password' => '$2y$12$wEVUewMuFk8FWMKCDyf0HeFqKdu6mKlUSRY7PTyhmP4NVUGRxSFHq',
-                'two_factor_secret' => null,
-                'two_factor_recovery_codes' => null,
-                'two_factor_confirmed_at' => null,
-                'is_active' => 1,
-                'remember_token' => null,
-                'created_at' => Carbon::create(2025, 9, 4, 16, 45, 8),
-                'updated_at' => Carbon::create(2025, 9, 4, 16, 45, 8),
-                'theme' => 'default',
-            ],
-            [
-                'id' => 6,
-                'username' => 'super-admin',
                 'name' => 'Super Admin',
-                'email' => 'admin@boutique.local',
-                'password' => '$2y$12$ifwRJmxl3YeByo1X7erThObBZfs1FfDI23Lj1W3TOOAteBUP.pz6W',
-                'two_factor_secret' => null,
-                'two_factor_recovery_codes' => null,
-                'two_factor_confirmed_at' => null,
-                'is_active' => 1,
-                'remember_token' => 'dS2RSXyj29keNZH55iCaFsfCtoNY8onmOINLxHYZ7yMeT5kEy3Q6F3mXnL4p',
-                'created_at' => Carbon::create(2025, 9, 11, 15, 8, 33),
-                'updated_at' => Carbon::create(2025, 9, 11, 15, 8, 33),
-                'theme' => 'default',
+                'email' => 'superadmin@smartstore.com',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'phone' => '+2250102030405',
+                'address' => 'Siège social, Abidjan Plateau',
+                'status' => 'active',
+                'gender' => 'male',
             ],
             [
-                'id' => 18,
-                'username' => null,
-                'name' => 'Super Admin',
+                'name' => 'Admin Principal',
                 'email' => 'admin@smartstore.com',
-                'password' => '$2y$12$1UYHXgjN2ThukebEOBO1dOUSKtURKrx.sVPSjYuU7X.m1BEeu4d.C',
-                'two_factor_secret' => null,
-                'two_factor_recovery_codes' => null,
-                'two_factor_confirmed_at' => null,
-                'is_active' => 1,
-                'remember_token' => null,
-                'created_at' => Carbon::create(2025, 9, 13, 5, 38, 36),
-                'updated_at' => Carbon::create(2025, 9, 13, 5, 38, 36),
-                'theme' => 'default',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'phone' => '+2250506070809',
+                'address' => 'Abidjan, Plateau',
+                'status' => 'active',
+                'gender' => 'male',
             ],
-        ]);
+            [
+                'name' => 'Vendeur Senior',
+                'email' => 'vendeur@smartstore.com',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'phone' => '+2250708091011',
+                'address' => 'Abidjan, Cocody',
+                'status' => 'active',
+                'gender' => 'male',
+            ],
+            [
+                'name' => 'Caissier',
+                'email' => 'caissier@smartstore.com',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'phone' => '+2250304050607',
+                'address' => 'Abidjan, Marcory',
+                'status' => 'active',
+                'gender' => 'female',
+            ],
+            [
+                'name' => 'Comptable',
+                'email' => 'comptable@smartstore.com',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'phone' => '+2250809101112',
+                'address' => 'Abidjan, Deux Plateaux',
+                'status' => 'active',
+                'gender' => 'female',
+            ],
+        ];
+
+        foreach ($users as $userData) {
+            // Filtrer les données selon les colonnes disponibles
+            $filteredData = array_filter($userData, function ($key) use ($columns) {
+                return in_array($key, $columns);
+            }, ARRAY_FILTER_USE_KEY);
+            
+            User::create($filteredData);
+        }
+
+        // Assigner les rôles après création (si le package spatie/laravel-permission est installé)
+        if (class_exists('Spatie\Permission\Models\Role')) {
+            $superAdmin = User::where('email', 'superadmin@smartstore.com')->first();
+            $admin = User::where('email', 'admin@smartstore.com')->first();
+            $vendeur = User::where('email', 'vendeur@smartstore.com')->first();
+            $caissier = User::where('email', 'caissier@smartstore.com')->first();
+            $comptable = User::where('email', 'comptable@smartstore.com')->first();
+
+            if ($superAdmin) $superAdmin->assignRole('super-admin');
+            if ($admin) $admin->assignRole('admin');
+            if ($vendeur) $vendeur->assignRole('vendeur');
+            if ($caissier) $caissier->assignRole('caissier');
+            if ($comptable) $comptable->assignRole('comptable');
+
+            $this->command->info('Utilisateurs créés avec rôles assignés.');
+        } else {
+            $this->command->info('5 utilisateurs créés (package spatie/laravel-permission non installé).');
+        }
     }
 }

@@ -7,6 +7,7 @@ use App\Traits\HasLimitedPermissions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Sale extends Model
@@ -20,7 +21,6 @@ class Sale extends Model
         'quote_id',
         'sale_date',
         'subtotal',
-        'subtotal_amount',
         'discount_percent',
         'discount_amount',
         'tax_amount',
@@ -34,7 +34,6 @@ class Sale extends Model
     protected $casts = [
         'sale_date' => 'datetime',
         'subtotal' => 'decimal:2',
-        'subtotal_amount' => 'decimal:2',
         'discount_percent' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_amount' => 'decimal:2',
@@ -68,6 +67,22 @@ class Sale extends Model
     public function returns(): HasMany
     {
         return $this->hasMany(SaleReturn::class);
+    }
+
+    /**
+     * Relation avec les créances
+     */
+    public function receivable(): HasOne
+    {
+        return $this->hasOne(Receivable::class);
+    }
+
+    /**
+     * Vérifier si la vente a une créance
+     */
+    public function hasReceivable(): bool
+    {
+        return $this->receivable()->exists();
     }
 
     // === MÉTHODES D'AUTORISATION PERSONNALISÉES ===

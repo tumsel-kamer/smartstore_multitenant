@@ -127,6 +127,25 @@ class Customer extends Model
         return $this->hasMany(Order::class);
     }
 
+    /**
+     * Relation avec les créances
+     */
+    public function receivables(): HasMany
+    {
+        return $this->hasMany(Receivable::class);
+    }
+
+    /**
+     * Montant total des créances non payées
+     */
+    public function getTotalReceivablesAttribute(): float
+    {
+        return $this->receivables()
+            ->where('status', '!=', 'paid')
+            ->where('status', '!=', 'cancelled')
+            ->sum('remaining_amount');
+    }
+
    /**
      * Obtient le contact principal du client
      */

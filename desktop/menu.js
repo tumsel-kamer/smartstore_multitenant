@@ -169,44 +169,56 @@ function createMenu(mainWindow, debugLog) {
       ]
     },
 
-    // Menu Finances
+    // Dans le menu "Finances"
     {
-      label: 'Finances',
-      submenu: [
-        {
-          label: 'Tableau de bord',
-          accelerator: 'CmdOrCtrl+D',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'financial-dashboard');
-          }
-        },
-        {
-          label: 'Suivi des Créances',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'receivables-tracking');
-          }
-        },
-        { type: 'separator' },
-        {
-          label: 'Encaissements banque',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'bank-receipts');
-          }
-        },
-        {
-          label: 'Dépenses',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'expenses');
-          }
-        },
-        { type: 'separator' },
-        {
-          label: 'Rapports financiers',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'financial-reports');
-          }
-        }
-      ]
+        label: 'Finances',
+        submenu: [
+            {
+                label: 'Tableau de bord financier',
+                accelerator: 'Ctrl+Shift+F',
+                click: () => {
+                    mainWindow.webContents.send('menu-action', 'financial-dashboard');
+                }
+            },
+            { type: 'separator' },
+            {
+                label: 'Créances',
+                submenu: [
+                    {
+                        label: 'Liste des créances',
+                        click: () => {
+                            mainWindow.webContents.send('menu-action', 'receivables');
+                        }
+                    },
+                    {
+                        label: 'Rapports créances',
+                        click: () => {
+                            mainWindow.webContents.send('menu-action', 'receivables-reports');
+                        }
+                    },
+                ]
+            },
+            { type: 'separator' },
+            {
+                label: 'Paiements',
+                click: () => {
+                    mainWindow.webContents.send('menu-action', 'payments');
+                }
+            },
+            {
+                label: 'Dépenses',
+                click: () => {
+                    mainWindow.webContents.send('menu-action', 'expenses');
+                }
+            },
+            { type: 'separator' },
+            {
+                label: 'Rapports financiers',
+                click: () => {
+                    mainWindow.webContents.send('menu-action', 'financial-reports');
+                }
+            },
+        ]
     },
 
     // Menu Rapports

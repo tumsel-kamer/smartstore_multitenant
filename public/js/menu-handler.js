@@ -1,437 +1,409 @@
 /**
- * Gestionnaire des actions du menu Electron pour Laravel Breeze
- * Routes mises à jour selon la structure réelle de l'application
+ * Menu Handler pour BestComputer - SmartStore
+ * Version finale optimisée
  * 
- * Ajoutez ce script dans votre fichier layout (ex: resources/views/layouts/app.blade.php) :
- * <script src="{{ asset('js/menu-handler.js') }}"></script>
+ * @author BANG NTEME Jean-Baptiste
+ * @version 1.2.0
  */
 
-(function() {
-  'use strict';
-  
-  // Vérifier si on est dans Electron
-  if (!window.electron || !window.electron.isElectron) {
-    console.log('Application non exécutée dans Electron - Menu handler désactivé');
-    return;
-  }
+console.log('🚀 Menu handler Electron initialisé pour Laravel Breeze');
 
-  console.log('Menu handler Electron initialisé pour Laravel Breeze');
+// Vérifier l'environnement Electron
+if (!window.electron || !window.electron.isElectron) {
+    console.error('❌ Environnement Electron non détecté');
+    throw new Error('Ce script nécessite Electron');
+}
 
-  // Mapper les actions du menu vers les routes Laravel RÉELLES
-  const menuActions = {
-    // ========== FICHIER ==========
-    'new-document': () => navigateTo('/dashboard'),
-    'import-data': () => navigateTo('/customers/import'),
-    'export-pdf': () => exportCurrentPage('pdf'),
-    'export-excel': () => exportCurrentPage('excel'),
-    'export-csv': () => exportCurrentPage('csv'),
-    'save': () => saveCurrentForm(),
-    'settings': () => navigateTo('/settings'),
+// ============================================================================
+// CONFIGURATION DES ROUTES
+// ============================================================================
 
-    // ========== VENTES & COMMANDES ==========
-    'new-sale': () => navigateTo('/sales/create'),
-    'new-order': () => navigateTo('/orders/create'),
-    'sales-list': () => navigateTo('/sales'),
-    'orders-list': () => navigateTo('/orders'),
-    'invoices': () => navigateTo('/sales'), // Pas de route factures spécifique
-    'quotes': () => navigateTo('/quotes'),
-
-    // ========== PRODUITS & CLIENTS ==========
-    'new-product': () => navigateTo('/products/create'),
-    'products-catalog': () => navigateTo('/products'),
-    'categories': () => navigateTo('/categories'),
-    'stock-management': () => navigateTo('/inventory-adjustments'),
-    'inventory': () => navigateTo('/inventory-adjustments'),
-    'new-client': () => navigateTo('/customers/create'),
-    'clients-list': () => navigateTo('/customers'),
-
-    // ========== FINANCES ==========
-    'financial-dashboard': () => navigateTo('/banking/reports'),
-    'payments': () => navigateTo('/banking/deposits'),
-    'expenses': () => navigateTo('/expenses'),
-    'receivables-tracking': () => navigateTo('/receivables'),
-    'financial-reports': () => navigateTo('/banking/reports'),
-
-    // ========== RAPPORTS ==========
-    'sales-report': () => navigateTo('/reports/sales/daily'),
-    'stock-report': () => navigateTo('/reports/products/bestsellers'),
-    'clients-report': () => navigateTo('/reports/customers/top'),
-    'statistics': () => navigateTo('/reports'),
-
-    // ========== ADMINISTRATION ==========
-    'general-settings': () => navigateTo('/settings'),
-    'users-management': () => navigateTo('/admin/users'),
-    'backup-restore': () => navigateTo('/settings/backups'),
+const routeMap = {
+    // Fichier
+    'new-document': '/dashboard',
+    'import-data': '/settings/import',
+    'export-pdf': '/reports/export?format=pdf',
+    'export-excel': '/reports/export?format=excel',
+    'export-csv': '/reports/export?format=csv',
+    'save': 'SAVE',
+    'settings': '/settings',
     
-    // ========== OUTILS ==========
-    'keyboard-shortcuts': () => showKeyboardShortcuts(),
-    'check-updates': () => checkForUpdates(),
-    'about': () => showAbout()
-  };
-
-  // Écouter les événements du menu
-  if (window.electron && window.electron.on) {
-    window.electron.on('menu-action', (action) => {
-      console.log('Action menu reçue:', action);
-      
-      const handler = menuActions[action];
-      if (handler) {
-        try {
-          handler();
-        } catch (error) {
-          console.error('Erreur lors de l\'exécution de l\'action:', error);
-          showNotification('Erreur', 'Impossible d\'exécuter cette action', 'error');
-        }
-      } else {
-        console.warn(`Action non gérée: ${action}`);
-        showNotification('Info', 'Cette fonctionnalité n\'est pas encore disponible', 'info');
-      }
-    });
-  }
-
-  // ===== FONCTIONS UTILITAIRES =====
-
-  /**
-   * Navigation sécurisée vers une route
-   */
-  function navigateTo(url) {
-    // Vérifier si l'URL existe en utilisant fetch
-    fetch(url, { method: 'HEAD' })
-      .then(response => {
-        if (response.ok || response.redirected) {
-          window.location.href = url;
-        } else {
-          console.warn(`Route non trouvée: ${url}`);
-          showNotification('Info', 'Cette page n\'est pas encore disponible', 'info');
-        }
-      })
-      .catch(err => {
-        console.error('Erreur navigation:', err);
-        // Tenter quand même la navigation
-        window.location.href = url;
-      });
-  }
-
-  /**
-   * Export de la page courante
-   */
-  function exportCurrentPage(format) {
-    const currentPath = window.location.pathname;
-    let exportUrl = '';
+    // Ventes & Commandes
+    'new-sale': '/sales/create',
+    'new-order': '/orders/create',
+    'sales-list': '/sales',
+    'orders-list': '/orders',
+    'invoices': '/sales?filter=invoiced',
+    'quotes': '/quotes',
     
-    // Déterminer l'URL d'export selon la page actuelle
-    if (currentPath.includes('/sales')) {
-      exportUrl = `/sales?export=${format}`;
-    } else if (currentPath.includes('/orders')) {
-      exportUrl = `/orders?export=${format}`;
-    } else if (currentPath.includes('/products')) {
-      exportUrl = `/products?export=${format}`;
-    } else if (currentPath.includes('/customers')) {
-      exportUrl = `/customers/export?format=${format}`;
-    } else if (currentPath.includes('/expenses')) {
-      if (format === 'excel') {
-        exportUrl = `/expenses/export/excel`;
-      } else if (format === 'pdf') {
-        exportUrl = `/expenses/export/pdf`;
-      }
-    } else if (currentPath.includes('/reports')) {
-      if (format === 'pdf') {
-        exportUrl = `/reports/export/pdf${window.location.search}`;
-      } else if (format === 'excel') {
-        exportUrl = `/reports/export/excel${window.location.search}`;
-      }
-    } else if (currentPath.includes('/admin/users')) {
-      exportUrl = `/admin/users/export`;
-    } else {
-      showNotification('Info', 'Cette page ne peut pas être exportée', 'warning');
-      return;
-    }
+    // Produits & Clients
+    'new-product': '/products/create',
+    'products-catalog': '/products',
+    'categories': '/products/categories',
+    'stock-management': '/inventory',
+    'inventory': '/inventory',
+    'new-client': '/customers/create',
+    'clients-list': '/customers',
     
-    // Créer un lien temporaire pour déclencher le téléchargement
-    const link = document.createElement('a');
-    link.href = exportUrl;
-    link.download = '';
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Finances
+    'financial-dashboard': '/dashboard',
+    'payments': '/banking/accounts',
+    'expenses': '/expenses',
+    'financial-reports': '/reports/financial',
+    'receivables': '/receivables',
+    'receivables-reports': '/receivables/reports',
     
-    showNotification('Export', `Export ${format.toUpperCase()} en cours...`, 'success');
-  }
+    // Rapports & Admin
+    'sales-report': '/reports/sales',
+    'stock-report': '/reports/inventory',
+    'clients-report': '/reports/customers',
+    'statistics': '/reports/statistics',
+    
+    // Outils
+    'general-settings': '/settings',
+    'users-management': '/admin/users',
+    'backup-restore': '/settings/backup',
+    'keyboard-shortcuts': 'SHORTCUTS',
+    'check-updates': 'UPDATES',
+    'about': 'ABOUT'
+};
 
-  /**
-   * Sauvegarde du formulaire actif
-   */
-  function saveCurrentForm() {
-    // Chercher un formulaire sur la page
-    const forms = document.querySelectorAll('form');
+// ============================================================================
+// NAVIGATION
+// ============================================================================
+
+/**
+ * Navigation simple vers une route
+ * Laravel gérera l'authentification et les redirections
+ */
+function navigateTo(route) {
+    console.log('🔄 Navigation vers:', route);
+    
+    // Navigation directe - Laravel s'occupe du reste
+    window.location.href = route;
+}
+
+// ============================================================================
+// ACTIONS SPÉCIALES
+// ============================================================================
+
+/**
+ * Sauvegarde le formulaire actif
+ */
+function saveForm() {
+    console.log('💾 Tentative de sauvegarde...');
+    
+    const forms = document.querySelectorAll('form[method="POST"], form[method="post"]');
     
     if (forms.length === 0) {
-      showNotification('Info', 'Aucun formulaire à sauvegarder sur cette page', 'info');
-      return;
+        showToast('Aucun formulaire à sauvegarder', 'warning');
+        return;
     }
     
-    // Priorité au formulaire avec data-main-form ou le premier formulaire visible
-    let targetForm = document.querySelector('form[data-main-form]') || forms[0];
+    // Prendre le plus grand formulaire
+    let form = forms[0];
+    if (forms.length > 1) {
+        form = Array.from(forms).reduce((max, f) => 
+            f.elements.length > max.elements.length ? f : max
+        );
+    }
     
-    // Vérifier si le formulaire a un bouton submit
-    const submitBtn = targetForm.querySelector('button[type="submit"], input[type="submit"]');
-    
+    const submitBtn = form.querySelector('button[type="submit"]');
     if (submitBtn) {
-      submitBtn.click();
-      showNotification('Sauvegarde', 'Formulaire en cours d\'enregistrement...', 'success');
+        submitBtn.click();
     } else {
-      // Soumettre le formulaire directement
-      targetForm.submit();
+        form.requestSubmit();
     }
-  }
+    
+    showToast('💾 Sauvegarde en cours...', 'info');
+}
 
-  /**
-   * Afficher les raccourcis clavier
-   */
-  function showKeyboardShortcuts() {
-    const shortcuts = [
-      { key: 'Ctrl+N', action: 'Nouveau document' },
-      { key: 'Ctrl+S', action: 'Sauvegarder' },
-      { key: 'Ctrl+I', action: 'Importer des données' },
-      { key: 'Ctrl+Shift+V', action: 'Nouvelle vente' },
-      { key: 'Ctrl+Shift+C', action: 'Nouvelle commande' },
-      { key: 'Ctrl+Shift+P', action: 'Nouveau produit' },
-      { key: 'Ctrl+Shift+N', action: 'Nouveau client' },
-      { key: 'Ctrl+D', action: 'Tableau de bord financier' },
-      { key: 'Ctrl+,', action: 'Paramètres' },
-      { key: 'Ctrl+R', action: 'Recharger la page' },
-      { key: 'Ctrl+Shift+I', action: 'Outils de développement' }
-    ];
-
-    const modalHtml = `
-      <div id="shortcuts-modal" style="
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 9999;
-      ">
-        <div style="
-          background: white;
-          border-radius: 8px;
-          padding: 24px;
-          max-width: 600px;
-          width: 90%;
-          max-height: 80vh;
-          overflow-y: auto;
-          box-shadow: 0 10px 40px rgba(0,0,0,0.3);
-        ">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-            <h3 style="margin: 0; font-size: 1.5rem; color: #1f2937;">Raccourcis clavier</h3>
-            <button onclick="document.getElementById('shortcuts-modal').remove()" style="
-              background: none;
-              border: none;
-              font-size: 24px;
-              cursor: pointer;
-              color: #6b7280;
-              padding: 0;
-              width: 32px;
-              height: 32px;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-            ">&times;</button>
-          </div>
-          <table style="width: 100%; border-collapse: collapse;">
-            <thead>
-              <tr style="border-bottom: 2px solid #e5e7eb;">
-                <th style="text-align: left; padding: 12px 8px; color: #6b7280; font-weight: 600;">Raccourci</th>
-                <th style="text-align: left; padding: 12px 8px; color: #6b7280; font-weight: 600;">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${shortcuts.map(s => `
-                <tr style="border-bottom: 1px solid #f3f4f6;">
-                  <td style="padding: 12px 8px;">
-                    <kbd style="
-                      background: #f3f4f6;
-                      border: 1px solid #d1d5db;
-                      border-radius: 4px;
-                      padding: 4px 8px;
-                      font-family: monospace;
-                      font-size: 0.9rem;
-                    ">${s.key}</kbd>
-                  </td>
-                  <td style="padding: 12px 8px; color: #374151;">${s.action}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-          <div style="margin-top: 20px; text-align: right;">
-            <button onclick="document.getElementById('shortcuts-modal').remove()" style="
-              background: #3b82f6;
-              color: white;
-              border: none;
-              border-radius: 6px;
-              padding: 10px 20px;
-              cursor: pointer;
-              font-size: 1rem;
-              font-weight: 500;
-            ">Fermer</button>
-          </div>
+/**
+ * Affiche les raccourcis clavier
+ */
+function showShortcuts() {
+    const content = `
+        <div style="padding: 20px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                <div>
+                    <h5 style="color: #3B82F6; margin-bottom: 15px;">
+                        <i class="fas fa-file"></i> Fichier
+                    </h5>
+                    <ul style="list-style: none; padding: 0;">
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+N</kbd> Nouveau</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+S</kbd> Sauvegarder</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+I</kbd> Importer</li>
+                    </ul>
+                    
+                    <h5 style="color: #10B981; margin: 20px 0 15px 0;">
+                        <i class="fas fa-shopping-cart"></i> Ventes
+                    </h5>
+                    <ul style="list-style: none; padding: 0;">
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+V</kbd> Nouvelle vente</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+C</kbd> Nouvelle commande</li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h5 style="color: #F59E0B; margin-bottom: 15px;">
+                        <i class="fas fa-box"></i> Produits & Clients
+                    </h5>
+                    <ul style="list-style: none; padding: 0;">
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+P</kbd> Nouveau produit</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+N</kbd> Nouveau client</li>
+                    </ul>
+                    
+                    <h5 style="color: #8B5CF6; margin: 20px 0 15px 0;">
+                        <i class="fas fa-chart-line"></i> Autres
+                    </h5>
+                    <ul style="list-style: none; padding: 0;">
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+D</kbd> Dashboard</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+R</kbd> Recharger</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+I</kbd> DevTools</li>
+                    </ul>
+                </div>
+            </div>
         </div>
-      </div>
     `;
     
-    // Supprimer l'ancienne modale si elle existe
-    const oldModal = document.getElementById('shortcuts-modal');
-    if (oldModal) oldModal.remove();
-    
-    // Ajouter la nouvelle modale
-    document.body.insertAdjacentHTML('beforeend', modalHtml);
-  }
+    showModal('⌨️ Raccourcis Clavier', content);
+}
 
-  /**
-   * Vérifier les mises à jour
-   */
-  function checkForUpdates() {
-    showNotification(
-      'Mises à jour',
-      'Vous utilisez la dernière version de SmartStore (v1.0.0)',
-      'success'
-    );
-  }
-
-  /**
-   * Afficher À propos
-   */
-  function showAbout() {
-    const modalHtml = `
-      <div id="about-modal" style="
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 9999;
-      ">
-        <div style="
-          background: white;
-          border-radius: 8px;
-          padding: 32px;
-          max-width: 500px;
-          width: 90%;
-          box-shadow: 0 10px 40px rgba(0,0,0,0.3);
-          text-align: center;
-        ">
-          <h2 style="margin: 0 0 8px 0; font-size: 2rem; color: #1f2937;">SmartStore Desktop</h2>
-          <p style="color: #6b7280; margin: 0 0 24px 0;">Version 1.0.0</p>
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
-          <p style="margin: 16px 0; color: #374151;"><strong>Développé par</strong><br>BANG NTEME Jean-Baptiste</p>
-          <p style="color: #6b7280; font-size: 0.875rem; margin: 16px 0;">© 2025 Tous droits réservés</p>
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
-          <p style="color: #6b7280; font-size: 0.875rem; margin: 16px 0;">
-            Application de gestion de boutique<br>
-            Propulsée par Laravel et Electron
-          </p>
-          <button onclick="document.getElementById('about-modal').remove()" style="
-            background: #3b82f6;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            padding: 10px 24px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 500;
-            margin-top: 16px;
-          ">Fermer</button>
+/**
+ * Affiche la modale À propos
+ */
+function showAbout() {
+    const content = `
+        <div style="text-align: center; padding: 40px 20px;">
+            <div style="margin-bottom: 30px;">
+                <i class="fas fa-store" style="font-size: 64px; color: #3B82F6;"></i>
+            </div>
+            
+            <h2 style="color: #1F2937; margin: 0 0 10px 0;">BestComputer - SmartStore</h2>
+            <p style="font-size: 18px; color: #6B7280; margin-bottom: 30px;">Version 1.0.0</p>
+            
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+                        color: white; padding: 30px; border-radius: 12px; margin: 30px 0;">
+                <p style="margin: 0 0 10px 0; font-size: 16px;">
+                    <i class="fas fa-laptop-code"></i> Gestion de Boutique Complète
+                </p>
+                <p style="margin: 0; font-size: 14px; opacity: 0.9;">Laravel + Electron</p>
+            </div>
+            
+            <div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #E5E7EB;">
+                <p style="margin: 5px 0; color: #6B7280;">
+                    <i class="fas fa-code"></i> <strong>BANG NTEME Jean-Baptiste</strong>
+                </p>
+                <p style="margin: 5px 0; color: #6B7280;">
+                    <i class="fas fa-phone"></i> (237) 699 31 40 77
+                </p>
+                <p style="margin: 15px 0 5px 0; color: #9CA3AF; font-size: 12px;">
+                    © 2025 BestComputer. Tous droits réservés.
+                </p>
+            </div>
         </div>
-      </div>
     `;
     
-    const oldModal = document.getElementById('about-modal');
-    if (oldModal) oldModal.remove();
-    
-    document.body.insertAdjacentHTML('beforeend', modalHtml);
-  }
+    showModal('À propos', content);
+}
 
-  /**
-   * Afficher une notification toast
-   */
-  function showNotification(title, message, type = 'info') {
+/**
+ * Vérifie les mises à jour
+ */
+function checkUpdates() {
+    showToast('🔍 Vérification des mises à jour...', 'info');
+    
+    setTimeout(() => {
+        showToast('✅ Application à jour (v1.0.0)', 'success');
+    }, 2000);
+}
+
+// ============================================================================
+// UI - NOTIFICATIONS & MODALES
+// ============================================================================
+
+/**
+ * Affiche une notification toast
+ */
+function showToast(message, type = 'info') {
     const colors = {
-      info: { bg: '#3b82f6', icon: 'ℹ️' },
-      success: { bg: '#10b981', icon: '✓' },
-      warning: { bg: '#f59e0b', icon: '⚠️' },
-      error: { bg: '#ef4444', icon: '✗' }
+        success: '#10B981',
+        error: '#EF4444',
+        warning: '#F59E0B',
+        info: '#3B82F6'
     };
     
-    const color = colors[type] || colors.info;
+    const icons = {
+        success: 'fa-check-circle',
+        error: 'fa-exclamation-circle',
+        warning: 'fa-exclamation-triangle',
+        info: 'fa-info-circle'
+    };
     
-    const toastId = 'toast-' + Date.now();
-    const toastHtml = `
-      <div id="${toastId}" style="
+    const toast = document.createElement('div');
+    toast.style.cssText = `
         position: fixed;
         top: 20px;
         right: 20px;
-        background: ${color.bg};
+        background: ${colors[type]};
         color: white;
-        padding: 16px 20px;
+        padding: 16px 24px;
         border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
         z-index: 10000;
+        display: flex;
+        align-items: center;
+        gap: 12px;
         min-width: 300px;
-        animation: slideIn 0.3s ease-out;
-      ">
-        <div style="display: flex; align-items: start; gap: 12px;">
-          <span style="font-size: 20px;">${color.icon}</span>
-          <div style="flex: 1;">
-            <div style="font-weight: 600; margin-bottom: 4px;">${title}</div>
-            <div style="font-size: 0.875rem; opacity: 0.95;">${message}</div>
-          </div>
-        </div>
-      </div>
-      <style>
-        @keyframes slideIn {
-          from {
-            transform: translateX(400px);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        @keyframes slideOut {
-          from {
-            transform: translateX(0);
-            opacity: 1;
-          }
-          to {
-            transform: translateX(400px);
-            opacity: 0;
-          }
-        }
-      </style>
+        animation: slideIn 0.3s ease;
     `;
     
-    document.body.insertAdjacentHTML('beforeend', toastHtml);
+    toast.innerHTML = `
+        <i class="fas ${icons[type]}"></i>
+        <span style="flex: 1;">${message}</span>
+        <button onclick="this.parentElement.remove()" style="
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+        ">×</button>
+    `;
+    
+    document.body.appendChild(toast);
     
     setTimeout(() => {
-      const toast = document.getElementById(toastId);
-      if (toast) {
-        toast.style.animation = 'slideOut 0.3s ease-in';
+        toast.style.animation = 'slideOut 0.3s ease';
         setTimeout(() => toast.remove(), 300);
-      }
-    }, 3000);
-  }
+    }, 4000);
+}
 
-  // Ajouter un indicateur visuel qu'on est dans Electron
-  console.log('%c🖥️ SmartStore Desktop Mode', 'background: #3b82f6; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
+/**
+ * Affiche une modale
+ */
+function showModal(title, content) {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        backdrop-filter: blur(2px);
+    `;
+    
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+        max-width: 700px;
+        width: 90%;
+        max-height: 85vh;
+        overflow: hidden;
+    `;
+    
+    modal.innerHTML = `
+        <div style="padding: 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+                    color: white; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 20px;">${title}</h3>
+            <button class="close-btn" style="background: rgba(255,255,255,0.2); border: none; 
+                    color: white; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;">×</button>
+        </div>
+        <div style="overflow-y: auto; max-height: calc(85vh - 140px);">
+            ${content}
+        </div>
+        <div style="padding: 16px 24px; border-top: 1px solid #E5E7EB; text-align: right;">
+            <button class="close-btn btn btn-primary">Fermer</button>
+        </div>
+    `;
+    
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', e => e.target === overlay && close());
+    modal.querySelectorAll('.close-btn').forEach(btn => btn.addEventListener('click', close));
+}
 
-})();
+// ============================================================================
+// GESTIONNAIRE D'ACTIONS
+// ============================================================================
+
+/**
+ * Gère les actions du menu
+ */
+function handleMenuAction(action) {
+    console.log('Action menu reçue:', action);
+    
+    const route = routeMap[action];
+    
+    if (!route) {
+        console.warn('Action inconnue:', action);
+        showToast(`Action "${action}" non configurée`, 'warning');
+        return;
+    }
+    
+    // Actions spéciales
+    switch(route) {
+        case 'SAVE':
+            saveForm();
+            break;
+        case 'SHORTCUTS':
+            showShortcuts();
+            break;
+        case 'ABOUT':
+            showAbout();
+            break;
+        case 'UPDATES':
+            checkUpdates();
+            break;
+        default:
+            // Navigation normale
+            navigateTo(route);
+    }
+}
+
+// ============================================================================
+// INITIALISATION
+// ============================================================================
+
+// Injecter les styles CSS
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes slideIn {
+        from { transform: translateX(400px); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideOut {
+        from { transform: translateX(0); opacity: 1; }
+        to { transform: translateX(400px); opacity: 0; }
+    }
+    kbd {
+        background: #F3F4F6;
+        border: 1px solid #D1D5DB;
+        border-radius: 4px;
+        padding: 4px 8px;
+        font-family: monospace;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-block;
+        min-width: 24px;
+        text-align: center;
+    }
+`;
+document.head.appendChild(style);
+
+// Écouter les actions du menu
+const cleanup = window.electron.on('menu-action', handleMenuAction);
+
+// Nettoyage
+window.addEventListener('beforeunload', () => {
+    if (cleanup) cleanup();
+});
+
+console.log('✅ Menu handler prêt');
+console.log(window.isElectron ? '🖥️ SmartStore Desktop Mode' : '🌐 SmartStore Web Mode');

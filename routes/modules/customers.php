@@ -67,7 +67,10 @@ Route::prefix('customers/{customer}/interactions')->name('customers.interactions
 Route::get('customers/{customer}/stats', [CustomerController::class, 'getCustomerStats'])->name('customers.getCustomerStats');
 Route::patch('customers/{customer}/credit-limit', [CustomerController::class, 'updateCreditLimit'])->name('customers.updateCreditLimit');
 Route::patch('customers/{customer}/status', [CustomerController::class, 'updateStatus'])->name('customers.updateStatus');
-Route::post('customers/{customer}/payments', [CustomerController::class, 'storePayment'])->name('customers.storePayment'); // Assurez-vous que cette ligne est présente
+
+// Routes pour la gestion des créances
+Route::get('customers/receivables', [CustomerController::class, 'receivables'])->name('customers.receivables');
+Route::post('customers/{customer}/payments', [CustomerController::class, 'storePayment'])->name('customers.storePayment');
 
 // Added route for sending payment reminder
 Route::post('/customers/{customer}/reminders', [CustomerController::class, 'sendReminder'])->name('customers.sendReminder');

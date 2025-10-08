@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\CustomerGroup;
 use App\Models\Customer;
 use App\Models\User;
+use App\Models\Payment;
 use App\Http\Requests\StoreCustomerRequest;
+use App\Http\Requests\StoreCustomerPaymentRequest;
 use App\Http\Requests\UpdateCustomerRequest;
+use App\Notifications\PaymentReminderNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +24,7 @@ class CustomerController extends Controller
      */
     public function __construct()
     {
+        // Ajout des permissions pour les nouvelles fonctionnalités
         $this->middleware('auth');
         $this->middleware('can:voir-clients')->only(['index', 'show', 'search', 'quickStats', 'getCustomerStats', 'searchApi']);
         $this->middleware('can:creer-clients')->only(['create', 'store']);
@@ -29,6 +33,8 @@ class CustomerController extends Controller
         $this->middleware('can:importer-clients')->only(['import', 'handleImport']);
         $this->middleware('can:exporter-clients')->only('export');
         $this->middleware('can:gerer-credit-clients')->only('updateCreditLimit');
+        // Permission pour voir et gérer les créances
+        $this->middleware('can:gerer-creances-clients')->only(['receivables', 'storePayment', 'sendReminder']);
     }
 
     /**
@@ -106,17 +112,11 @@ class CustomerController extends Controller
             'group',
             'assignedTo',
             'contacts',
-            'documents.user',
+            'documents.user', // S'assurer que la relation 'user' existe sur le modèle Document
             'interactions' => fn($q) => $q->with('user')->latest('interaction_date')->limit(10)
         ]);
 
-        // The view 'customers.show' expects $clientStats
-        $clientStats = [
-            'total_interactions' => $customer->interactions()->count(),
-            'last_contact' => $customer->interactions()->latest('interaction_date')->first()?->interaction_date,
-            'planned_interactions' => $customer->interactions()->where('status', 'pending')->whereDate('follow_up_date', '>=', now())->count(),
-            'documents_count' => $customer->documents()->count(),
-        ];
+        $clientStats = $customer->stats; // Utilisation de l'accesseur 'stats' pour la performance
 
         return view('customers.show', compact('customer', 'clientStats'));
     }
@@ -200,56 +200,88 @@ class CustomerController extends Controller
     /**
      * Afficher la page de suivi des créances clients.
      */
-    public function receivables(): View
+    public function receivables(Request $request): View
     {
-        // Logique pour récupérer les créances clients
+        // Récupère les clients avec un solde (créance) positif.
+        // Le tri se fait par le montant le plus élevé.
         $customersWithReceivables = Customer::where('current_balance', '>', 0)
-            ->with('group')
+            ->with('group') // Eager-loading pour la performance
             ->orderBy('current_balance', 'desc')
             ->get();
 
         return view('customers.receivables', compact('customersWithReceivables'));
     }
 
+
     /**
      * Enregistre un paiement pour un client et met à jour son solde.
+     *
+     * @param \App\Http\Requests\StoreCustomerPaymentRequest $request
+     * @param \App\Models\Customer $customer
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function storePayment(StoreCustomerPaymentRequest $request, Customer $customer)
+    {
+        $validated = $request->validated();
+
+        try {
+            // Utiliser une transaction pour garantir l'intégrité des données.
+            // Si une erreur survient, tout est annulé.
+            DB::transaction(function () use ($customer, $validated) {
+                // Mettre à jour le solde du client
+                $customer->current_balance -= $validated['amount'];
+                $customer->save();
+
+                // Enregistrer l'historique du paiement
+                $customer->payments()->create([
+                    'paid_amount' => $validated['amount'],
+                    'total_amount' => $validated['amount'], // Pour un paiement simple, total = paid
+                    'payment_method' => $validated['payment_method'],
+                    'payment_date' => $validated['payment_date'],
+                    'notes' => $validated['notes'],
+                    'user_id' => auth()->id(),
+                    'status' => 'completed', // Le paiement est considéré comme complété
+                ]);
+            });
+
+            return response()->json([
+                'success' => true, 
+                'message' => 'Paiement enregistré avec succès.', 
+                'new_balance' => $customer->current_balance
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de l\'enregistrement du paiement: ' . $e->getMessage(), ['customer_id' => $customer->id, 'data' => $validated]);
+            return response()->json(['success' => false, 'message' => 'Erreur lors de l\'enregistrement du paiement.'], 500);
+        }
+    }
+
+    /**
+     * Envoie un rappel de paiement par email au client.
      *
      * @param \Illuminate\Http\Request $request
      * @param \App\Models\Customer $customer
      * @return \Illuminate\Http\JsonResponse
      */
-    public function storePayment(Request $request, Customer $customer)
+    public function sendReminder(Request $request, Customer $customer)
     {
-        // Valider les données reçues du formulaire
-        $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string',
-            'payment_date' => 'required|date',
-            'notes' => 'nullable|string|max:1000',
-        ]);
+        if (!$customer->email) {
+            return response()->json(['success' => false, 'message' => 'Le client n\'a pas d\'adresse email enregistrée.'], 422);
+        }
+
+        if ($customer->current_balance <= 0) {
+            return response()->json(['success' => false, 'message' => 'Le client n\'a pas de solde impayé.'], 422);
+        }
 
         try {
-            DB::beginTransaction();
+            $customer->notify(new PaymentReminderNotification($customer));
+            
+            // Optionnel : enregistrer cette action comme une interaction
+            $customer->addInteraction('email', 'Rappel de paiement', 'Envoi d\'un rappel pour un solde de ' . $customer->current_balance . ' FCFA.', auth()->id());
 
-            // Mettre à jour le solde du client
-            $customer->current_balance -= $validated['amount'];
-            $customer->save();
-
-            // Ici, vous devriez aussi enregistrer la transaction dans une table `payments`
-            // pour garder un historique. Pour l'instant, nous nous concentrons sur la mise à jour du solde.
-            // Exemple:
-            // Payment::create([
-            //     'customer_id' => $customer->id,
-            //     'amount' => $validated['amount'],
-            //     ...etc
-            // ]);
-
-            DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Paiement enregistré avec succès.', 'new_balance' => $customer->current_balance]);
+            return response()->json(['success' => true, 'message' => 'Rappel de paiement envoyé avec succès à ' . $customer->name]);
         } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Erreur: ' . $e->getMessage()], 500);
+            \Log::error('Erreur envoi rappel email: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Erreur lors de l\'envoi de l\'email. Veuillez vérifier votre configuration.'], 500);
         }
     }
 

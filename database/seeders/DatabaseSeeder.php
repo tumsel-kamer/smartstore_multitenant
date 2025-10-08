@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             // Core tables first
+            RolesTableSeeder::class,
             UsersTableSeeder::class,
             CategoriesTableSeeder::class,
             CustomerGroupsTableSeeder::class,
@@ -21,11 +22,9 @@ class DatabaseSeeder extends Seeder
 
             // Then tables that reference products
             QuotesTableSeeder::class,
-            QuoteItemsTableSeeder::class,
 
             // Sales
             SalesTableSeeder::class,
-            SaleItemsTableSeeder::class,
             SaleReturnsTableSeeder::class,
             
             // Expenses
@@ -35,16 +34,13 @@ class DatabaseSeeder extends Seeder
             // Roles & Permissions
             RolesTableSeeder::class,
             PermissionsTableSeeder::class,
-            RoleHasPermissionsTableSeeder::class,
-            ModelHasRolesTableSeeder::class,
-            RoleLimitsTableSeeder::class,
             
             // Banking
             BankAccountsTableSeeder::class,
             BankDepositsTableSeeder::class,
             
             // System tables
-            ActivitiesTableSeeder::class,
+            //ActivitiesTableSeeder::class,
             InventoryMovementsTableSeeder::class,
             SystemNotificationsTableSeeder::class,
         ]);

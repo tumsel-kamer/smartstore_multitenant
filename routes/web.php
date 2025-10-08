@@ -35,6 +35,8 @@ Route::middleware(['auth'])->group(function () {
     require __DIR__.'/modules/products.php';
     require __DIR__.'/modules/orders.php';
     require __DIR__.'/modules/expenses.php';
+    require __DIR__.'/modules/expense-categories.php';
+    require __DIR__.'/modules/receivables.php';
     require __DIR__.'/modules/inventory.php';
     require __DIR__.'/modules/banking.php';
     require __DIR__.'/modules/api.php';
