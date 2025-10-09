@@ -2,7 +2,7 @@
 /**
  * Api route principale pour SmartStore
  * @author BANG NTEME Jean-Baptiste
- * @version 1.2.0
+ * @version 2.0.0
  */
 
 use Illuminate\Http\Request;
@@ -47,21 +47,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // =========================================
     Route::middleware(['web', 'auth'])->group(function () {
         
-        // ✅ CORRECTION : Route qui retourne les permissions ET les rôles de l'utilisateur connecté
-        Route::get('/user/permissions', function(Request $request) {
-            $user = $request->user();
+        // Route pour obtenir l'utilisateur authentifié
+        Route::get('/user', fn(Request $request) => $request->user())->name('user');
 
+        // ✅ CORRECTION : Route pour obtenir toutes les permissions ET rôles de l'utilisateur
+        Route::get('/user/permissions', function (Request $request) {
+            $user = $request->user();
+            
             return response()->json([
                 'permissions' => $user->getAllPermissions()->pluck('name')->toArray(),
-                'roles' => $user->roles->pluck('name')->toArray(),
+                'roles' => $user->getRoleNames()->toArray(),
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
-                    'email' => $user->email,
-                ],
+                    'email' => $user->email
+                ]
             ]);
         })->name('user.permissions');
-
 
         // --- DASHBOARD ---
         Route::get('dashboard/stats', [DashboardController::class, 'getQuickStats'])
@@ -139,8 +141,5 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/user', fn(Request $request) => $request->user());
         // Add other external API routes here...
     });
-
-    // Route pour récupérer les permissions disponibles de l'utilisateur connecté (sans auth)
-    Route::middleware(['auth:sanctum'])->get('/user/permissions', [ProfileController::class, 'permissions'])->name('api.user.permissions');
 
 }); // Fin du groupe 'v1'
