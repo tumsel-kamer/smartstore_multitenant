@@ -4,7 +4,7 @@
             @if ($storeLogo)
                 <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 40px;">
             @else
-                <i class="fas fa-store me-2"></i>{{ $storeName ?? 'SmartStore' }}
+                <i class="fas fa-store me-2"></i>{{ $storeName ?? 'BestComputer' }}
             @endif
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"

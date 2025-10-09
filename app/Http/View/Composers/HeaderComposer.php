@@ -9,7 +9,7 @@ class HeaderComposer
     public function compose(View $view)
     {
         $view->with([
-            'storeName' => config('app.store_name', 'SmartStore'),
+            'storeName' => config('app.store_name', 'BestComputer'),
             'storeLogo' => config('app.store_logo', null),
         ]);
     }

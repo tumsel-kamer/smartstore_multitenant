@@ -13,8 +13,8 @@ class AppComposer
     {
         // Data shared with header, footer, and main layout.
         // These variable names now match what the Blade templates expect.
-        $storeName = config('app.name', 'SmartStore');
-        $storeLogo = asset('images/logo-Lenorvegien.png', null);
+        $storeName = config('app.name', 'BestComputer');
+    $storeLogo = asset('images/logo-bestcomputer.jpg', null);
         $currentYear = date('Y');
 
         $view->with('storeName', $storeName)
@@ -22,4 +22,3 @@ class AppComposer
              ->with('currentYear', $currentYear);
     }
 }
-

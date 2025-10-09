@@ -6,7 +6,7 @@
                 <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 30px;" class="me-2">
             @else
                 <i class="fas fa-store me-2"></i>
-                <span>{{ $storeName ?? config('app.name', 'SmartStore') }}</span>
+                <span>{{ $storeName ?? config('app.name', 'BestComputer') }}</span>
             @endif
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">

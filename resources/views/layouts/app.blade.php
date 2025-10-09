@@ -39,41 +39,8 @@
         @include('partials.header')
 
         <main class="flex-grow-1 py-4">
-            {{-- Messages flash pour les notifications de succès ou d'erreur --}}
-            @if(session('success'))
-                <div class="container-fluid mb-3">
-                    <div class="alert alert-success alert-dismissible fade show" role="alert">
-                        <i class="fas fa-check-circle me-2"></i>
-                        {{ session('success') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                </div>
-            @endif
-
-            @if(session('error'))
-                <div class="container-fluid mb-3">
-                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                        <i class="fas fa-exclamation-circle me-2"></i>
-                        {{ session('error') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                </div>
-            @endif
-
-            @if ($errors->any())
-                <div class="container-fluid mb-3">
-                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                        <i class="fas fa-exclamation-triangle me-2"></i>
-                        <strong>Erreur(s) :</strong>
-                        <ul class="mb-0 mt-2">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                </div>
-            @endif
+            {{-- Inclusion du partiel unifié pour les alertes --}}
+            @include('partials.alerts')
 
             {{-- Contenu principal de la page --}}
             @yield('content')

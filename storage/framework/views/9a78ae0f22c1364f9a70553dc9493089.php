@@ -6,7 +6,7 @@
                 <img src="<?php echo e(asset($storeLogo)); ?>" alt="<?php echo e($storeName ?? 'Logo'); ?>" style="max-height: 30px;" class="me-2">
             <?php else: ?>
                 <i class="fas fa-store me-2"></i>
-                <span><?php echo e($storeName ?? config('app.name', 'SmartStore')); ?></span>
+                <span><?php echo e($storeName ?? config('app.name', 'BestComputer')); ?></span>
             <?php endif; ?>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
