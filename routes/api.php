@@ -1,4 +1,9 @@
 <?php
+/**
+ * Api route principale pour SmartStore
+ * @author BANG NTEME Jean-Baptiste
+ * @version 1.2.0
+ */
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -42,13 +47,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // =========================================
     Route::middleware(['web', 'auth'])->group(function () {
         
-        // Route pour obtenir l'utilisateur authentifié
-        Route::get('/user', fn(Request $request) => $request->user())->name('user');
+        // ✅ CORRECTION : Route qui retourne les permissions ET les rôles de l'utilisateur connecté
+        Route::get('/user/permissions', function(Request $request) {
+            $user = $request->user();
 
-        // Route pour obtenir toutes les permissions de l'utilisateur authentifié
-        Route::get('/user/permissions', function (Request $request) {
-            return response()->json($request->user()->getAllPermissions()->pluck('name'));
+            return response()->json([
+                'permissions' => $user->getAllPermissions()->pluck('name')->toArray(),
+                'roles' => $user->roles->pluck('name')->toArray(),
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ],
+            ]);
         })->name('user.permissions');
+
 
         // --- DASHBOARD ---
         Route::get('dashboard/stats', [DashboardController::class, 'getQuickStats'])
