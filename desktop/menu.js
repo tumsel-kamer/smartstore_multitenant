@@ -1,3 +1,9 @@
+/**
+ * Menu electron (frontend) principal pour SmartStore - Version Corrigée
+ * @author BANG NTEME Jean-Baptiste
+ * @version 1.1.0
+ */
+
 const { app, Menu, shell, dialog } = require('electron');
 
 /**
