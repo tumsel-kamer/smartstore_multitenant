@@ -1,16 +1,131 @@
 /**
- * Menu Handler pour SmartStore - Version Corrigee avec Gestion d'Erreurs
+ * Menu Handler pour SmartStore - Version Corrigee avec Gestion d'Erreurs et Permissions
+ * 
+ * Ce script gère les interactions entre le menu natif d'Electron et l'application web Laravel.
+ * Il écoute les actions du menu, navigue vers les routes appropriées, et gère les erreurs de navigation.
+ * 
+ * Améliorations apportées :
+ * - Gestion des erreurs 500 avec notifications utilisateur.
+ * - Vérification de l'existence des routes avant navigation.
  * @author BANG NTEME Jean-Baptiste
- * @version 2.2.0
+ * @version 3.0.0
  */
 
-console.log('Menu handler Electron initialise');
+console.log('🚀 Menu handler avec permissions initialisé');
 
 // Verifier l'environnement Electron
 if (!window.electron || !window.electron.isElectron) {
     console.error('Environnement Electron non detecte');
     throw new Error('Ce script necessite Electron');
 }
+
+// ============================================================================
+// GESTION DES PERMISSIONS
+// ============================================================================
+
+let userPermissions = [];
+let userRoles = [];
+
+/**
+ * Récupère les permissions de l'utilisateur connecté
+ */
+async function fetchUserPermissions() {
+    try {
+        const response = await fetch('/api/v1/user/permissions');
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        
+        const data = await response.json();
+        userPermissions = data.permissions || [];
+        userRoles = data.roles || [];
+        
+        console.log('✅ Permissions chargées:', userPermissions);
+        console.log('✅ Rôles chargés:', userRoles);
+        
+        return data;
+    } catch (error) {
+        console.error('❌ Erreur chargement permissions:', error);
+        userPermissions = [];
+        userRoles = [];
+        return null;
+    }
+}
+
+/**
+ * Vérifie si l'utilisateur a une permission
+ */
+function hasPermission(permission) {
+    // Les super-admins ont toutes les permissions
+    if (userRoles.includes('super-admin')) {
+        return true;
+    }
+    
+    return userPermissions.includes(permission);
+}
+
+/**
+ * Vérifie si l'utilisateur a au moins une des permissions
+ */
+function hasAnyPermission(permissions) {
+    if (userRoles.includes('super-admin')) {
+        return true;
+    }
+    
+    return permissions.some(p => userPermissions.includes(p));
+}
+
+// ============================================================================
+// MAPPING ACTIONS → PERMISSIONS
+// ============================================================================
+
+const actionPermissions = {
+    // Ventes
+    'new-sale': ['creer-ventes'],
+    'sales-list': ['voir-ventes'],
+    'sales-returns': ['voir-ventes'],
+    
+    // Commandes
+    'new-order': ['creer-commandes'],
+    'orders-list': ['voir-commandes'],
+    'orders-returns': ['voir-commandes'],
+    
+    // Produits
+    'new-product': ['creer-produits'],
+    'products-catalog': ['voir-produits'],
+    'categories': ['voir-produits'],
+    'products-trashed': ['voir-produits'],
+    'inventory-adjustments': ['gerer-inventaire'],
+    
+    // Clients
+    'new-customer': ['creer-clients'],
+    'customers-list': ['voir-clients'],
+    'customer-groups': ['voir-clients'],
+    
+    // Finances
+    'receivables-list': ['voir-creances'],
+    'receivables-reports': ['voir-rapports'],
+    'bank-accounts': ['gerer-banque'],
+    'bank-deposits': ['gerer-banque'],
+    'bank-reconciliation': ['gerer-banque'],
+    'expenses': ['voir-depenses'],
+    'expense-categories': ['voir-depenses'],
+    
+    // Rapports
+    'reports-index': ['voir-rapports'],
+    'sales-daily': ['voir-rapports'],
+    'sales-monthly': ['voir-rapports'],
+    'products-bestsellers': ['voir-rapports'],
+    'customers-top': ['voir-rapports'],
+    'expenses-monthly': ['voir-rapports'],
+    'expenses-yearly': ['voir-rapports'],
+    
+    // Administration
+    'users-management': ['gerer-utilisateurs-systeme'],
+    'roles-management': ['gerer-utilisateurs-systeme'],
+    'settings': ['modifier-parametres'],
+};
 
 // ============================================================================
 // CONFIGURATION DES ROUTES
@@ -158,6 +273,72 @@ async function navigateTo(action) {
             console.log('Redirection vers le dashboard...');
             window.location.href = `${baseUrl}/dashboard`;
         }
+    }
+}
+
+// ============================================================================
+// NAVIGATION AMÉLIORÉE
+// ============================================================================
+
+/**
+ * Navigation avec vérification de permissions
+ */
+function navigateTo(route) {
+    console.log('📍 Navigation vers:', route);
+    
+    const baseUrl = window.location.origin;
+    const fullUrl = `${baseUrl}${route}`;
+    
+    try {
+        window.location.href = fullUrl;
+    } catch (error) {
+        console.error('❌ Erreur navigation:', error);
+        showToast(`Erreur: ${error.message}`, 'error');
+    }
+}
+
+/**
+ * Vérifie les permissions avant d'exécuter une action
+ */
+function handleMenuAction(action) {
+    console.log('🎯 Action reçue:', action);
+    
+    // Vérifier les permissions si nécessaire
+    const requiredPerms = actionPermissions[action];
+    
+    if (requiredPerms && !hasAnyPermission(requiredPerms)) {
+        console.warn('⛔ Permission refusée pour:', action);
+        showToast('Vous n\'avez pas les permissions pour cette action', 'error');
+        return;
+    }
+    
+    const route = routeMap[action];
+    
+    if (!route) {
+        console.warn('⚠️ Action inconnue:', action);
+        showToast(`Action "${action}" non configurée`, 'warning');
+        return;
+    }
+    
+    // Actions spéciales
+    switch(route) {
+        case 'SAVE':
+            saveForm();
+            break;
+        case 'SHORTCUTS':
+            showShortcuts();
+            break;
+        case 'ABOUT':
+            showAbout();
+            break;
+        case 'UPDATES':
+            checkUpdates();
+            break;
+        case 'VIEW_LOGS':
+            viewLogs();
+            break;
+        default:
+            navigateTo(route);
     }
 }
 
