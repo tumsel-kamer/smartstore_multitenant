@@ -45,12 +45,14 @@ class InventoryMovementsTableSeeder extends Seeder
             $movements[] = [
                 'product_id' => $product->id,
                 'user_id' => $user->id,
+                'sale_id' => null,
                 'type' => 'in',
                 'quantity' => $initialStock,
                 'stock_before' => 0,
                 'stock_after' => $initialStock,
                 'reference' => 'MOV' . date('Ymd') . str_pad($movementCounter++, 4, '0', STR_PAD_LEFT),
                 'reason' => 'Stock initial',
+                'notes' => null,
                 'movement_date' => now()->subDays(60),
                 'unit_cost' => $product->cost_price,
                 'total_cost' => $product->cost_price * $initialStock,
@@ -76,6 +78,7 @@ class InventoryMovementsTableSeeder extends Seeder
                     'stock_after' => $currentStock,
                     'reference' => 'MOV' . date('Ymd') . str_pad($movementCounter++, 4, '0', STR_PAD_LEFT),
                     'reason' => 'Vente - ' . $sale->reference,
+                    'notes' => null,
                     'movement_date' => $sale->sale_date,
                     'unit_cost' => $product->cost_price,
                     'total_cost' => $product->cost_price * $item->quantity,
@@ -96,11 +99,12 @@ class InventoryMovementsTableSeeder extends Seeder
                 $movements[] = [
                     'product_id' => $product->id,
                     'user_id' => $user->id,
+                    'sale_id' => null,
                     'type' => 'adjustment',
                     'quantity' => $adjustmentType === 'in' ? $quantity : -$quantity,
                     'stock_before' => $currentStock,
                     'stock_after' => $adjustmentType === 'in' ? $currentStock + $quantity : $currentStock - $quantity,
-                    'reference' => 'MOV' . date('Ymd') . str_pad($movementCounter++, 1, '0', STR_PAD_LEFT),
+                    'reference' => 'MOV' . date('Ymd') . str_pad($movementCounter++, 4, '0', STR_PAD_LEFT),
                     'reason' => $adjustmentType === 'in' ? 'Ajustement positif' : 'Ajustement négatif',
                     'notes' => 'Ajustement de stock suite à inventaire',
                     'movement_date' => now()->subDays(rand(1, 30)),
@@ -121,6 +125,7 @@ class InventoryMovementsTableSeeder extends Seeder
             $movements[] = [
                 'product_id' => $product->id,
                 'user_id' => $user->id,
+                'sale_id' => null,
                 'type' => 'return',
                 'quantity' => $quantity,
                 'stock_before' => $currentStock,
@@ -134,6 +139,16 @@ class InventoryMovementsTableSeeder extends Seeder
                 'created_at' => now()->subDays(rand(1, 15)),
                 'updated_at' => now()->subDays(rand(1, 15)),
             ];
+        }
+
+        // CORRECTION : Mettre le bon nombre de colonnes attendues (15)
+        $expectedColumns = 15;
+        foreach ($movements as $index => $movement) {
+            if (count($movement) !== $expectedColumns) {
+                $this->command->error("Ligne $index a " . count($movement) . " colonnes au lieu de $expectedColumns");
+                // Afficher les clés pour debug
+                $this->command->info("Clés: " . implode(', ', array_keys($movement)));
+            }
         }
 
         // Insérer les mouvements

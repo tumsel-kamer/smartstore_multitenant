@@ -11,39 +11,44 @@ function createMenu(mainWindow, debugLog) {
       label: 'Fichier',
       submenu: [
         {
-          label: 'Nouveau document',
-          accelerator: 'CmdOrCtrl+N',
+          label: 'Tableau de bord',
+          accelerator: 'CmdOrCtrl+D',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'new-document');
+            mainWindow.webContents.send('menu-action', 'dashboard');
           }
         },
         { type: 'separator' },
         {
-          label: 'Importer des données',
-          accelerator: 'CmdOrCtrl+I',
+          label: 'Importer des clients',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'import-data');
+            mainWindow.webContents.send('menu-action', 'import-customers');
           }
         },
         {
           label: 'Exporter',
           submenu: [
             {
-              label: 'Exporter en PDF',
+              label: 'Exporter rapports (PDF)',
               click: () => {
-                mainWindow.webContents.send('menu-action', 'export-pdf');
+                mainWindow.webContents.send('menu-action', 'export-reports-pdf');
               }
             },
             {
-              label: 'Exporter en Excel',
+              label: 'Exporter rapports (Excel)',
               click: () => {
-                mainWindow.webContents.send('menu-action', 'export-excel');
+                mainWindow.webContents.send('menu-action', 'export-reports-excel');
               }
             },
             {
-              label: 'Exporter en CSV',
+              label: 'Exporter clients',
               click: () => {
-                mainWindow.webContents.send('menu-action', 'export-csv');
+                mainWindow.webContents.send('menu-action', 'export-customers');
+              }
+            },
+            {
+              label: 'Exporter dépenses (Excel)',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'export-expenses-excel');
               }
             }
           ]
@@ -69,7 +74,7 @@ function createMenu(mainWindow, debugLog) {
       ]
     },
 
-    // Menu Ventes
+    // Menu Ventes & Commandes
     {
       label: 'Ventes & Commandes',
       submenu: [
@@ -82,7 +87,7 @@ function createMenu(mainWindow, debugLog) {
         },
         {
           label: 'Nouvelle commande',
-          accelerator: 'CmdOrCtrl+Shift+C',
+          accelerator: 'CmdOrCtrl+Shift+O',
           click: () => {
             mainWindow.webContents.send('menu-action', 'new-order');
           }
@@ -102,13 +107,20 @@ function createMenu(mainWindow, debugLog) {
         },
         { type: 'separator' },
         {
-          label: 'Factures',
+          label: 'Retours de ventes',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'invoices');
+            mainWindow.webContents.send('menu-action', 'sales-returns');
           }
         },
         {
-          label: 'Devis',
+          label: 'Retours de commandes',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'orders-returns');
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Devis/Proformas',
           click: () => {
             mainWindow.webContents.send('menu-action', 'quotes');
           }
@@ -116,7 +128,7 @@ function createMenu(mainWindow, debugLog) {
       ]
     },
 
-    // Menu Produits
+    // Menu Produits & Clients
     {
       label: 'Produits & Clients',
       submenu: [
@@ -139,17 +151,17 @@ function createMenu(mainWindow, debugLog) {
             mainWindow.webContents.send('menu-action', 'categories');
           }
         },
-        { type: 'separator' },
         {
-          label: 'Gestion du stock',
+          label: 'Produits archivés',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'stock-management');
+            mainWindow.webContents.send('menu-action', 'products-trashed');
           }
         },
+        { type: 'separator' },
         {
-          label: 'Inventaire',
+          label: 'Ajustements d\'inventaire',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'inventory');
+            mainWindow.webContents.send('menu-action', 'inventory-adjustments');
           }
         },
         { type: 'separator' },
@@ -157,96 +169,200 @@ function createMenu(mainWindow, debugLog) {
           label: 'Nouveau client',
           accelerator: 'CmdOrCtrl+Shift+N',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'new-client');
+            mainWindow.webContents.send('menu-action', 'new-customer');
           }
         },
         {
           label: 'Liste des clients',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'clients-list');
+            mainWindow.webContents.send('menu-action', 'customers-list');
+          }
+        },
+        {
+          label: 'Groupes de clients',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'customer-groups');
           }
         }
       ]
     },
 
-    // Dans le menu "Finances"
+    // Menu Finances
     {
-        label: 'Finances',
-        submenu: [
+      label: 'Finances',
+      submenu: [
+        {
+          label: 'Tableau de bord financier',
+          accelerator: 'Ctrl+Shift+F',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'financial-dashboard');
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Créances',
+          submenu: [
             {
-                label: 'Tableau de bord financier',
-                accelerator: 'Ctrl+Shift+F',
-                click: () => {
-                    mainWindow.webContents.send('menu-action', 'financial-dashboard');
-                }
-            },
-            { type: 'separator' },
-            {
-                label: 'Créances',
-                submenu: [
-                    {
-                        label: 'Liste des créances',
-                        click: () => {
-                            mainWindow.webContents.send('menu-action', 'receivables');
-                        }
-                    },
-                    {
-                        label: 'Rapports créances',
-                        click: () => {
-                            mainWindow.webContents.send('menu-action', 'receivables-reports');
-                        }
-                    },
-                ]
-            },
-            { type: 'separator' },
-            {
-                label: 'Paiements',
-                click: () => {
-                    mainWindow.webContents.send('menu-action', 'payments');
-                }
+              label: 'Liste des créances',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'receivables-list');
+              }
             },
             {
-                label: 'Dépenses',
-                click: () => {
-                    mainWindow.webContents.send('menu-action', 'expenses');
-                }
+              label: 'Rapports créances',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'receivables-reports');
+              }
             },
-            { type: 'separator' },
+          ]
+        },
+        { type: 'separator' },
+        {
+          label: 'Banque',
+          submenu: [
             {
-                label: 'Rapports financiers',
-                click: () => {
-                    mainWindow.webContents.send('menu-action', 'financial-reports');
-                }
+              label: 'Comptes bancaires',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'bank-accounts');
+              }
             },
-        ]
+            {
+              label: 'Dépôts bancaires',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'bank-deposits');
+              }
+            },
+            {
+              label: 'Rapprochement bancaire',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'bank-reconciliation');
+              }
+            },
+            {
+              label: 'Rapports bancaires',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'bank-reports');
+              }
+            }
+          ]
+        },
+        { type: 'separator' },
+        {
+          label: 'Dépenses',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'expenses');
+          }
+        },
+        {
+          label: 'Catégories de dépenses',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'expense-categories');
+          }
+        }
+      ]
     },
 
     // Menu Rapports
     {
-      label: 'Rapports & Admin',
+      label: 'Rapports & Analyses',
       submenu: [
         {
-          label: 'Rapport des ventes',
+          label: 'Tous les rapports',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'sales-report');
+            mainWindow.webContents.send('menu-action', 'reports-index');
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Rapports de ventes',
+          submenu: [
+            {
+              label: 'Ventes quotidiennes',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'sales-daily');
+              }
+            },
+            {
+              label: 'Ventes mensuelles',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'sales-monthly');
+              }
+            }
+          ]
+        },
+        {
+          label: 'Produits les plus vendus',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'products-bestsellers');
           }
         },
         {
-          label: 'Rapport des stocks',
+          label: 'Meilleurs clients',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'stock-report');
+            mainWindow.webContents.send('menu-action', 'customers-top');
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Rapports de dépenses',
+          submenu: [
+            {
+              label: 'Dépenses mensuelles',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'expenses-monthly');
+              }
+            },
+            {
+              label: 'Dépenses annuelles',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'expenses-yearly');
+              }
+            },
+            {
+              label: 'Par catégorie',
+              click: () => {
+                mainWindow.webContents.send('menu-action', 'expenses-by-category');
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    // Menu Administration
+    {
+      label: 'Administration',
+      submenu: [
+        {
+          label: 'Gestion des utilisateurs',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'users-management');
           }
         },
         {
-          label: 'Rapport clients',
+          label: 'Rôles et permissions',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'clients-report');
+            mainWindow.webContents.send('menu-action', 'roles-management');
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Paramètres généraux',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'settings');
           }
         },
         {
-          label: 'Statistiques',
+          label: 'Sauvegarde & Restauration',
           click: () => {
-            mainWindow.webContents.send('menu-action', 'statistics');
+            mainWindow.webContents.send('menu-action', 'backup-restore');
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Vider le cache',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'clear-cache');
           }
         }
       ]
@@ -256,26 +372,6 @@ function createMenu(mainWindow, debugLog) {
     {
       label: 'Outils',
       submenu: [
-        {
-          label: 'Paramètres généraux',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'general-settings');
-          }
-        },
-        {
-          label: 'Gestion des utilisateurs',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'users-management');
-          }
-        },
-        { type: 'separator' },
-        {
-          label: 'Sauvegarde & Restauration',
-          click: () => {
-            mainWindow.webContents.send('menu-action', 'backup-restore');
-          }
-        },
-        { type: 'separator' },
         {
           label: 'Outils de développement',
           accelerator: isMac ? 'Alt+Command+I' : 'Ctrl+Shift+I',
@@ -288,6 +384,13 @@ function createMenu(mainWindow, debugLog) {
           accelerator: 'CmdOrCtrl+R',
           click: () => {
             mainWindow.reload();
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Voir les logs',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'view-logs');
           }
         }
       ]
@@ -347,6 +450,8 @@ function createMenu(mainWindow, debugLog) {
 
   const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
+  
+  debugLog('Menu créé avec succès');
 }
 
 module.exports = { createMenu };

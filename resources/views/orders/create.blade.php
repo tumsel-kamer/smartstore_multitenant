@@ -1,207 +1,154 @@
 @extends('layouts.app')
 
-@section('title', 'Nouvelle Commande')
-
 @section('content')
 <div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <div>
-            <h1 class="h3 mb-0 text-gray-800">
-                <i class="fas fa-plus-circle"></i> Nouvelle Commande
-            </h1>
-            <small class="text-muted">Créer une nouvelle commande client</small>
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i class="fas fa-shopping-cart mr-2"></i>
+                        Nouvelle Commande
+                    </h3>
+                    <div class="card-tools">
+                        <a href="{{ route('orders.index') }}" class="btn btn-sm btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Retour
+                        </a>
+                    </div>
+                </div>
+
+                <form action="{{ route('orders.store') }}" method="POST">
+                    @csrf
+                    
+                    <div class="card-body">
+                        @if(session('error'))
+                            <div class="alert alert-danger alert-dismissible fade show">
+                                <button type="button" class="close" data-dismiss="alert">&times;</button>
+                                <i class="fas fa-exclamation-triangle"></i> {{ session('error') }}
+                            </div>
+                        @endif
+
+                        <!-- Informations client -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="customer_id">
+                                        Client <span class="text-danger">*</span>
+                                    </label>
+                                    <select name="customer_id" id="customer_id" 
+                                            class="form-control @error('customer_id') is-invalid @enderror" 
+                                            required>
+                                        <option value="">-- Sélectionner un client --</option>
+                                        @foreach($customers as $customer)
+                                            <option value="{{ $customer->id }}" 
+                                                    {{ old('customer_id') == $customer->id ? 'selected' : '' }}>
+                                                {{ $customer->name }}
+                                                @if($customer->phone)
+                                                    - {{ $customer->phone }}
+                                                @endif
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('customer_id')
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-info-circle"></i> 
+                                        Vous pourrez ajouter les produits après la création
+                                    </small>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="payment_method">Mode de paiement</label>
+                                    <select name="payment_method" id="payment_method" 
+                                            class="form-control @error('payment_method') is-invalid @enderror">
+                                        <option value="">-- Sélectionner --</option>
+                                        <option value="cash" {{ old('payment_method') == 'cash' ? 'selected' : '' }}>
+                                            Espèces
+                                        </option>
+                                        <option value="card" {{ old('payment_method') == 'card' ? 'selected' : '' }}>
+                                            Carte bancaire
+                                        </option>
+                                        <option value="transfer" {{ old('payment_method') == 'transfer' ? 'selected' : '' }}>
+                                            Virement
+                                        </option>
+                                        <option value="mobile_money" {{ old('payment_method') == 'mobile_money' ? 'selected' : '' }}>
+                                            Mobile Money
+                                        </option>
+                                    </select>
+                                    @error('payment_method')
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Adresse de livraison -->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label for="shipping_address">Adresse de livraison</label>
+                                    <textarea name="shipping_address" id="shipping_address" 
+                                              rows="2" 
+                                              class="form-control @error('shipping_address') is-invalid @enderror"
+                                              placeholder="Entrez l'adresse complète de livraison">{{ old('shipping_address') }}</textarea>
+                                    @error('shipping_address')
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="form-group">
+                                    <label for="notes">Notes (optionnel)</label>
+                                    <textarea name="notes" id="notes" 
+                                              rows="3" 
+                                              class="form-control @error('notes') is-invalid @enderror"
+                                              placeholder="Instructions spéciales, remarques...">{{ old('notes') }}</textarea>
+                                    @error('notes')
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i>
+                            <strong>Prochaine étape :</strong> Après avoir créé la commande, 
+                            vous pourrez ajouter les produits et définir les quantités.
+                        </div>
+                    </div>
+
+                    <div class="card-footer">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Créer la commande
+                        </button>
+                        <a href="{{ route('orders.index') }}" class="btn btn-secondary">
+                            <i class="fas fa-times"></i> Annuler
+                        </a>
+                    </div>
+                </form>
+            </div>
         </div>
-        <a href="{{ route('orders.index') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-1"></i> Retour à la liste
-        </a>
     </div>
-
-    @include('partials.alerts')
-
-    <form action="{{ route('orders.store') }}" method="POST" id="order-form">
-        @csrf
-        <x-orders.form :customers="$customers" />
-    </form>
 </div>
 @endsection
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const searchInput = document.getElementById('product_search');
-    const searchResultsContainer = document.getElementById('product-search-results');
-    const itemsContainer = document.getElementById('order-items-container');
-    const form = document.getElementById('order-form');
-
-    let orderItems = [];
-    let searchTimeout;
-
-    // --- CONFIGURATION ---
-    const TAX_RATE = {{ config('app.tax_rate', 19.25) / 100 }};
-    const SHIPPING_COST = {{ config('app.shipping_cost', 2500) }};
-    const FREE_SHIPPING_THRESHOLD = {{ config('app.free_shipping_threshold', 50000) }};
-    const CURRENCY = 'FCFA';
-
-    // --- EVENT LISTENERS ---
-    searchInput.addEventListener('input', () => {
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(() => {
-            const query = searchInput.value.trim();
-            if (query.length >= 2) {
-                searchProducts(query);
-            } else {
-                searchResultsContainer.innerHTML = '';
-            }
-        }, 300); // Debounce de 300ms
-    });
-
-    // Cacher les résultats si on clique ailleurs
-    document.addEventListener('click', function(e) {
-        if (!searchResultsContainer.contains(e.target) && e.target !== searchInput) {
-            searchResultsContainer.innerHTML = '';
-        }
-    });
-
-    // --- FUNCTIONS ---
-
-    // Recherche de produits via AJAX
-    async function searchProducts(query) {
-        try {
-            const response = await fetch(`{{ route('orders.searchProducts') }}?q=${query}`);
-            if (!response.ok) throw new Error('Network response was not ok.');
-            const products = await response.json();
-            displaySearchResults(products);
-        } catch (error) {
-            console.error('Search error:', error);
-            searchResultsContainer.innerHTML = '<div class="list-group-item text-danger">Erreur de recherche.</div>';
-        }
-    }
-
-    // Affichage des résultats de recherche
-    function displaySearchResults(products) {
-        searchResultsContainer.innerHTML = '';
-        if (products.length === 0) {
-            searchResultsContainer.innerHTML = '<div class="list-group-item text-muted">Aucun produit trouvé.</div>';
-            return;
-        }
-
-        products.forEach(product => {
-            const item = document.createElement('a');
-            item.href = '#';
-            item.className = 'list-group-item list-group-item-action';
-            item.innerHTML = `
-                <div class="d-flex w-100 justify-content-between">
-                    <h6 class="mb-1">${product.name}</h6>
-                    <small class="text-success">${formatCurrency(product.price)}</small>
-                </div>
-                <p class="mb-1 small text-muted">SKU: ${product.sku || 'N/A'} | Stock: ${product.quantity}</p>
-            `;
-            item.addEventListener('click', (e) => {
-                e.preventDefault();
-                addProductToOrder(product);
-                searchInput.value = '';
-                searchResultsContainer.innerHTML = '';
-            });
-            searchResultsContainer.appendChild(item);
+$(document).ready(function() {
+    // Initialiser Select2 si disponible
+    if ($.fn.select2) {
+        $('#customer_id').select2({
+            theme: 'bootstrap4',
+            placeholder: '-- Sélectionner un client --',
+            allowClear: true
         });
-    }
-
-    // Ajout d'un produit à la commande
-    function addProductToOrder(product) {
-        const existingItem = orderItems.find(item => item.product_id === product.id);
-
-        if (existingItem) {
-            existingItem.quantity++;
-        } else {
-            orderItems.push({
-                product_id: product.id,
-                name: product.name,
-                price: product.price,
-                quantity: 1,
-            });
-        }
-        renderOrderItems();
-    }
-
-    // Affichage des articles dans le panier
-    function renderOrderItems() {
-        if (orderItems.length === 0) {
-            itemsContainer.innerHTML = '<div class="alert alert-secondary text-center">Aucun produit ajouté à la commande.</div>';
-            updateTotals();
-            return;
-        }
-
-        let tableHtml = `
-            <table class="table table-sm">
-                <thead><tr><th>Produit</th><th>Prix</th><th class="text-center">Quantité</th><th class="text-end">Total</th><th></th></tr></thead>
-                <tbody>`;
-
-        orderItems.forEach((item, index) => {
-            tableHtml += `
-                <tr>
-                    <td>${item.name}</td>
-                    <td>${formatCurrency(item.price)}</td>
-                    <td class="text-center" style="width: 120px;">
-                        <input type="number" class="form-control form-control-sm text-center" value="${item.quantity}" min="1" onchange="updateQuantity(${index}, this.value)">
-                    </td>
-                    <td class="text-end">${formatCurrency(item.price * item.quantity)}</td>
-                    <td><button type="button" class="btn btn-danger btn-sm" onclick="removeItem(${index})">&times;</button></td>
-                </tr>
-            `;
-        });
-
-        tableHtml += '</tbody></table>';
-        itemsContainer.innerHTML = tableHtml;
-        updateTotals();
-    }
-
-    // Mise à jour des totaux
-    function updateTotals() {
-        const subtotal = orderItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        const tax = subtotal * TAX_RATE;
-        const shipping = subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_COST : 0;
-        const total = subtotal + tax + shipping;
-
-        document.getElementById('order-subtotal').textContent = formatCurrency(subtotal);
-        document.getElementById('order-tax').textContent = formatCurrency(tax);
-        document.getElementById('order-shipping').textContent = formatCurrency(shipping);
-        document.getElementById('order-total').textContent = formatCurrency(total);
-    }
-
-    // Fonctions globales pour les boutons inline
-    window.updateQuantity = function(index, quantity) {
-        const qty = parseInt(quantity);
-        if (qty > 0) {
-            orderItems[index].quantity = qty;
-            renderOrderItems();
-        }
-    }
-
-    window.removeItem = function(index) {
-        orderItems.splice(index, 1);
-        renderOrderItems();
-    }
-
-    // Préparation des données pour la soumission du formulaire
-    form.addEventListener('submit', function(e) {
-        // Supprimer les anciens champs cachés
-        form.querySelectorAll('input[name^="order_items"]').forEach(el => el.remove());
-
-        // Ajouter les nouveaux champs cachés
-        orderItems.forEach((item, index) => {
-            for (const key in item) {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = `order_items[${index}][${key}]`;
-                input.value = item[key];
-                form.appendChild(input);
-            }
-        });
-    });
-
-    // --- HELPERS ---
-    function formatCurrency(amount) {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: CURRENCY, minimumFractionDigits: 0 }).format(amount);
     }
 });
 </script>

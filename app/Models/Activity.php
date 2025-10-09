@@ -48,6 +48,10 @@ class Activity extends Model
      * Méthode record() pour compatibilité avec Spatie Activitylog
      * Accepte maintenant les enums et les strings
      */
+    /**
+     * Méthode record() pour compatibilité avec Spatie Activitylog
+     * Accepte maintenant les enums et les strings
+     */
     public static function record($description, $subject = null, $event = null, array $properties = [])
     {
         // Convertir l'enum en string si nécessaire
@@ -64,6 +68,20 @@ class Activity extends Model
             $event = $event->name;
         }
 
+        // CORRECTION : Ajouter le débogage AVANT l'utilisation de $event
+        logger()->debug('Event data before processing', [
+            'event_type' => gettype($event),
+            'event_value' => $event,
+            'is_array' => is_array($event),
+            'is_object' => is_object($event),
+        ]);
+
+        // CORRECTION : Gérer le cas où $event est un tableau
+        if (is_array($event)) {
+            logger()->warning('Event is an array, converting to JSON', ['event_array' => $event]);
+            $event = json_encode($event, JSON_UNESCAPED_UNICODE);
+        }
+
         $activityData = [
             'log_name' => $subject ? class_basename($subject) : 'default',
             'description' => (string) $description,
@@ -76,9 +94,9 @@ class Activity extends Model
             $activityData['subject_id'] = $subject->id;
         }
 
-        if (auth()->check()) {
-            $activityData['causer_type'] = get_class(auth()->user());
-            $activityData['causer_id'] = auth()->id();
+        if (\Illuminate\Support\Facades\Auth::check()) {
+            $activityData['causer_type'] = get_class(\Illuminate\Support\Facades\Auth::user());
+            $activityData['causer_id'] = \Illuminate\Support\Facades\Auth::id();
         }
 
         return static::create($activityData);
@@ -158,7 +176,6 @@ class Activity extends Model
     protected function formatValue($value)
     {
         if (is_array($value)) {
-            // CORRECTION : Ne pas utiliser json_encode directement
             // Vérifier si c'est un tableau multidimensionnel
             if ($this->isMultiDimensionalArray($value)) {
                 return json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
@@ -166,7 +183,21 @@ class Activity extends Model
             
             // Pour les tableaux simples, les convertir en string lisible
             return implode(', ', array_map(function ($item) {
-                return is_array($item) ? json_encode($item, JSON_UNESCAPED_UNICODE) : $item;
+                if (is_array($item)) {
+                    return json_encode($item, JSON_UNESCAPED_UNICODE);
+                }
+                if (is_object($item)) {
+                    return method_exists($item, '__toString') 
+                        ? $item->__toString() 
+                        : get_class($item);
+                }
+                if (is_bool($item)) {
+                    return $item ? 'true' : 'false';
+                }
+                if (is_null($item)) {
+                    return 'null';
+                }
+                return (string) $item;
             }, $value));
         }
 

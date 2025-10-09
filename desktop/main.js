@@ -170,7 +170,7 @@ async function setSecret(account, password) {
   }
 }
 
-// ===== GÉNÉRATION DU CONTENU .ENV =====
+// ===== GÉNÉRATION DU CONTENU .ENV (CORRIGÉ) =====
 async function generateEnvContent(storeEnvContent) {
   try {
     const dbPassword = await getSecret('DB_PASSWORD') || '';
@@ -179,6 +179,28 @@ async function generateEnvContent(storeEnvContent) {
     const dbMode = store.get('DB_MODE') || 'monoposte';
     
     let finalEnvContent = (storeEnvContent || '').trim();
+    
+    // ✅ IMPORTANT : Préserver APP_KEY si elle existe déjà
+    const existingEnvPath = path.join(laravelPath, '.env');
+    let existingAppKey = null;
+    
+    if (fs.existsSync(existingEnvPath)) {
+      const existingContent = fs.readFileSync(existingEnvPath, 'utf8');
+      const appKeyMatch = existingContent.match(/^APP_KEY=(.+)$/m);
+      if (appKeyMatch && appKeyMatch[1]) {
+        existingAppKey = appKeyMatch[1].trim();
+        debugLog(`🔑 APP_KEY existante préservée: ${existingAppKey.substring(0, 20)}...`);
+      }
+    }
+    
+    // Ajouter APP_KEY si on en a une
+    if (existingAppKey) {
+      // Vérifier si APP_KEY n'est pas déjà dans storeEnvContent
+      if (!/^APP_KEY=/m.test(finalEnvContent)) {
+        finalEnvContent = `APP_KEY=${existingAppKey}\n${finalEnvContent}`;
+      }
+    }
+    
     finalEnvContent += '\n\n# Database Configuration';
     
     if (dbMode === 'monoposte') {
@@ -684,9 +706,45 @@ async function ensureAppKey() {
     return;
   }
   
-  // Optionnel: lire et générer APP_KEY si manquant (décommenter si besoin).
-  // const envContent = fs.readFileSync(envFile, 'utf8');
-  // ...
+  // Lire le contenu du .env
+  const envContent = fs.readFileSync(envFile, 'utf8');
+  
+  // Vérifier si APP_KEY existe et n'est pas vide
+  const appKeyMatch = envContent.match(/^APP_KEY=(.+)$/m);
+  
+  if (!appKeyMatch || !appKeyMatch[1] || appKeyMatch[1].trim() === '') {
+    debugLog('⚠️ APP_KEY manquante, génération en cours...');
+    
+    try {
+      // Exécuter php artisan key:generate
+      await executeArtisanCommand('key:generate --force');
+      debugLog('✅ APP_KEY générée avec succès');
+    } catch (error) {
+      debugLog(`❌ Erreur génération APP_KEY: ${error.message}`, true);
+      
+      // Plan B : Générer manuellement une clé
+      const crypto = require('crypto');
+      const randomKey = crypto.randomBytes(32).toString('base64');
+      const newAppKey = `base64:${randomKey}`;
+      
+      debugLog('🔧 Génération manuelle de APP_KEY...');
+      
+      // Ajouter ou remplacer APP_KEY dans .env
+      let newEnvContent;
+      if (appKeyMatch) {
+        // Remplacer l'ancienne valeur vide
+        newEnvContent = envContent.replace(/^APP_KEY=.*$/m, `APP_KEY=${newAppKey}`);
+      } else {
+        // Ajouter APP_KEY en début de fichier
+        newEnvContent = `APP_KEY=${newAppKey}\n${envContent}`;
+      }
+      
+      fs.writeFileSync(envFile, newEnvContent);
+      debugLog(`✅ APP_KEY générée manuellement: ${newAppKey.substring(0, 20)}...`);
+    }
+  } else {
+    debugLog(`✅ APP_KEY présente: ${appKeyMatch[1].substring(0, 20)}...`);
+  }
 }
 
 // ===== GESTIONNAIRES IPC =====
@@ -699,6 +757,14 @@ function setupIpcHandlers() {
     if (mainWindow && mainWindow.webContents) {
       mainWindow.webContents.send('menu-action', action);
       debugLog(`Événement 'menu-action' avec l'action '${action}' envoyé à la fenêtre de rendu.`);
+    }
+  });
+
+  // Écouteur pour mettre à jour le menu avec les permissions de l'utilisateur
+  ipcMain.on('update-menu-permissions', (event, permissions) => {
+    debugLog('Réception des permissions pour mise à jour du menu.');
+    if (mainWindow) {
+      createMenu(mainWindow, debugLog, permissions);
     }
   });
   
@@ -754,7 +820,9 @@ function createWindow() {
       mainWindow = null;
     });
     
-    createMenu(mainWindow, debugLog);
+    // Créer le menu initial avec des permissions vides (tout est désactivé par défaut)
+    // Il sera mis à jour dès que l'utilisateur sera connecté.
+    createMenu(mainWindow, debugLog, []);
     
     debugLog('Fenêtre créée avec succès');
     
@@ -810,44 +878,79 @@ async function startPhpServer() {
   }
 }
 
-// ===== ÉVÉNEMENTS DE L'APPLICATION =====
+// ===== ÉVÉNEMENTS DE L'APPLICATION (CORRIGÉ) =====
 app.whenReady().then(async () => {
   debugLog('\n=== APP READY ===');
   
   try {
+    // 1. Sélection de la boutique
     const canContinue = await selectStoreAtStartup();
     if (!canContinue) {
       return;
     }
 
+    // 2. Configuration initiale (DB mode, etc.)
     await ensureConfigIsSet();
     
-    setupIpcHandlers();
+    // 3. Vérification première installation + création fichiers
     await checkFirstRun();
+    
+    // 4. ✅ CRITIQUE : Générer APP_KEY AVANT tout le reste
     await ensureAppKey();
-
-    // --- IMPORTANT: exécute les migrations ici, après checkFirstRun
+    
+    // 5. Nettoyer le cache Laravel (important après modification .env)
+    debugLog('🧹 Nettoyage du cache Laravel...');
+    try {
+      await executeArtisanCommand('config:clear');
+      await executeArtisanCommand('cache:clear');
+      debugLog('✅ Cache nettoyé');
+    } catch (error) {
+      debugLog(`⚠️ Impossible de nettoyer le cache: ${error.message}`);
+    }
+    
+    // 6. Exécuter les migrations
+    debugLog('🗄️ Vérification des migrations...');
     const migrateResult = runLaravelMigrations(phpPath, laravelPath);
     if (!migrateResult.ok) {
-      // Si les migrations échouent, on logge mais on continue quand même (ou arrêter selon ton besoin)
-      debugLog(`Migrations result: ${JSON.stringify(migrateResult)}`, true);
-      // Optionnel: si tu veux arrêter l'app si migrations échouent, décommente next line:
-      // throw new Error('Impossible d\'exécuter les migrations Laravel. Voir debug.log.');
+      debugLog(`⚠️ Migrations result: ${JSON.stringify(migrateResult)}`, true);
+      
+      // Ne pas bloquer l'app, mais afficher un warning
+      dialog.showMessageBox(null, {
+        type: 'warning',
+        title: 'Avertissement Migrations',
+        message: 'Les migrations de base de données ont échoué.',
+        detail: 'L\'application va démarrer mais certaines fonctionnalités peuvent ne pas fonctionner.\n\nConsultez debug.log pour plus de détails.',
+        buttons: ['Continuer']
+      });
+    } else {
+      debugLog('✅ Migrations terminées avec succès');
     }
 
+    // 7. Configuration IPC
+    setupIpcHandlers();
+    
+    // 8. Créer la fenêtre
     createWindow();
+    
+    // 9. Démarrer le serveur PHP
     await startPhpServer();
     
+    // 10. Vérifier les logs après démarrage
     setTimeout(() => {
       checkLaravelLogs();
     }, 3000);
     
-    debugLog('\n=== DÉMARRAGE TERMINÉ ===');
+    debugLog('\n=== ✅ DÉMARRAGE TERMINÉ ===');
     
   } catch (err) {
-    debugLog(`ERREUR dans app.whenReady: ${err.message}`, true);
+    debugLog(`❌ ERREUR dans app.whenReady: ${err.message}`, true);
     debugLog(`Stack: ${err.stack}`, true);
-    dialog.showErrorBox('Erreur de démarrage', `L'application n'a pas pu démarrer:\n${err.message}\n\nVoir debug.log à :\n${debugLogPath}`);
+    
+    dialog.showErrorBox(
+      'Erreur de démarrage', 
+      `L'application n'a pas pu démarrer:\n\n${err.message}\n\nConsultez debug.log à :\n${debugLogPath}`
+    );
+    
     app.quit();
   }
 });

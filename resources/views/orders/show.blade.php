@@ -1,191 +1,302 @@
 @extends('layouts.app')
 
-@section('title', 'Commande ' . $order->order_number)
-
 @section('content')
 <div class="container-fluid">
-    <!-- En-tête avec statut -->
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <div>
-            <h1 class="h3 mb-0 text-gray-800">
-                <i class="fas fa-file-invoice"></i> {{ $order->order_number }}
-                @if($order->is_urgent)
-                    <span class="badge bg-danger ms-2">
-                        <i class="fas fa-exclamation-triangle"></i> URGENT
-                    </span>
-                @endif
-            </h1>
-            <small class="text-muted">Système de commandes - Détails complets</small>
-        </div>
-        <div>
-            <a href="{{ route('orders.index') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left"></i> Retour
-            </a>
-            <a href="{{ route('orders.edit', $order) }}" class="btn btn-primary">
-                <i class="fas fa-edit"></i> Modifier
-            </a>
-            <div class="btn-group" role="group">
-                <button type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown">
-                    <i class="fas fa-print"></i> Documents
-                </button>
-                <ul class="dropdown-menu">
-                    <li><a class="dropdown-item" href="{{ route('orders.invoice', $order) }}" target="_blank">
-                        <i class="fas fa-file-invoice"></i> Facture
-                    </a></li>
-                    <li><a class="dropdown-item" href="{{ route('orders.packing-slip', $order) }}" target="_blank">
-                        <i class="fas fa-clipboard-list"></i> Bon de livraison
-                    </a></li>
-                    <li><a class="dropdown-item" href="{{ route('orders.shipping-label', $order) }}" target="_blank">
-                        <i class="fas fa-shipping-fast"></i> Étiquette d'expédition
-                    </a></li>
-                </ul>
-            </div>
-        </div>
-    </div>
-
-    <!-- Progression de la commande -->
-    <div class="card shadow mb-4">
-        <div class="card-body">
-            <div class="row">
-                <div class="col-12">
-                    <div class="progress-timeline">
-                        <div class="progress-step {{ $order->status == 'pending' ? 'active' : ($order->hasPassedStatus('pending') ? 'completed' : '') }}">
-                            <div class="step-circle">
-                                <i class="fas fa-clock"></i>
-                            </div>
-                            <div class="step-label">En attente</div>
-                            @if($order->created_at)
-                                <div class="step-date">{{ $order->created_at->format('d/m H:i') }}</div>
-                            @endif
-                        </div>
-                        <div class="progress-step {{ $order->status == 'confirmed' ? 'active' : ($order->hasPassedStatus('confirmed') ? 'completed' : '') }}">
-                            <div class="step-circle">
-                                <i class="fas fa-check"></i>
-                            </div>
-                            <div class="step-label">Confirmée</div>
-                            @if($order->confirmed_at)
-                                <div class="step-date">{{ $order->confirmed_at->format('d/m H:i') }}</div>
-                            @endif
-                        </div>
-                        <div class="progress-step {{ $order->status == 'preparing' ? 'active' : ($order->hasPassedStatus('preparing') ? 'completed' : '') }}">
-                            <div class="step-circle">
-                                <i class="fas fa-boxes"></i>
-                            </div>
-                            <div class="step-label">Préparation</div>
-                            @if($order->preparing_at)
-                                <div class="step-date">{{ $order->preparing_at->format('d/m H:i') }}</div>
-                            @endif
-                        </div>
-                        <div class="progress-step {{ $order->status == 'shipped' ? 'active' : ($order->hasPassedStatus('shipped') ? 'completed' : '') }}">
-                            <div class="step-circle">
-                                <i class="fas fa-truck"></i>
-                            </div>
-                            <div class="step-label">Expédiée</div>
-                            @if($order->shipped_at)
-                                <div class="step-date">{{ $order->shipped_at->format('d/m H:i') }}</div>
-                            @endif
-                        </div>
-                        <div class="progress-step {{ $order->status == 'delivered' ? 'active completed' : '' }}">
-                            <div class="step-circle">
-                                <i class="fas fa-home"></i>
-                            </div>
-                            <div class="step-label">Livrée</div>
-                            @if($order->delivered_at)
-                                <div class="step-date">{{ $order->delivered_at->format('d/m H:i') }}</div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <div class="row">
-        <!-- Informations principales -->
-        <div class="col-xl-8">
-            <!-- Informations de commande -->
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">
-                        <i class="fas fa-info-circle"></i> Informations de la commande
-                    </h6>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted">Date de commande</label>
-                            <div class="fw-bold">{{ $order->created_at->format('d/m/Y à H:i') }}</div>
-                            <small class="text-muted">{{ $order->created_at->diffForHumans() }}</small>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted">Date de livraison souhaitée</label>
-                            @if($order->delivery_date)
-                                <div class="fw-bold">{{ $order->delivery_date->format('d/m/Y') }}</div>
-                                <small class="text-muted">
-                                    @if($order->delivery_date->isToday())
-                                        <span class="text-warning">Aujourd'hui</span>
-                                    @elseif($order->delivery_date->isTomorrow())
-                                        <span class="text-info">Demain</span>
-                                    @elseif($order->delivery_date->isPast())
-                                        <span class="text-danger">En retard</span>
-                                    @else
-                                        {{ $order->delivery_date->diffForHumans() }}
-                                    @endif
-                                </small>
-                            @else
-                                <div class="text-muted">Non définie</div>
+        <div class="col-12">
+            <!-- En-tête avec actions -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i class="fas fa-shopping-cart mr-2"></i>
+                        Commande #{{ $order->order_number }}
+                    </h3>
+                    <div class="card-tools">
+                        @can('modifier-commandes')
+                            @if($order->status->allowsEditing())
+                                <a href="{{ route('orders.edit', $order) }}" class="btn btn-sm btn-warning">
+                                    <i class="fas fa-edit"></i> Modifier
+                                </a>
                             @endif
+                        @endcan
+                        
+                        <a href="{{ route('orders.index') }}" class="btn btn-sm btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Retour
+                        </a>
+                    </div>
+                </div>
+
+                <div class="card-body">
+                    @if(session('success'))
+                        <div class="alert alert-success alert-dismissible fade show">
+                            <button type="button" class="close" data-dismiss="alert">&times;</button>
+                            <i class="fas fa-check-circle"></i> {{ session('success') }}
                         </div>
-                        <div class="col-md-12 mb-3">
-                            <label class="form-label text-muted">Adresse de livraison</label>
-                            @if($order->delivery_address)
-                                <div class="fw-bold">{{ $order->delivery_address }}</div>
+                    @endif
+
+                    @if(session('error'))
+                        <div class="alert alert-danger alert-dismissible fade show">
+                            <button type="button" class="close" data-dismiss="alert">&times;</button>
+                            <i class="fas fa-exclamation-triangle"></i> {{ session('error') }}
+                        </div>
+                    @endif
+
+                    <!-- Informations principales -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h5>Informations client</h5>
+                            <table class="table table-sm">
+                                <tr>
+                                    <th width="40%">Client :</th>
+                                    <td>
+                                        <strong>{{ $order->customer->name }}</strong>
+                                    </td>
+                                </tr>
+                                @if($order->customer->phone)
+                                <tr>
+                                    <th>Téléphone :</th>
+                                    <td>{{ $order->customer->phone }}</td>
+                                </tr>
+                                @endif
+                                @if($order->customer->email)
+                                <tr>
+                                    <th>Email :</th>
+                                    <td>{{ $order->customer->email }}</td>
+                                </tr>
+                                @endif
+                            </table>
+                        </div>
+
+                        <div class="col-md-6">
+                            <h5>Informations commande</h5>
+                            <table class="table table-sm">
+                                <tr>
+                                    <th width="40%">Date :</th>
+                                    <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Statut :</th>
+                                    <td>
+                                        <span class="badge {{ $order->status->badgeClass() }}">
+                                            {{ $order->status->label() }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Paiement :</th>
+                                    <td>
+                                        <span class="badge badge-{{ $order->payment_status_badge_color }}">
+                                            <i class="{{ $order->payment_status_icon }}"></i>
+                                            {{ $order->payment_status_label }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                @if($order->payment_method)
+                                <tr>
+                                    <th>Mode de paiement :</th>
+                                    <td>
+                                        @switch($order->payment_method)
+                                            @case('cash')
+                                                <i class="fas fa-money-bill-wave"></i> Espèces
+                                                @break
+                                            @case('card')
+                                                <i class="fas fa-credit-card"></i> Carte bancaire
+                                                @break
+                                            @case('transfer')
+                                                <i class="fas fa-exchange-alt"></i> Virement
+                                                @break
+                                            @case('mobile_money')
+                                                <i class="fas fa-mobile-alt"></i> Mobile Money
+                                                @break
+                                            @default
+                                                {{ ucfirst($order->payment_method) }}
+                                        @endswitch
+                                    </td>
+                                </tr>
+                                @endif
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Adresse de livraison -->
+                    @if($order->shipping_address)
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <h5>Adresse de livraison</h5>
+                                <p class="text-muted">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                    {{ $order->shipping_address }}
+                                </p>
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Articles -->
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <h5>Articles commandés</h5>
+                            @if($order->items && $order->items->count() > 0)
+                                <div class="table-responsive">
+                                    <table class="table table-bordered">
+                                        <thead class="thead-light">
+                                            <tr>
+                                                <th>Produit</th>
+                                                <th>Référence</th>
+                                                <th class="text-right">Quantité</th>
+                                                <th class="text-right">Prix unitaire</th>
+                                                <th class="text-right">Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($order->items as $item)
+                                                <tr>
+                                                    <td>{{ $item->product->name ?? 'Produit supprimé' }}</td>
+                                                    <td>{{ $item->product->sku ?? '-' }}</td>
+                                                    <td class="text-right">{{ $item->quantity }}</td>
+                                                    <td class="text-right">{{ number_format($item->unit_price, 0, ',', ' ') }} FCFA</td>
+                                                    <td class="text-right">
+                                                        <strong>{{ number_format($item->total_price, 0, ',', ' ') }} FCFA</strong>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <th colspan="4" class="text-right">Sous-total :</th>
+                                                <th class="text-right">{{ number_format($order->subtotal, 0, ',', ' ') }} FCFA</th>
+                                            </tr>
+                                            @if($order->tax_amount > 0)
+                                            <tr>
+                                                <th colspan="4" class="text-right">
+                                                    Taxes ({{ $order->tax_rate }}%) :
+                                                </th>
+                                                <th class="text-right">{{ number_format($order->tax_amount, 0, ',', ' ') }} FCFA</th>
+                                            </tr>
+                                            @endif
+                                            @if($order->shipping_cost > 0)
+                                            <tr>
+                                                <th colspan="4" class="text-right">Frais de livraison :</th>
+                                                <th class="text-right">{{ number_format($order->shipping_cost, 0, ',', ' ') }} FCFA</th>
+                                            </tr>
+                                            @endif
+                                            <tr class="table-success">
+                                                <th colspan="4" class="text-right">TOTAL :</th>
+                                                <th class="text-right">
+                                                    <h4>{{ number_format($order->total_amount, 0, ',', ' ') }} FCFA</h4>
+                                                </th>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
                             @else
-                                <div class="text-muted">Adresse client par défaut</div>
+                                <div class="alert alert-info">
+                                    <i class="fas fa-info-circle"></i>
+                                    Aucun article dans cette commande.
+                                </div>
                             @endif
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <!-- Détail des articles -->
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <div class="row align-items-center">
-                        <div class="col">
-                            <h6 class="m-0 font-weight-bold text-primary">
-                                <i class="fas fa-shopping-cart"></i> Articles commandés ({{ $order->items->count() }} produits)
-                            </h6>
+                    <!-- Notes -->
+                    @if($order->notes)
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <h5>Notes</h5>
+                                <p class="text-muted">{{ $order->notes }}</p>
+                            </div>
                         </div>
-                        <div class="col-auto">
-                            <div class="btn-group btn-group-sm" role="group">
-                                <a href="{{ route('sales.show', $sale) }}" class="btn btn-outline-info" title="Détails">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-                                <a href="{{ route('sales.receipt', $sale) }}" class="btn btn-outline-primary" 
-                                   title="Ticket" target="_blank">
-                                    <i class="bi bi-printer"></i>
-                                </a>
-                                @if($sale->status == 'completed' && $sale->can_be_refunded)
-                                    <button class="btn btn-outline-warning" title="Rembourser"
-                                            onclick="confirmRefund({{ $sale->id }})">
-                                        <i class="bi bi-arrow-return-left"></i>
-                                    </button>
-                                @endif
+                    @endif
+
+                    <!-- Actions -->
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="btn-group">
+                                @can('modifier-commandes')
+                                    <!-- Changer le statut -->
+                                    @if($order->status !== App\Enums\OrderStatusEnum::DELIVERED && $order->status !== App\Enums\OrderStatusEnum::CANCELLED)
+                                        <button type="button" class="btn btn-info" data-toggle="modal" data-target="#statusModal">
+                                            <i class="fas fa-sync-alt"></i> Changer le statut
+                                        </button>
+                                    @endif
+
+                                    <!-- Annuler -->
+                                    @if($order->status->allowsCancellation())
+                                        <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#cancelModal">
+                                            <i class="fas fa-ban"></i> Annuler la commande
+                                        </button>
+                                    @endif
+                                @endcan
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
 
-            <!-- Détail des articles -->
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <div class="row align-items-center">
-                        <div class="col">
-                            <h6 class="m-0 font-weight-bold text-primary">
-                                <i class="fas fa-shopping-cart"></i> Articles commandés ({{ $order->items->count() }} produits)
-                            </h6>
-                        </div>
-                        <div class="col-auto">
-                            <div class="btn-group btn-group
+<!-- Modal : Changer le statut -->
+<div class="modal fade" id="statusModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ route('orders.updateStatus', $order) }}" method="POST">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Changer le statut</h5>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="status">Nouveau statut</label>
+                        <select name="status" id="status" class="form-control" required>
+                            @foreach(App\Enums\OrderStatusEnum::cases() as $status)
+                                <option value="{{ $status->value }}" {{ $order->status === $status ? 'selected' : '' }}>
+                                    {{ $status->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Confirmer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal : Annuler -->
+<div class="modal fade" id="cancelModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ route('orders.cancel', $order) }}" method="POST">
+                @csrf
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Annuler la commande</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        Êtes-vous sûr de vouloir annuler cette commande ?
+                    </div>
+                    <div class="form-group">
+                        <label for="cancellation_reason">Raison de l'annulation <span class="text-danger">*</span></label>
+                        <textarea name="cancellation_reason" 
+                                  id="cancellation_reason" 
+                                  rows="3" 
+                                  class="form-control" 
+                                  required
+                                  placeholder="Expliquez pourquoi cette commande est annulée..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-danger">Confirmer l'annulation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection

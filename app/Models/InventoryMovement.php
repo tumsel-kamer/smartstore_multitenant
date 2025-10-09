@@ -11,22 +11,19 @@ class InventoryMovement extends Model
     use HasFactory;
 
     protected $fillable = [
-        'product_id',
-        'user_id',
-        'sale_id',
-        'purchase_order_id',
-        'type',
-        'quantity',
-        'stock_before',
-        'stock_after',
-        'reference',
-        'reason',
-        'notes',
-        'movement_date',
-        'source_location',
-        'destination_location',
-        'unit_cost',
-        'total_cost',
+    'movement_date',
+    'product_id', 
+    'quantity',
+    'reason',
+    'reference',
+    'stock_before',
+    'stock_after',
+    'unit_cost',
+    'total_cost',
+    'type',
+    'user_id',
+    'created_at',
+    'updated_at'
     ];
 
     protected $casts = [

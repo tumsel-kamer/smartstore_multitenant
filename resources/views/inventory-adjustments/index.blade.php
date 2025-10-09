@@ -188,7 +188,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function searchProducts(query) {
-        fetch(`{{ route('api.products.search') }}?q=${encodeURIComponent(query)}`)
+        fetch(`{{ route('api.v1.inventory.products.search') }}?q=${encodeURIComponent(query)}`)
             .then(response => {
                 if (!response.ok) {
                     throw new Error('Erreur réseau');

@@ -40,7 +40,7 @@ class DatabaseSeeder extends Seeder
             BankDepositsTableSeeder::class,
             
             // System tables
-            //ActivitiesTableSeeder::class,
+            ActivitiesTableSeeder::class,
             InventoryMovementsTableSeeder::class,
             SystemNotificationsTableSeeder::class,
         ]);

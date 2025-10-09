@@ -4,23 +4,24 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quote extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'document_type',
+        'reference',
         'customer_id',
-        'user_id',
-        'quote_date',
+        'user_id', // ← CHANGÉ
+        'quote_date', // ← CHANGÉ
         'valid_until',
-        'status',
         'subtotal',
         'tax_amount',
-        'total_amount',
+        'total_amount', // ← CHANGÉ
         'notes',
+        'status',
     ];
 
     protected $casts = [
@@ -31,18 +32,20 @@ class Quote extends Model
         'total_amount' => 'decimal:2',
     ];
 
-    public function customer(): BelongsTo
+    // Relations
+    public function customer()
     {
         return $this->belongsTo(Customer::class);
     }
 
-    public function user(): BelongsTo
+    public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class); // ← CHANGÉ
     }
 
-    public function items(): HasMany
+    public function items()
     {
         return $this->hasMany(QuoteItem::class);
     }
-}
+};
+

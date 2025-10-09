@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
         searchField: ['name', 'sku'],
         load: function(query, callback) {
             if (!query.length) return callback();
-            fetch(`{{ route('api.products.search') }}?q=${encodeURIComponent(query)}`)
+            fetch(`{{ route('api.v1.inventory.products.search') }}?q=${encodeURIComponent(query)}`)
                 .then(response => response.json())
                 .then(json => callback(json))
                 .catch(() => callback());

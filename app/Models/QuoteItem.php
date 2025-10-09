@@ -13,14 +13,16 @@ class QuoteItem extends Model
     protected $fillable = [
         'quote_id',
         'product_id',
-        'quantity',
+        'description',
+        'quantity', 
         'unit_price',
-        'total_price',
+        'total_price', // ✅
     ];
 
     protected $casts = [
+        'quantity' => 'decimal:2',
         'unit_price' => 'decimal:2',
-        'total_price' => 'decimal:2',
+        'total_price' => 'decimal:2', // ✅ CORRIGÉ (était 'total')
     ];
 
     public function quote(): BelongsTo
@@ -31,5 +33,19 @@ class QuoteItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function calculateTotal(): float
+    {
+        return $this->quantity * $this->unit_price;
+    }
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::saving(function ($item) {
+            $item->total_price = $item->calculateTotal(); // ✅ CORRIGÉ (était 'total')
+        });
     }
 }

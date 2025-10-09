@@ -1,12 +1,10 @@
 /**
- * Menu Handler pour BestComputer - SmartStore
- * Version finale optimisée
- * 
+ * Menu Handler pour SmartStore - Version Corrigée
  * @author BANG NTEME Jean-Baptiste
- * @version 1.2.0
+ * @version 2.1.0
  */
 
-console.log('🚀 Menu handler Electron initialisé pour Laravel Breeze');
+console.log('🚀 Menu handler Electron initialisé');
 
 // Vérifier l'environnement Electron
 if (!window.electron || !window.electron.isElectron) {
@@ -15,16 +13,17 @@ if (!window.electron || !window.electron.isElectron) {
 }
 
 // ============================================================================
-// CONFIGURATION DES ROUTES
+// CONFIGURATION DES ROUTES (CORRIGÉES)
 // ============================================================================
 
 const routeMap = {
     // Fichier
-    'new-document': '/dashboard',
-    'import-data': '/settings/import',
-    'export-pdf': '/reports/export?format=pdf',
-    'export-excel': '/reports/export?format=excel',
-    'export-csv': '/reports/export?format=csv',
+    'dashboard': '/dashboard',
+    'import-customers': '/customers/import',
+    'export-reports-pdf': '/reports/export/pdf',
+    'export-reports-excel': '/reports/export/excel',
+    'export-customers': '/customers/export',
+    'export-expenses-excel': '/expenses/export/excel',
     'save': 'SAVE',
     'settings': '/settings',
     
@@ -33,54 +32,77 @@ const routeMap = {
     'new-order': '/orders/create',
     'sales-list': '/sales',
     'orders-list': '/orders',
-    'invoices': '/sales?filter=invoiced',
+    'sales-returns': '/sales/returns',
+    'orders-returns': '/orders-returns',
     'quotes': '/quotes',
     
     // Produits & Clients
     'new-product': '/products/create',
     'products-catalog': '/products',
-    'categories': '/products/categories',
-    'stock-management': '/inventory',
-    'inventory': '/inventory',
-    'new-client': '/customers/create',
-    'clients-list': '/customers',
+    'categories': '/categories',
+    'products-trashed': '/products/trashed',
+    'inventory-adjustments': '/inventory-adjustments',
+    'new-customer': '/customers/create',
+    'customers-list': '/customers',
+    'customer-groups': '/customers/groups',
     
     // Finances
     'financial-dashboard': '/dashboard',
-    'payments': '/banking/accounts',
-    'expenses': '/expenses',
-    'financial-reports': '/reports/financial',
-    'receivables': '/receivables',
+    'receivables-list': '/receivables',
     'receivables-reports': '/receivables/reports',
+    'bank-accounts': '/banking/accounts',
+    'bank-deposits': '/banking/deposits',
+    'bank-reconciliation': '/banking/reconciliation',
+    'bank-reports': '/banking/reports',
+    'expenses': '/expenses',
+    'expense-categories': '/expense-categories',
     
-    // Rapports & Admin
-    'sales-report': '/reports/sales',
-    'stock-report': '/reports/inventory',
-    'clients-report': '/reports/customers',
-    'statistics': '/reports/statistics',
+    // Rapports & Analyses
+    'reports-index': '/reports',
+    'sales-daily': '/reports/sales/daily',
+    'sales-monthly': '/reports/sales/monthly',
+    'products-bestsellers': '/reports/products/bestsellers',
+    'customers-top': '/reports/customers/top',
+    'expenses-monthly': '/expenses/reports/monthly',
+    'expenses-yearly': '/expenses/reports/yearly',
+    'expenses-by-category': '/expenses/reports/category',
     
-    // Outils
-    'general-settings': '/settings',
+    // Administration
     'users-management': '/admin/users',
-    'backup-restore': '/settings/backup',
+    'roles-management': '/admin/roles',
+    'backup-restore': '/settings/backups',
+    'clear-cache': '/settings/clear-cache',
+    
+    // Actions spéciales
     'keyboard-shortcuts': 'SHORTCUTS',
     'check-updates': 'UPDATES',
-    'about': 'ABOUT'
+    'about': 'ABOUT',
+    'view-logs': 'VIEW_LOGS'
 };
 
 // ============================================================================
-// NAVIGATION
+// NAVIGATION AMÉLIORÉE
 // ============================================================================
 
 /**
- * Navigation simple vers une route
- * Laravel gérera l'authentification et les redirections
+ * Navigation vers une route avec gestion d'erreurs
  */
 function navigateTo(route) {
     console.log('🔄 Navigation vers:', route);
     
-    // Navigation directe - Laravel s'occupe du reste
-    window.location.href = route;
+    // Construire l'URL complète
+    const baseUrl = window.location.origin;
+    const fullUrl = `${baseUrl}${route}`;
+    
+    console.log('📍 URL complète:', fullUrl);
+    
+    try {
+        // Utiliser window.location.href pour une navigation propre
+        window.location.href = fullUrl;
+    } catch (error) {
+        console.error('❌ Erreur de navigation:', error);
+        showToast(`Erreur de navigation: ${error.message}`, 'error');
+    }
 }
 
 // ============================================================================
@@ -100,7 +122,7 @@ function saveForm() {
         return;
     }
     
-    // Prendre le plus grand formulaire
+    // Prendre le formulaire principal (le plus grand)
     let form = forms[0];
     if (forms.length > 1) {
         form = Array.from(forms).reduce((max, f) => 
@@ -127,12 +149,12 @@ function showShortcuts() {
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
                 <div>
                     <h5 style="color: #3B82F6; margin-bottom: 15px;">
-                        <i class="fas fa-file"></i> Fichier
+                        <i class="fas fa-file"></i> Général
                     </h5>
                     <ul style="list-style: none; padding: 0;">
-                        <li style="margin-bottom: 8px;"><kbd>Ctrl+N</kbd> Nouveau</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+D</kbd> Tableau de bord</li>
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+S</kbd> Sauvegarder</li>
-                        <li style="margin-bottom: 8px;"><kbd>Ctrl+I</kbd> Importer</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+,</kbd> Paramètres</li>
                     </ul>
                     
                     <h5 style="color: #10B981; margin: 20px 0 15px 0;">
@@ -140,7 +162,7 @@ function showShortcuts() {
                     </h5>
                     <ul style="list-style: none; padding: 0;">
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+V</kbd> Nouvelle vente</li>
-                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+C</kbd> Nouvelle commande</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+O</kbd> Nouvelle commande</li>
                     </ul>
                 </div>
                 
@@ -154,10 +176,16 @@ function showShortcuts() {
                     </ul>
                     
                     <h5 style="color: #8B5CF6; margin: 20px 0 15px 0;">
-                        <i class="fas fa-chart-line"></i> Autres
+                        <i class="fas fa-dollar-sign"></i> Finances
                     </h5>
                     <ul style="list-style: none; padding: 0;">
-                        <li style="margin-bottom: 8px;"><kbd>Ctrl+D</kbd> Dashboard</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+F</kbd> Dashboard financier</li>
+                    </ul>
+                    
+                    <h5 style="color: #6B7280; margin: 20px 0 15px 0;">
+                        <i class="fas fa-tools"></i> Outils
+                    </h5>
+                    <ul style="list-style: none; padding: 0;">
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+R</kbd> Recharger</li>
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+Shift+I</kbd> DevTools</li>
                     </ul>
@@ -179,7 +207,7 @@ function showAbout() {
                 <i class="fas fa-store" style="font-size: 64px; color: #3B82F6;"></i>
             </div>
             
-            <h2 style="color: #1F2937; margin: 0 0 10px 0;">BestComputer - SmartStore</h2>
+            <h2 style="color: #1F2937; margin: 0 0 10px 0;">SmartStore</h2>
             <p style="font-size: 18px; color: #6B7280; margin-bottom: 30px;">Version 1.0.0</p>
             
             <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
@@ -187,7 +215,7 @@ function showAbout() {
                 <p style="margin: 0 0 10px 0; font-size: 16px;">
                     <i class="fas fa-laptop-code"></i> Gestion de Boutique Complète
                 </p>
-                <p style="margin: 0; font-size: 14px; opacity: 0.9;">Laravel + Electron</p>
+                <p style="margin: 0; font-size: 14px; opacity: 0.9;">Laravel 10 + Electron</p>
             </div>
             
             <div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #E5E7EB;">
@@ -198,7 +226,7 @@ function showAbout() {
                     <i class="fas fa-phone"></i> (237) 699 31 40 77
                 </p>
                 <p style="margin: 15px 0 5px 0; color: #9CA3AF; font-size: 12px;">
-                    © 2025 BestComputer. Tous droits réservés.
+                    © 2025 SmartStore. Tous droits réservés.
                 </p>
             </div>
         </div>
@@ -216,6 +244,13 @@ function checkUpdates() {
     setTimeout(() => {
         showToast('✅ Application à jour (v1.0.0)', 'success');
     }, 2000);
+}
+
+/**
+ * Affiche les logs de l'application
+ */
+function viewLogs() {
+    showToast('📋 Consultez le fichier debug.log', 'info');
 }
 
 // ============================================================================
@@ -311,13 +346,15 @@ function showModal(title, content) {
                     color: white; display: flex; justify-content: space-between; align-items: center;">
             <h3 style="margin: 0; font-size: 20px;">${title}</h3>
             <button class="close-btn" style="background: rgba(255,255,255,0.2); border: none; 
-                    color: white; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;">×</button>
+                    color: white; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; 
+                    font-size: 20px;">×</button>
         </div>
         <div style="overflow-y: auto; max-height: calc(85vh - 140px);">
             ${content}
         </div>
         <div style="padding: 16px 24px; border-top: 1px solid #E5E7EB; text-align: right;">
-            <button class="close-btn btn btn-primary">Fermer</button>
+            <button class="close-btn" style="background: #3B82F6; color: white; border: none; 
+                    padding: 8px 20px; border-radius: 6px; cursor: pointer;">Fermer</button>
         </div>
     `;
     
@@ -337,12 +374,12 @@ function showModal(title, content) {
  * Gère les actions du menu
  */
 function handleMenuAction(action) {
-    console.log('Action menu reçue:', action);
+    console.log('🎯 Action menu reçue:', action);
     
     const route = routeMap[action];
     
     if (!route) {
-        console.warn('Action inconnue:', action);
+        console.warn('⚠️ Action inconnue:', action);
         showToast(`Action "${action}" non configurée`, 'warning');
         return;
     }
@@ -361,8 +398,11 @@ function handleMenuAction(action) {
         case 'UPDATES':
             checkUpdates();
             break;
+        case 'VIEW_LOGS':
+            viewLogs();
+            break;
         default:
-            // Navigation normale
+            // Navigation normale vers une route Laravel
             navigateTo(route);
     }
 }
@@ -393,17 +433,22 @@ style.textContent = `
         display: inline-block;
         min-width: 24px;
         text-align: center;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
     }
 `;
 document.head.appendChild(style);
 
-// Écouter les actions du menu
+// Écouter les actions du menu depuis Electron
 const cleanup = window.electron.on('menu-action', handleMenuAction);
 
-// Nettoyage
+// Nettoyage à la fermeture de la page
 window.addEventListener('beforeunload', () => {
     if (cleanup) cleanup();
 });
 
-console.log('✅ Menu handler prêt');
-console.log(window.isElectron ? '🖥️ SmartStore Desktop Mode' : '🌐 SmartStore Web Mode');
+// Log de confirmation
+console.log('✅ Menu handler prêt et opérationnel');
+console.log('🖥️ Mode:', window.electron.isElectron ? 'Desktop (Electron)' : 'Web');
+
+// Exposer handleMenuAction globalement pour le debugging
+window.handleMenuAction = handleMenuAction;
