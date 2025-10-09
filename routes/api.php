@@ -14,7 +14,8 @@ use App\Http\Controllers\{
     InventoryAdjustmentController,
     SaleController, 
     OrderReturnController,
-    ProductController
+    ProductController,
+    ProfileController
 };
 
 /*
@@ -125,5 +126,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/user', fn(Request $request) => $request->user());
         // Add other external API routes here...
     });
-    
+
+    // Route pour récupérer les permissions disponibles de l'utilisateur connecté (sans auth)
+    Route::middleware(['auth:sanctum'])->get('/user/permissions', [ProfileController::class, 'permissions'])->name('api.user.permissions');
+
 }); // Fin du groupe 'v1'
