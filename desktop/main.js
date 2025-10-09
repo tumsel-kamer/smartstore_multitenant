@@ -1,3 +1,11 @@
+/**
+ * Main pour SmartStore - Version Corrigée
+ * @author BANG NTEME Jean-Baptiste
+ * @version 1.1.0
+ */
+
+
+
 // ===== FIX POUR LE CHEMIN SQLite DANS .env =====
 /**
  * Convertit un chemin Windows en format compatible .env
@@ -767,7 +775,24 @@ function setupIpcHandlers() {
       createMenu(mainWindow, debugLog, permissions);
     }
   });
-  
+
+  ipcMain.handle('refresh-menu', async () => {
+  try {
+    // Récupérer les permissions depuis Laravel
+    const response = await fetch('http://127.0.0.1:8000/api/v1/user/permissions');
+    const data = await response.json();
+    
+    // Rafraîchir le menu
+    const { refreshMenu } = require('./menu');
+    refreshMenu(mainWindow, debugLog, data.permissions);
+    
+    return { success: true };
+  } catch (error) {
+    debugLog(`Erreur refresh menu: ${error.message}`, true);
+    return { success: false, error: error.message };
+  }
+});
+ 
   debugLog('Gestionnaires IPC configurés');
 }
 
