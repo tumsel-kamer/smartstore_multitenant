@@ -1,22 +1,15 @@
 /**
- * Menu Handler pour SmartStore - Version Corrigee avec Gestion d'Erreurs et Permissions
- * 
- * Ce script gère les interactions entre le menu natif d'Electron et l'application web Laravel.
- * Il écoute les actions du menu, navigue vers les routes appropriées, et gère les erreurs de navigation.
- * 
- * Améliorations apportées :
- * - Gestion des erreurs 500 avec notifications utilisateur.
- * - Vérification de l'existence des routes avant navigation.
+ * Menu Handler pour SmartStore - Version Corrigée
  * @author BANG NTEME Jean-Baptiste
- * @version 3.0.0
+ * @version 3.1.0
  */
 
-console.log('🚀 Menu handler avec permissions initialisé');
+console.log('🚀 Menu handler initialisé');
 
-// Verifier l'environnement Electron
+// Vérifier l'environnement Electron
 if (!window.electron || !window.electron.isElectron) {
-    console.error('Environnement Electron non detecte');
-    throw new Error('Ce script necessite Electron');
+    console.error('❌ Environnement Electron non détecté');
+    throw new Error('Ce script nécessite Electron');
 }
 
 // ============================================================================
@@ -25,21 +18,33 @@ if (!window.electron || !window.electron.isElectron) {
 
 let userPermissions = [];
 let userRoles = [];
+let isAuthenticated = false;
 
 /**
  * Récupère les permissions de l'utilisateur connecté
  */
 async function fetchUserPermissions() {
     try {
-        const response = await fetch('/api/v1/user/permissions');
+        const response = await fetch('/api/v1/user/permissions', {
+            credentials: 'include',
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                console.warn('⚠️ Utilisateur non authentifié');
+                isAuthenticated = false;
+                return null;
+            }
             throw new Error(`HTTP ${response.status}`);
         }
         
         const data = await response.json();
         userPermissions = data.permissions || [];
         userRoles = data.roles || [];
+        isAuthenticated = true;
         
         console.log('✅ Permissions chargées:', userPermissions);
         console.log('✅ Rôles chargés:', userRoles);
@@ -49,6 +54,7 @@ async function fetchUserPermissions() {
         console.error('❌ Erreur chargement permissions:', error);
         userPermissions = [];
         userRoles = [];
+        isAuthenticated = false;
         return null;
     }
 }
@@ -57,11 +63,8 @@ async function fetchUserPermissions() {
  * Vérifie si l'utilisateur a une permission
  */
 function hasPermission(permission) {
-    // Les super-admins ont toutes les permissions
-    if (userRoles.includes('super-admin')) {
-        return true;
-    }
-    
+    if (!isAuthenticated) return false;
+    if (userRoles.includes('super-admin')) return true;
     return userPermissions.includes(permission);
 }
 
@@ -69,62 +72,73 @@ function hasPermission(permission) {
  * Vérifie si l'utilisateur a au moins une des permissions
  */
 function hasAnyPermission(permissions) {
-    if (userRoles.includes('super-admin')) {
-        return true;
-    }
-    
+    if (!isAuthenticated) return false;
+    if (userRoles.includes('super-admin')) return true;
     return permissions.some(p => userPermissions.includes(p));
 }
 
 // ============================================================================
-// MAPPING ACTIONS → PERMISSIONS
+// MAPPING ACTIONS → PERMISSIONS (Synchronisé avec menu.js)
 // ============================================================================
 
 const actionPermissions = {
     // Ventes
     'new-sale': ['creer-ventes'],
     'sales-list': ['voir-ventes'],
-    'sales-returns': ['voir-ventes'],
+    'sales-returns': ['gerer-retours'],
     
     // Commandes
     'new-order': ['creer-commandes'],
     'orders-list': ['voir-commandes'],
-    'orders-returns': ['voir-commandes'],
+    'orders-returns': ['gerer-retours'],
+    'quotes': ['gerer-devis'],
     
     // Produits
     'new-product': ['creer-produits'],
     'products-catalog': ['voir-produits'],
-    'categories': ['voir-produits'],
-    'products-trashed': ['voir-produits'],
+    'categories': ['gerer-categories'],
+    'products-trashed': ['gerer-produits-archives'],
     'inventory-adjustments': ['gerer-inventaire'],
     
     // Clients
     'new-customer': ['creer-clients'],
     'customers-list': ['voir-clients'],
-    'customer-groups': ['voir-clients'],
+    'customer-groups': ['gerer-groupes-clients'],
     
     // Finances
-    'receivables-list': ['voir-creances'],
-    'receivables-reports': ['voir-rapports'],
+    'financial-dashboard': ['voir-dashboard-financier'],
+    'receivables-list': ['gerer-creances'],
+    'receivables-reports': ['gerer-creances'],
     'bank-accounts': ['gerer-banque'],
     'bank-deposits': ['gerer-banque'],
     'bank-reconciliation': ['gerer-banque'],
-    'expenses': ['voir-depenses'],
-    'expense-categories': ['voir-depenses'],
+    'bank-reports': ['gerer-banque'],
+    'expenses': ['gerer-depenses'],
+    'expense-categories': ['gerer-depenses'],
     
     // Rapports
     'reports-index': ['voir-rapports'],
-    'sales-daily': ['voir-rapports'],
-    'sales-monthly': ['voir-rapports'],
-    'products-bestsellers': ['voir-rapports'],
-    'customers-top': ['voir-rapports'],
-    'expenses-monthly': ['voir-rapports'],
-    'expenses-yearly': ['voir-rapports'],
+    'sales-daily': ['voir-rapports-ventes'],
+    'sales-monthly': ['voir-rapports-ventes'],
+    'products-bestsellers': ['voir-rapports-produits'],
+    'customers-top': ['voir-rapports-clients'],
+    'expenses-monthly': ['voir-rapports-depenses'],
+    'expenses-yearly': ['voir-rapports-depenses'],
+    'expenses-by-category': ['voir-rapports-depenses'],
     
     // Administration
     'users-management': ['gerer-utilisateurs-systeme'],
-    'roles-management': ['gerer-utilisateurs-systeme'],
-    'settings': ['modifier-parametres'],
+    'roles-management': ['gerer-roles-permissions'],
+    'settings': ['gerer-parametres-generaux'],
+    'backup-restore': ['gerer-sauvegardes'],
+    'clear-cache': ['vider-cache-systeme'],
+    
+    // Import/Export
+    'import-customers': ['importer-donnees'],
+    'export-reports-pdf': ['exporter-donnees'],
+    'export-reports-excel': ['exporter-donnees'],
+    'export-customers': ['exporter-donnees'],
+    'export-expenses-excel': ['exporter-donnees'],
 };
 
 // ============================================================================
@@ -188,7 +202,7 @@ const routeMap = {
     'backup-restore': '/settings/backups',
     'clear-cache': '/settings/clear-cache',
     
-    // Actions speciales
+    // Actions spéciales
     'keyboard-shortcuts': 'SHORTCUTS',
     'check-updates': 'UPDATES',
     'about': 'ABOUT',
@@ -196,95 +210,14 @@ const routeMap = {
 };
 
 // ============================================================================
-// NAVIGATION AMELIOREE AVEC GESTION D'ERREURS
-// ============================================================================
-
-/**
- * Verifie si une route existe avant la navigation
- */
-async function checkRouteExists(route) {
-    const baseUrl = window.location.origin;
-    const fullUrl = `${baseUrl}${route}`;
-    
-    try {
-        const response = await fetch(fullUrl, {
-            method: 'HEAD',
-            credentials: 'same-origin'
-        });
-        
-        return response.ok;
-    } catch (error) {
-        console.error('Erreur verification route:', error);
-        return false;
-    }
-}
-
-/**
- * Navigation vers une route avec gestion d'erreurs amelioree
- */
-async function navigateTo(action) {
-    const route = routeMap[action];
-    if (!route) {
-        console.warn('Action inconnue:', action);
-        showToast(`Action "${action}" non configurée`, 'warning');
-        return;
-    }
-
-    // Gestion des actions spéciales qui ne sont pas des routes
-    const specialActions = {
-        'SAVE': saveForm,
-        'SHORTCUTS': showShortcuts,
-        'ABOUT': showAbout,
-        'UPDATES': checkUpdates,
-        'VIEW_LOGS': viewLogs
-    };
-
-    if (specialActions[route]) {
-        specialActionsroute;
-        return;
-    }
-
-    console.log('Navigation vers:', route);
-    const baseUrl = window.location.origin;
-    const fullUrl = `${baseUrl}${route}`;
-    console.log('URL complete:', fullUrl);
-
-    try {
-        showToast(`Chargement de ${route}...`, 'info');
-
-        // Navigation directe
-        window.location.href = fullUrl;
-        
-        // Surveillance de l'etat de chargement
-        const timeout = setTimeout(() => {
-            console.warn('Navigation prend plus de temps que prevu');
-        }, 3000);
-        
-        window.addEventListener('load', () => {
-            clearTimeout(timeout);
-        }, { once: true });
-        
-    } catch (error) {
-        console.error('Erreur de navigation:', error);
-        showToast(`Erreur de navigation vers ${route}: ${error.message}`, 'error');
-        
-        // Rediriger vers le dashboard en cas d'erreur
-        if (route !== '/dashboard') {
-            console.log('Redirection vers le dashboard...');
-            window.location.href = `${baseUrl}/dashboard`;
-        }
-    }
-}
-
-// ============================================================================
 // NAVIGATION AMÉLIORÉE
 // ============================================================================
 
 /**
- * Navigation avec vérification de permissions
+ * Navigation vers une route
  */
 function navigateTo(route) {
-    console.log('📍 Navigation vers:', route);
+    console.log('🔗 Navigation vers:', route);
     
     const baseUrl = window.location.origin;
     const fullUrl = `${baseUrl}${route}`;
@@ -298,7 +231,7 @@ function navigateTo(route) {
 }
 
 /**
- * Vérifie les permissions avant d'exécuter une action
+ * Gère les actions du menu avec vérification des permissions
  */
 function handleMenuAction(action) {
     console.log('🎯 Action reçue:', action);
@@ -320,42 +253,34 @@ function handleMenuAction(action) {
         return;
     }
     
-    // Actions spéciales
-    switch(route) {
-        case 'SAVE':
-            saveForm();
-            break;
-        case 'SHORTCUTS':
-            showShortcuts();
-            break;
-        case 'ABOUT':
-            showAbout();
-            break;
-        case 'UPDATES':
-            checkUpdates();
-            break;
-        case 'VIEW_LOGS':
-            viewLogs();
-            break;
-        default:
-            navigateTo(route);
+    // ✅ CORRECTION DE L'ERREUR : Ajout des parenthèses pour l'appel de fonction
+    const specialActions = {
+        'SAVE': saveForm,
+        'SHORTCUTS': showShortcuts,
+        'ABOUT': showAbout,
+        'UPDATES': checkUpdates,
+        'VIEW_LOGS': viewLogs
+    };
+    
+    if (specialActions[route]) {
+        specialActions[route](); // ✅ Appel correct de la fonction
+        return;
     }
+    
+    // Navigation normale
+    navigateTo(route);
 }
 
 // ============================================================================
-// ACTIONS SPECIALES
+// ACTIONS SPÉCIALES
 // ============================================================================
 
-/**
- * Sauvegarde le formulaire actif
- */
 function saveForm() {
-    console.log('Tentative de sauvegarde...');
-    
+    console.log('💾 Tentative de sauvegarde...');
     const forms = document.querySelectorAll('form[method="POST"], form[method="post"]');
     
     if (forms.length === 0) {
-        showToast('Aucun formulaire a sauvegarder', 'warning');
+        showToast('Aucun formulaire à sauvegarder', 'warning');
         return;
     }
     
@@ -376,21 +301,18 @@ function saveForm() {
     showToast('Sauvegarde en cours...', 'info');
 }
 
-/**
- * Affiche les raccourcis clavier
- */
 function showShortcuts() {
     const content = `
         <div style="padding: 20px;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
                 <div>
                     <h5 style="color: #3B82F6; margin-bottom: 15px;">
-                        <i class="fas fa-file"></i> General
+                        <i class="fas fa-file"></i> Général
                     </h5>
                     <ul style="list-style: none; padding: 0;">
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+D</kbd> Tableau de bord</li>
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+S</kbd> Sauvegarder</li>
-                        <li style="margin-bottom: 8px;"><kbd>Ctrl+,</kbd> Parametres</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+,</kbd> Paramètres</li>
                     </ul>
                     
                     <h5 style="color: #10B981; margin: 20px 0 15px 0;">
@@ -433,9 +355,6 @@ function showShortcuts() {
     showModal('Raccourcis Clavier', content);
 }
 
-/**
- * Affiche la modale A propos
- */
 function showAbout() {
     const content = `
         <div style="text-align: center; padding: 40px 20px;">
@@ -449,7 +368,7 @@ function showAbout() {
             <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
                         color: white; padding: 30px; border-radius: 12px; margin: 30px 0;">
                 <p style="margin: 0 0 10px 0; font-size: 16px;">
-                    <i class="fas fa-laptop-code"></i> Gestion de Boutique Complete
+                    <i class="fas fa-laptop-code"></i> Gestion de Boutique Complète
                 </p>
                 <p style="margin: 0; font-size: 14px; opacity: 0.9;">Laravel 10 + Electron</p>
             </div>
@@ -462,29 +381,22 @@ function showAbout() {
                     <i class="fas fa-phone"></i> (237) 699 31 40 77
                 </p>
                 <p style="margin: 15px 0 5px 0; color: #9CA3AF; font-size: 12px;">
-                    2025 SmartStore. Tous droits reserves.
+                    © 2025 SmartStore. Tous droits réservés.
                 </p>
             </div>
         </div>
     `;
     
-    showModal('A propos', content);
+    showModal('À propos', content);
 }
 
-/**
- * Verifie les mises a jour
- */
 function checkUpdates() {
-    showToast('Verification des mises a jour...', 'info');
-    
+    showToast('Vérification des mises à jour...', 'info');
     setTimeout(() => {
-        showToast('Application a jour (v1.0.0)', 'success');
+        showToast('Application à jour (v1.0.0)', 'success');
     }, 2000);
 }
 
-/**
- * Affiche les logs de l'application
- */
 function viewLogs() {
     showToast('Consultez le fichier debug.log', 'info');
 }
@@ -493,9 +405,6 @@ function viewLogs() {
 // UI - NOTIFICATIONS & MODALES
 // ============================================================================
 
-/**
- * Affiche une notification toast
- */
 function showToast(message, type = 'info') {
     const colors = {
         success: '#10B981',
@@ -550,9 +459,6 @@ function showToast(message, type = 'info') {
     }, 4000);
 }
 
-/**
- * Affiche une modale
- */
 function showModal(title, content) {
     const overlay = document.createElement('div');
     overlay.style.cssText = `
@@ -603,67 +509,40 @@ function showModal(title, content) {
 }
 
 // ============================================================================
-// GESTIONNAIRE D'ACTIONS
+// MISE À JOUR DU MENU ELECTRON
 // ============================================================================
 
 /**
- * Gere les actions du menu
+ * Met à jour le menu Electron avec les permissions de l'utilisateur
  */
-function handleMenuAction(action) {
-    console.log('Action de menu reçue:', action);
-    navigateTo(action);
-}
-
-// ============================================================================
-// GESTION DES ERREURS DE NAVIGATION
-// ============================================================================
-
-// Intercepter les erreurs 500
-window.addEventListener('error', (event) => {
-    if (event.message.includes('500')) {
-        console.error('Erreur 500 detectee');
-        showToast('Erreur serveur (500). Verifiez les logs et les permissions.', 'error');
+async function updateElectronMenu() {
+    if (!window.electron || !window.electron.isElectron) {
+        return;
     }
-}, true);
 
-// Detecter les erreurs HTTP via fetch
-const originalFetch = window.fetch;
-window.fetch = function(...args) {
-    return originalFetch.apply(this, args).then(response => {
-        if (response.status === 500) {
-            console.error('Erreur 500 via fetch:', args[0]);
-            showToast('Erreur serveur. Verifiez les permissions et les logs Laravel.', 'error');
+    console.log('🔄 Mise à jour du menu Electron...');
+    
+    try {
+        const permissionsData = await fetchUserPermissions();
+        
+        if (permissionsData) {
+            // Envoyer les permissions au processus principal pour mettre à jour le menu
+            window.electron.send('update-menu-permissions', permissionsData.permissions);
+            console.log('✅ Menu Electron mis à jour');
+        } else {
+            // Envoyer une liste vide pour désactiver les menus protégés
+            window.electron.send('update-menu-permissions', []);
+            console.warn('⚠️ Menu Electron désactivé (pas de permissions)');
         }
-        return response;
-    });
-};
+    } catch (error) {
+        console.error('❌ Erreur mise à jour menu:', error);
+        window.electron.send('update-menu-permissions', []);
+    }
+}
 
 // ============================================================================
 // INITIALISATION
 // ============================================================================
-
-/**
- * Récupère les permissions de l'utilisateur et met à jour le menu Electron
- */
-async function updateUserPermissionsInMenu() {
-    if (!window.electron || !window.electron.isElectron) {
-        return; // Ne rien faire si on n'est pas dans Electron
-    }
-
-    try {
-        const response = await fetch('/api/v1/user/permissions');
-        if (!response.ok) {
-            throw new Error(`Erreur serveur: ${response.status}`);
-        }
-        const permissions = await response.json();
-        console.log('Permissions utilisateur récupérées:', permissions);
-        window.electron.send('update-menu-permissions', permissions);
-    } catch (error) {
-        console.error('Impossible de récupérer les permissions pour le menu:', error);
-        // Envoyer une liste vide pour désactiver les menus protégés en cas d'erreur
-        window.electron.send('update-menu-permissions', []);
-    }
-}
 
 // Injecter les styles CSS
 const style = document.createElement('style');
@@ -692,23 +571,29 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
-// Ecouter les actions du menu depuis Electron
+// Écouter les actions du menu depuis Electron
 const cleanup = window.electron.on('menu-action', handleMenuAction);
 
 // Au chargement de la page, mettre à jour les permissions du menu
 window.addEventListener('DOMContentLoaded', () => {
-    updateUserPermissionsInMenu();
+    updateElectronMenu();
 });
 
-// Nettoyage a la fermeture de la page
+// Rafraîchir le menu après connexion (si votre app a un event custom)
+window.addEventListener('user-logged-in', () => {
+    console.log('🔐 Utilisateur connecté, mise à jour du menu...');
+    updateElectronMenu();
+});
+
+// Nettoyage à la fermeture de la page
 window.addEventListener('beforeunload', () => {
     if (cleanup) cleanup();
 });
 
-// Log de confirmation
-console.log('Menu handler pret et operationnel');
+console.log('✅ Menu handler prêt et opérationnel');
 console.log('Mode:', window.electron.isElectron ? 'Desktop (Electron)' : 'Web');
 
 // Exposer pour le debugging
 window.handleMenuAction = handleMenuAction;
 window.debugNavigate = navigateTo;
+window.updateElectronMenu = updateElectronMenu;
