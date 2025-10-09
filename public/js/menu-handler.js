@@ -1,7 +1,7 @@
 /**
- * Menu Handler pour SmartStore - Version Corrigée
+ * Menu Handler pour SmartStore - Version Complète Corrigée
  * @author BANG NTEME Jean-Baptiste
- * @version 3.1.0
+ * @version 4.0.0
  */
 
 console.log('🚀 Menu handler initialisé');
@@ -25,6 +25,8 @@ let isAuthenticated = false;
  */
 async function fetchUserPermissions() {
     try {
+        console.log('🔍 Récupération des permissions utilisateur...');
+        
         const response = await fetch('/api/v1/user/permissions', {
             credentials: 'include',
             headers: {
@@ -42,12 +44,20 @@ async function fetchUserPermissions() {
         }
         
         const data = await response.json();
+        
+        // ✅ CORRECTION : Vérifier que data contient bien permissions et roles
+        if (!data.permissions || !data.roles) {
+            console.error('❌ Format de réponse invalide:', data);
+            throw new Error('Format de réponse API invalide');
+        }
+        
         userPermissions = data.permissions || [];
         userRoles = data.roles || [];
         isAuthenticated = true;
         
         console.log('✅ Permissions chargées:', userPermissions);
         console.log('✅ Rôles chargés:', userRoles);
+        console.log('👤 Utilisateur:', data.user);
         
         return data;
     } catch (error) {
@@ -78,7 +88,7 @@ function hasAnyPermission(permissions) {
 }
 
 // ============================================================================
-// MAPPING ACTIONS → PERMISSIONS (Synchronisé avec menu.js)
+// MAPPING ACTIONS → PERMISSIONS
 // ============================================================================
 
 const actionPermissions = {
@@ -253,7 +263,7 @@ function handleMenuAction(action) {
         return;
     }
     
-    // ✅ CORRECTION DE L'ERREUR : Ajout des parenthèses pour l'appel de fonction
+    // Actions spéciales
     const specialActions = {
         'SAVE': saveForm,
         'SHORTCUTS': showShortcuts,
@@ -263,7 +273,7 @@ function handleMenuAction(action) {
     };
     
     if (specialActions[route]) {
-        specialActions[route](); // ✅ Appel correct de la fonction
+        specialActions[route]();
         return;
     }
     
@@ -526,17 +536,26 @@ async function updateElectronMenu() {
         const permissionsData = await fetchUserPermissions();
         
         if (permissionsData) {
-            // Envoyer les permissions au processus principal pour mettre à jour le menu
-            window.electron.send('update-menu-permissions', permissionsData.permissions);
+            // ✅ CORRECTION : Envoyer un objet structuré
+            window.electron.send('update-menu-permissions', {
+                permissions: permissionsData.permissions || [],
+                roles: permissionsData.roles || []
+            });
             console.log('✅ Menu Electron mis à jour');
         } else {
-            // Envoyer une liste vide pour désactiver les menus protégés
-            window.electron.send('update-menu-permissions', []);
+            // Envoyer une structure vide pour désactiver les menus protégés
+            window.electron.send('update-menu-permissions', {
+                permissions: [],
+                roles: []
+            });
             console.warn('⚠️ Menu Electron désactivé (pas de permissions)');
         }
     } catch (error) {
         console.error('❌ Erreur mise à jour menu:', error);
-        window.electron.send('update-menu-permissions', []);
+        window.electron.send('update-menu-permissions', {
+            permissions: [],
+            roles: []
+        });
     }
 }
 
@@ -576,14 +595,37 @@ const cleanup = window.electron.on('menu-action', handleMenuAction);
 
 // Au chargement de la page, mettre à jour les permissions du menu
 window.addEventListener('DOMContentLoaded', () => {
+    console.log('📄 DOM chargé, mise à jour du menu...');
     updateElectronMenu();
 });
 
-// Rafraîchir le menu après connexion (si votre app a un event custom)
+// ✅ NOUVEAU : Rafraîchir le menu après connexion
 window.addEventListener('user-logged-in', () => {
     console.log('🔐 Utilisateur connecté, mise à jour du menu...');
     updateElectronMenu();
 });
+
+// ✅ NOUVEAU : Détecter la navigation vers le dashboard (après connexion)
+let lastPathname = window.location.pathname;
+setInterval(() => {
+    if (window.location.pathname !== lastPathname) {
+        lastPathname = window.location.pathname;
+        
+        // Si on navigue vers le dashboard (après connexion)
+        if (lastPathname === '/dashboard') {
+            console.log('📍 Navigation vers dashboard détectée');
+            setTimeout(() => updateElectronMenu(), 500);
+        }
+    }
+}, 1000);
+
+// ✅ NOUVEAU : Forcer la mise à jour périodique (toutes les 30 secondes)
+setInterval(() => {
+    if (isAuthenticated) {
+        console.log('🔄 Rafraîchissement périodique du menu...');
+        updateElectronMenu();
+    }
+}, 30000);
 
 // Nettoyage à la fermeture de la page
 window.addEventListener('beforeunload', () => {
@@ -597,3 +639,14 @@ console.log('Mode:', window.electron.isElectron ? 'Desktop (Electron)' : 'Web');
 window.handleMenuAction = handleMenuAction;
 window.debugNavigate = navigateTo;
 window.updateElectronMenu = updateElectronMenu;
+window.forceMenuRefresh = () => {
+    console.log('🔄 Rafraîchissement forcé du menu...');
+    updateElectronMenu();
+};
+window.debugPermissions = () => {
+    console.log('=== DEBUG PERMISSIONS ===');
+    console.log('Authentifié:', isAuthenticated);
+    console.log('Permissions:', userPermissions);
+    console.log('Rôles:', userRoles);
+    console.log('======================');
+};
