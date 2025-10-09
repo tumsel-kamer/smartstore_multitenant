@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PaymentStatusEnum;
 use App\Enums\OrderStatusEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,9 +16,9 @@ class Order extends Model
         'order_number',
         'customer_id',
         'status',
-        'payment_status',
+        'payment_status', // Will be cast to PaymentStatusEnum
         'payment_method',
-        'subtotal',
+        'subtotal_amount',
         'tax_rate',
         'tax_amount',
         'shipping_cost',
@@ -31,7 +32,8 @@ class Order extends Model
 
     protected $casts = [
         'status' => OrderStatusEnum::class,
-        'subtotal' => 'decimal:2',
+        'payment_status' => PaymentStatusEnum::class,
+        'subtotal_amount' => 'decimal:2', // This cast is now redundant if using the accessor below, but harmless
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'shipping_cost' => 'decimal:2',
@@ -53,6 +55,14 @@ class Order extends Model
     public function items()
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * Get the total number of items in the order.
+     */
+    public function getTotalItemsAttribute(): int
+    {
+        return $this->items->sum('quantity');
     }
 
     /**
@@ -80,53 +90,39 @@ class Order extends Model
      */
     public function getPaymentStatusBadgeColorAttribute()
     {
-        return match($this->payment_status) {
-            'pending' => 'warning',
-            'partial' => 'info',
-            'paid' => 'success',
-            'refunded' => 'secondary',
-            default => 'secondary'
-        };
+        return $this->payment_status->badgeColor();
     }
 
     /**
      * Get payment status icon
      */
     public function getPaymentStatusIconAttribute()
-    {
-        return match($this->payment_status) {
-            'pending' => 'fas fa-clock',
-            'partial' => 'fas fa-pie-chart',
-            'paid' => 'fas fa-check-circle',
-            'refunded' => 'fas fa-undo',
-            default => 'fas fa-question-circle'
-        };
+    {   
+        return $this->payment_status->icon();
     }
 
     /**
      * Get payment status label
      */
     public function getPaymentStatusLabelAttribute()
-    {
-        return match($this->payment_status) {
-            'pending' => 'En attente',
-            'partial' => 'Partiel',
-            'paid' => 'Payée',
-            'refunded' => 'Remboursée',
-            default => 'Inconnu'
-        };
+    {   
+        return $this->payment_status->label();
     }
 
     /**
-     * Generate unique order number
+     * Generate a unique, sequential order number.
+     * This approach is more performant on large datasets than using LIKE.
      */
     public static function generateOrderNumber()
     {
         $date = now()->format('Ymd');
-        $lastOrder = self::where('order_number', 'like', "ORD-{$date}-%")->latest()->first();
-        
-        if ($lastOrder) {
-            $lastNumber = intval(substr($lastOrder->order_number, -4));
+        $prefix = "ORD-{$date}-";
+
+        // Find the highest order number for today's date.
+        $latestOrderNumber = self::where('order_number', 'LIKE', "{$prefix}%")->max('order_number');
+
+        if ($latestOrderNumber) {
+            $lastNumber = (int) substr($latestOrderNumber, strlen($prefix));
             $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
         } else {
             $newNumber = '0001';

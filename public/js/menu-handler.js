@@ -1,19 +1,19 @@
 /**
- * Menu Handler pour SmartStore - Version Corrigée
+ * Menu Handler pour SmartStore - Version Corrigee avec Gestion d'Erreurs
  * @author BANG NTEME Jean-Baptiste
- * @version 2.1.0
+ * @version 2.2.0
  */
 
-console.log('🚀 Menu handler Electron initialisé');
+console.log('Menu handler Electron initialise');
 
-// Vérifier l'environnement Electron
+// Verifier l'environnement Electron
 if (!window.electron || !window.electron.isElectron) {
-    console.error('❌ Environnement Electron non détecté');
-    throw new Error('Ce script nécessite Electron');
+    console.error('Environnement Electron non detecte');
+    throw new Error('Ce script necessite Electron');
 }
 
 // ============================================================================
-// CONFIGURATION DES ROUTES (CORRIGÉES)
+// CONFIGURATION DES ROUTES
 // ============================================================================
 
 const routeMap = {
@@ -73,7 +73,7 @@ const routeMap = {
     'backup-restore': '/settings/backups',
     'clear-cache': '/settings/clear-cache',
     
-    // Actions spéciales
+    // Actions speciales
     'keyboard-shortcuts': 'SHORTCUTS',
     'check-updates': 'UPDATES',
     'about': 'ABOUT',
@@ -81,48 +81,103 @@ const routeMap = {
 };
 
 // ============================================================================
-// NAVIGATION AMÉLIORÉE
+// NAVIGATION AMELIOREE AVEC GESTION D'ERREURS
 // ============================================================================
 
 /**
- * Navigation vers une route avec gestion d'erreurs
+ * Verifie si une route existe avant la navigation
  */
-function navigateTo(route) {
-    console.log('🔄 Navigation vers:', route);
-    
-    // Construire l'URL complète
+async function checkRouteExists(route) {
     const baseUrl = window.location.origin;
     const fullUrl = `${baseUrl}${route}`;
     
-    console.log('📍 URL complète:', fullUrl);
-    
     try {
-        // Utiliser window.location.href pour une navigation propre
-        window.location.href = fullUrl;
+        const response = await fetch(fullUrl, {
+            method: 'HEAD',
+            credentials: 'same-origin'
+        });
+        
+        return response.ok;
     } catch (error) {
-        console.error('❌ Erreur de navigation:', error);
-        showToast(`Erreur de navigation: ${error.message}`, 'error');
+        console.error('Erreur verification route:', error);
+        return false;
+    }
+}
+
+/**
+ * Navigation vers une route avec gestion d'erreurs amelioree
+ */
+async function navigateTo(action) {
+    const route = routeMap[action];
+    if (!route) {
+        console.warn('Action inconnue:', action);
+        showToast(`Action "${action}" non configurée`, 'warning');
+        return;
+    }
+
+    // Gestion des actions spéciales qui ne sont pas des routes
+    const specialActions = {
+        'SAVE': saveForm,
+        'SHORTCUTS': showShortcuts,
+        'ABOUT': showAbout,
+        'UPDATES': checkUpdates,
+        'VIEW_LOGS': viewLogs
+    };
+
+    if (specialActions[route]) {
+        specialActionsroute;
+        return;
+    }
+
+    console.log('Navigation vers:', route);
+    const baseUrl = window.location.origin;
+    const fullUrl = `${baseUrl}${route}`;
+    console.log('URL complete:', fullUrl);
+
+    try {
+        showToast(`Chargement de ${route}...`, 'info');
+
+        // Navigation directe
+        window.location.href = fullUrl;
+        
+        // Surveillance de l'etat de chargement
+        const timeout = setTimeout(() => {
+            console.warn('Navigation prend plus de temps que prevu');
+        }, 3000);
+        
+        window.addEventListener('load', () => {
+            clearTimeout(timeout);
+        }, { once: true });
+        
+    } catch (error) {
+        console.error('Erreur de navigation:', error);
+        showToast(`Erreur de navigation vers ${route}: ${error.message}`, 'error');
+        
+        // Rediriger vers le dashboard en cas d'erreur
+        if (route !== '/dashboard') {
+            console.log('Redirection vers le dashboard...');
+            window.location.href = `${baseUrl}/dashboard`;
+        }
     }
 }
 
 // ============================================================================
-// ACTIONS SPÉCIALES
+// ACTIONS SPECIALES
 // ============================================================================
 
 /**
  * Sauvegarde le formulaire actif
  */
 function saveForm() {
-    console.log('💾 Tentative de sauvegarde...');
+    console.log('Tentative de sauvegarde...');
     
     const forms = document.querySelectorAll('form[method="POST"], form[method="post"]');
     
     if (forms.length === 0) {
-        showToast('Aucun formulaire à sauvegarder', 'warning');
+        showToast('Aucun formulaire a sauvegarder', 'warning');
         return;
     }
     
-    // Prendre le formulaire principal (le plus grand)
     let form = forms[0];
     if (forms.length > 1) {
         form = Array.from(forms).reduce((max, f) => 
@@ -137,7 +192,7 @@ function saveForm() {
         form.requestSubmit();
     }
     
-    showToast('💾 Sauvegarde en cours...', 'info');
+    showToast('Sauvegarde en cours...', 'info');
 }
 
 /**
@@ -149,12 +204,12 @@ function showShortcuts() {
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
                 <div>
                     <h5 style="color: #3B82F6; margin-bottom: 15px;">
-                        <i class="fas fa-file"></i> Général
+                        <i class="fas fa-file"></i> General
                     </h5>
                     <ul style="list-style: none; padding: 0;">
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+D</kbd> Tableau de bord</li>
                         <li style="margin-bottom: 8px;"><kbd>Ctrl+S</kbd> Sauvegarder</li>
-                        <li style="margin-bottom: 8px;"><kbd>Ctrl+,</kbd> Paramètres</li>
+                        <li style="margin-bottom: 8px;"><kbd>Ctrl+,</kbd> Parametres</li>
                     </ul>
                     
                     <h5 style="color: #10B981; margin: 20px 0 15px 0;">
@@ -194,11 +249,11 @@ function showShortcuts() {
         </div>
     `;
     
-    showModal('⌨️ Raccourcis Clavier', content);
+    showModal('Raccourcis Clavier', content);
 }
 
 /**
- * Affiche la modale À propos
+ * Affiche la modale A propos
  */
 function showAbout() {
     const content = `
@@ -213,7 +268,7 @@ function showAbout() {
             <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
                         color: white; padding: 30px; border-radius: 12px; margin: 30px 0;">
                 <p style="margin: 0 0 10px 0; font-size: 16px;">
-                    <i class="fas fa-laptop-code"></i> Gestion de Boutique Complète
+                    <i class="fas fa-laptop-code"></i> Gestion de Boutique Complete
                 </p>
                 <p style="margin: 0; font-size: 14px; opacity: 0.9;">Laravel 10 + Electron</p>
             </div>
@@ -226,23 +281,23 @@ function showAbout() {
                     <i class="fas fa-phone"></i> (237) 699 31 40 77
                 </p>
                 <p style="margin: 15px 0 5px 0; color: #9CA3AF; font-size: 12px;">
-                    © 2025 SmartStore. Tous droits réservés.
+                    2025 SmartStore. Tous droits reserves.
                 </p>
             </div>
         </div>
     `;
     
-    showModal('À propos', content);
+    showModal('A propos', content);
 }
 
 /**
- * Vérifie les mises à jour
+ * Verifie les mises a jour
  */
 function checkUpdates() {
-    showToast('🔍 Vérification des mises à jour...', 'info');
+    showToast('Verification des mises a jour...', 'info');
     
     setTimeout(() => {
-        showToast('✅ Application à jour (v1.0.0)', 'success');
+        showToast('Application a jour (v1.0.0)', 'success');
     }, 2000);
 }
 
@@ -250,7 +305,7 @@ function checkUpdates() {
  * Affiche les logs de l'application
  */
 function viewLogs() {
-    showToast('📋 Consultez le fichier debug.log', 'info');
+    showToast('Consultez le fichier debug.log', 'info');
 }
 
 // ============================================================================
@@ -371,45 +426,63 @@ function showModal(title, content) {
 // ============================================================================
 
 /**
- * Gère les actions du menu
+ * Gere les actions du menu
  */
 function handleMenuAction(action) {
-    console.log('🎯 Action menu reçue:', action);
-    
-    const route = routeMap[action];
-    
-    if (!route) {
-        console.warn('⚠️ Action inconnue:', action);
-        showToast(`Action "${action}" non configurée`, 'warning');
-        return;
-    }
-    
-    // Actions spéciales
-    switch(route) {
-        case 'SAVE':
-            saveForm();
-            break;
-        case 'SHORTCUTS':
-            showShortcuts();
-            break;
-        case 'ABOUT':
-            showAbout();
-            break;
-        case 'UPDATES':
-            checkUpdates();
-            break;
-        case 'VIEW_LOGS':
-            viewLogs();
-            break;
-        default:
-            // Navigation normale vers une route Laravel
-            navigateTo(route);
-    }
+    console.log('Action de menu reçue:', action);
+    navigateTo(action);
 }
+
+// ============================================================================
+// GESTION DES ERREURS DE NAVIGATION
+// ============================================================================
+
+// Intercepter les erreurs 500
+window.addEventListener('error', (event) => {
+    if (event.message.includes('500')) {
+        console.error('Erreur 500 detectee');
+        showToast('Erreur serveur (500). Verifiez les logs et les permissions.', 'error');
+    }
+}, true);
+
+// Detecter les erreurs HTTP via fetch
+const originalFetch = window.fetch;
+window.fetch = function(...args) {
+    return originalFetch.apply(this, args).then(response => {
+        if (response.status === 500) {
+            console.error('Erreur 500 via fetch:', args[0]);
+            showToast('Erreur serveur. Verifiez les permissions et les logs Laravel.', 'error');
+        }
+        return response;
+    });
+};
 
 // ============================================================================
 // INITIALISATION
 // ============================================================================
+
+/**
+ * Récupère les permissions de l'utilisateur et met à jour le menu Electron
+ */
+async function updateUserPermissionsInMenu() {
+    if (!window.electron || !window.electron.isElectron) {
+        return; // Ne rien faire si on n'est pas dans Electron
+    }
+
+    try {
+        const response = await fetch('/api/v1/user/permissions');
+        if (!response.ok) {
+            throw new Error(`Erreur serveur: ${response.status}`);
+        }
+        const permissions = await response.json();
+        console.log('Permissions utilisateur récupérées:', permissions);
+        window.electron.send('update-menu-permissions', permissions);
+    } catch (error) {
+        console.error('Impossible de récupérer les permissions pour le menu:', error);
+        // Envoyer une liste vide pour désactiver les menus protégés en cas d'erreur
+        window.electron.send('update-menu-permissions', []);
+    }
+}
 
 // Injecter les styles CSS
 const style = document.createElement('style');
@@ -438,17 +511,23 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
-// Écouter les actions du menu depuis Electron
+// Ecouter les actions du menu depuis Electron
 const cleanup = window.electron.on('menu-action', handleMenuAction);
 
-// Nettoyage à la fermeture de la page
+// Au chargement de la page, mettre à jour les permissions du menu
+window.addEventListener('DOMContentLoaded', () => {
+    updateUserPermissionsInMenu();
+});
+
+// Nettoyage a la fermeture de la page
 window.addEventListener('beforeunload', () => {
     if (cleanup) cleanup();
 });
 
 // Log de confirmation
-console.log('✅ Menu handler prêt et opérationnel');
-console.log('🖥️ Mode:', window.electron.isElectron ? 'Desktop (Electron)' : 'Web');
+console.log('Menu handler pret et operationnel');
+console.log('Mode:', window.electron.isElectron ? 'Desktop (Electron)' : 'Web');
 
-// Exposer handleMenuAction globalement pour le debugging
+// Exposer pour le debugging
 window.handleMenuAction = handleMenuAction;
+window.debugNavigate = navigateTo;

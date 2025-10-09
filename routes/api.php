@@ -44,6 +44,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Route pour obtenir l'utilisateur authentifié
         Route::get('/user', fn(Request $request) => $request->user())->name('user');
 
+        // Route pour obtenir toutes les permissions de l'utilisateur authentifié
+        Route::get('/user/permissions', function (Request $request) {
+            return response()->json($request->user()->getAllPermissions()->pluck('name'));
+        })->name('user.permissions');
+
         // --- DASHBOARD ---
         Route::get('dashboard/stats', [DashboardController::class, 'getQuickStats'])
             ->name('dashboard.stats');

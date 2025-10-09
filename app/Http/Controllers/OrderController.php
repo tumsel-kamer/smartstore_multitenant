@@ -9,6 +9,7 @@ use App\Enums\OrderStatusEnum;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Log;
 
 class OrderController extends Controller
 {
@@ -28,23 +29,65 @@ class OrderController extends Controller
      */
     public function index(): View
     {
-        $orders = Order::with('customer')
-            ->latest()
-            ->paginate(15);
+        try {
+            $orders = Order::with('customer')
+                ->latest()
+                ->paginate(15);
 
-        return view('orders.index', compact('orders'));
+            return view('orders.index', compact('orders'));
+            
+        } catch (\Exception $e) {
+            Log::error('OrderController@index: ' . $e->getMessage());
+            
+            return back()->with('error', 'Erreur lors du chargement des commandes: ' . $e->getMessage());
+        }
     }
 
     /**
      * Affiche le formulaire de création d'une nouvelle commande.
      */
-    public function create(): View
+    public function create(): View|RedirectResponse
     {
-        $customers = Customer::where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        try {
+            Log::info('OrderController@create: Début');
+            
+            // Récupérer les clients actifs
+            $customers = Customer::where('status', 'active')
+                ->orderBy('name')
+                ->get();
+            
+            Log::info('OrderController@create: Clients trouvés: ' . $customers->count());
+            
+            // Vérifier s'il y a au moins un client
+            if ($customers->isEmpty()) {
+                Log::warning('OrderController@create: Aucun client actif');
+                
+                return redirect()
+                    ->route('customers.create')
+                    ->with('warning', 'Veuillez d\'abord créer au moins un client actif avant de créer une commande.');
+            }
+            
+            // Vérifier si la vue existe
+            if (!view()->exists('orders.create')) {
+                Log::error('OrderController@create: Vue orders.create introuvable');
+                
+                return redirect()
+                    ->route('dashboard')
+                    ->with('error', 'La vue de création de commande est manquante. Contactez l\'administrateur.');
+            }
+            
+            Log::info('OrderController@create: Rendu de la vue');
 
-        return view('orders.create', compact('customers'));
+            return view('orders.create', compact('customers'));
+            
+        } catch (\Exception $e) {
+            Log::error('OrderController@create: Erreur - ' . $e->getMessage());
+            Log::error('Trace: ' . $e->getTraceAsString());
+            
+            return redirect()
+                ->route('dashboard')
+                ->with('error', 'Impossible de créer une commande: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -99,19 +142,22 @@ class OrderController extends Controller
                 'payment_method' => $validated['payment_method'] ?? null,
                 'shipping_address' => $validated['shipping_address'] ?? null,
                 'notes' => $validated['notes'] ?? null,
-                'subtotal' => 0,
+                'subtotal_amount' => 0,
                 'tax_rate' => 0,
                 'tax_amount' => 0,
                 'shipping_cost' => 0,
                 'total_amount' => 0,
             ]);
-            // Note: order_number est généré automatiquement via boot()
+
+            Log::info('Commande créée: ' . $order->order_number);
 
             return redirect()
                 ->route('orders.edit', $order)
                 ->with('success', 'Commande créée avec succès ! Vous pouvez maintenant ajouter des produits.');
                 
         } catch (\Exception $e) {
+            Log::error('OrderController@store: ' . $e->getMessage());
+            
             return redirect()
                 ->back()
                 ->withInput()
@@ -124,7 +170,6 @@ class OrderController extends Controller
      */
     public function update(Request $request, Order $order): RedirectResponse
     {
-        // Empêcher la modification des commandes déjà livrées ou annulées
         if (in_array($order->status, [OrderStatusEnum::DELIVERED, OrderStatusEnum::CANCELLED])) {
             return redirect()
                 ->route('orders.show', $order)
@@ -148,6 +193,8 @@ class OrderController extends Controller
                 ->with('success', 'Commande mise à jour avec succès !');
                 
         } catch (\Exception $e) {
+            Log::error('OrderController@update: ' . $e->getMessage());
+            
             return redirect()
                 ->back()
                 ->withInput()
@@ -174,6 +221,8 @@ class OrderController extends Controller
                 ->with('success', 'Statut mis à jour avec succès !');
                 
         } catch (\Exception $e) {
+            Log::error('OrderController@updateStatus: ' . $e->getMessage());
+            
             return redirect()
                 ->back()
                 ->with('error', 'Erreur lors de la mise à jour du statut : ' . $e->getMessage());
@@ -185,7 +234,6 @@ class OrderController extends Controller
      */
     public function cancel(Request $request, Order $order): RedirectResponse
     {
-        // Empêcher l'annulation des commandes déjà livrées
         if ($order->status === OrderStatusEnum::DELIVERED) {
             return redirect()
                 ->route('orders.show', $order)
@@ -208,6 +256,8 @@ class OrderController extends Controller
                 ->with('success', 'Commande annulée avec succès.');
                 
         } catch (\Exception $e) {
+            Log::error('OrderController@cancel: ' . $e->getMessage());
+            
             return redirect()
                 ->back()
                 ->with('error', 'Erreur lors de l\'annulation : ' . $e->getMessage());
@@ -219,7 +269,6 @@ class OrderController extends Controller
      */
     public function destroy(Order $order): RedirectResponse
     {
-        // Empêcher la suppression des commandes confirmées
         if (!in_array($order->status, [OrderStatusEnum::PENDING, OrderStatusEnum::CANCELLED])) {
             return redirect()
                 ->route('orders.index')
@@ -228,12 +277,16 @@ class OrderController extends Controller
 
         try {
             $order->delete();
+            
+            Log::info('Commande supprimée: ' . $order->order_number);
 
             return redirect()
                 ->route('orders.index')
                 ->with('success', 'Commande supprimée avec succès !');
                 
         } catch (\Exception $e) {
+            Log::error('OrderController@destroy: ' . $e->getMessage());
+            
             return redirect()
                 ->back()
                 ->with('error', 'Erreur lors de la suppression : ' . $e->getMessage());
@@ -251,12 +304,21 @@ class OrderController extends Controller
             return response()->json([]);
         }
 
-        $products = Product::where('name', 'like', "%{$query}%")
-            ->orWhere('sku', 'like', "%{$query}%")
-            ->where('status', 'active')
-            ->limit(10)
-            ->get(['id', 'name', 'sku', 'selling_price', 'stock_quantity']);
+        try {
+            $products = Product::where('name', 'like', "%{$query}%")
+                ->orWhere('sku', 'like', "%{$query}%")
+                ->where('status', 'active')
+                ->limit(10)
+                ->get(['id', 'name', 'sku', 'selling_price', 'stock_quantity']);
 
-        return response()->json($products);
+            return response()->json($products);
+            
+        } catch (\Exception $e) {
+            Log::error('OrderController@searchProducts: ' . $e->getMessage());
+            
+            return response()->json([
+                'error' => 'Erreur lors de la recherche de produits'
+            ], 500);
+        }
     }
 }
