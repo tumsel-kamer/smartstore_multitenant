@@ -1,38 +1,55 @@
 /**
- * Menu electron (frontend) principal pour SmartStore - Version Corrigée
+ * Menu Electron pour SmartStore - Version Complète Corrigée
  * @author BANG NTEME Jean-Baptiste
- * @version 1.1.0
+ * @version 2.0.0
  */
 
-const { app, Menu, shell, dialog } = require('electron');
+const { app, Menu, shell } = require('electron');
 
 /**
  * Crée et met à jour le menu de l'application.
  * @param {BrowserWindow} mainWindow La fenêtre principale de l'application.
  * @param {Function} debugLog Une fonction pour logger les messages de debug.
  * @param {string[]} userPermissions Un tableau des permissions de l'utilisateur actuel.
+ * @param {string[]} userRoles Un tableau des rôles de l'utilisateur actuel.
  */
-function createMenu(mainWindow, debugLog, userPermissions = []) {
+function createMenu(mainWindow, debugLog, userPermissions = [], userRoles = []) {
   const isMac = process.platform === 'darwin';
   
-  debugLog('\n=== CRÉATION DU MENU ===');
-  debugLog(`Permissions reçues: ${userPermissions.length > 0 ? userPermissions.join(', ') : 'Aucune (utilisateur non connecté ou erreur)'}`);
+  debugLog('\n=== CRÉATION/MISE À JOUR DU MENU ===');
+  debugLog(`📋 Permissions (${userPermissions.length}): ${userPermissions.join(', ') || 'Aucune'}`);
+  debugLog(`👥 Rôles (${userRoles.length}): ${userRoles.join(', ') || 'Aucun'}`);
 
-  // Fonction utilitaire pour vérifier une permission
-  const can = (permission) => userPermissions.includes(permission);
+  // ✅ Fonction utilitaire pour vérifier une permission
+  const can = (permission) => {
+    // Super-admin a accès à tout
+    if (userRoles.includes('super-admin')) {
+      return true;
+    }
+    // Vérifier la permission
+    const hasIt = userPermissions.includes(permission);
+    if (!hasIt) {
+      debugLog(`⛔ Permission manquante: ${permission}`);
+    }
+    return hasIt;
+  };
+
+  // ✅ Fonction pour vérifier plusieurs permissions (OU logique)
+  const canAny = (permissions) => {
+    if (userRoles.includes('super-admin')) {
+      return true;
+    }
+    return permissions.some(p => userPermissions.includes(p));
+  };
 
   /**
    * Fonction utilitaire pour construire dynamiquement les menus.
-   * Elle filtre les éléments (y compris les séparateurs inutiles)
-   * et ne retourne que les éléments visibles.
-   * @param {Array} menuItems - Le modèle d'éléments de menu.
-   * @returns {Array} - Un tableau filtré d'éléments de menu.
    */
   const buildMenuTemplate = (menuItems) => {
-    // 1. Filtrer les éléments qui n'ont pas la permission
+    // Filtrer les éléments invisibles
     const visibleItems = menuItems.filter(item => item.visible !== false);
 
-    // 2. Nettoyer les séparateurs consécutifs ou en début/fin de liste
+    // Nettoyer les séparateurs consécutifs ou en début/fin
     return visibleItems.filter((item, index, arr) => {
       const isSeparator = item.type === 'separator';
       const nextIsSeparator = arr[index + 1] && arr[index + 1].type === 'separator';
@@ -40,15 +57,18 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
     });
   };
 
-  // Le modèle de menu est maintenant une fonction qui utilise les permissions
   const template = [
-    // Menu Fichier
+    // ========================================
+    // MENU FICHIER
+    // ========================================
     {
       label: 'Fichier',
-      submenu: [
+      submenu: buildMenuTemplate([
         {
           label: 'Tableau de bord',
           accelerator: 'CmdOrCtrl+D',
+          visible: true,
+          enabled: true,
           click: () => {
             mainWindow.webContents.send('menu-action', 'dashboard');
           }
@@ -56,16 +76,15 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Importer des clients',
-          permission: 'importer-donnees', // Permission requise
-          enabled: can('importer-donnees'), // Grisé si la permission est manquante
+          visible: can('importer-donnees'),
+          enabled: can('importer-donnees'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'import-customers');
           }
         },
         {
-          // On ne montre le sous-menu "Exporter" que si au moins un de ses enfants est visible
-          visible: can('exporter-donnees'),
           label: 'Exporter',
+          visible: can('exporter-donnees'),
           submenu: buildMenuTemplate([
             {
               label: 'Exporter rapports (PDF)',
@@ -97,6 +116,8 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         {
           label: 'Sauvegarder',
           accelerator: 'CmdOrCtrl+S',
+          visible: true,
+          enabled: true,
           click: () => {
             mainWindow.webContents.send('menu-action', 'save');
           }
@@ -105,22 +126,26 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         {
           label: 'Paramètres',
           accelerator: 'CmdOrCtrl+,',
+          visible: true,
+          enabled: true,
           click: () => {
             mainWindow.webContents.send('menu-action', 'settings');
           }
         },
         { type: 'separator' },
         isMac ? { role: 'close', label: 'Fermer' } : { role: 'quit', label: 'Quitter' }
-      ]
+      ])
     },
 
-    // Menu Ventes & Commandes
+    // ========================================
+    // MENU VENTES & COMMANDES
+    // ========================================
     {
       label: 'Ventes & Commandes',
-      submenu: [
+      submenu: buildMenuTemplate([
         {
           label: 'Nouvelle vente',
-          permission: 'creer-ventes',
+          visible: can('creer-ventes'),
           enabled: can('creer-ventes'),
           accelerator: 'CmdOrCtrl+Shift+V',
           click: () => {
@@ -129,7 +154,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Nouvelle commande',
-          permission: 'creer-commandes',
+          visible: can('creer-commandes'),
           enabled: can('creer-commandes'),
           accelerator: 'CmdOrCtrl+Shift+O',
           click: () => {
@@ -139,7 +164,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Liste des ventes',
-          permission: 'voir-ventes',
+          visible: can('voir-ventes'),
           enabled: can('voir-ventes'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'sales-list');
@@ -147,7 +172,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Liste des commandes',
-          permission: 'voir-commandes',
+          visible: can('voir-commandes'),
           enabled: can('voir-commandes'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'orders-list');
@@ -156,7 +181,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Retours de ventes',
-          permission: 'gerer-retours',
+          visible: can('gerer-retours'),
           enabled: can('gerer-retours'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'sales-returns');
@@ -164,7 +189,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Retours de commandes',
-          permission: 'gerer-retours',
+          visible: can('gerer-retours'),
           enabled: can('gerer-retours'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'orders-returns');
@@ -173,22 +198,24 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Devis/Proformas',
-          permission: 'gerer-devis',
+          visible: can('gerer-devis'),
           enabled: can('gerer-devis'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'quotes');
           }
         }
-      ]
+      ])
     },
 
-    // Menu Produits & Clients
+    // ========================================
+    // MENU PRODUITS & CLIENTS
+    // ========================================
     {
       label: 'Produits & Clients',
-      submenu: [
+      submenu: buildMenuTemplate([
         {
           label: 'Nouveau produit',
-          permission: 'creer-produits',
+          visible: can('creer-produits'),
           enabled: can('creer-produits'),
           accelerator: 'CmdOrCtrl+Shift+P',
           click: () => {
@@ -197,7 +224,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Catalogue produits',
-          permission: 'voir-produits',
+          visible: can('voir-produits'),
           enabled: can('voir-produits'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'products-catalog');
@@ -205,7 +232,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Catégories',
-          permission: 'gerer-categories',
+          visible: can('gerer-categories'),
           enabled: can('gerer-categories'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'categories');
@@ -213,7 +240,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Produits archivés',
-          permission: 'gerer-produits-archives',
+          visible: can('gerer-produits-archives'),
           enabled: can('gerer-produits-archives'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'products-trashed');
@@ -222,7 +249,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Ajustements d\'inventaire',
-          permission: 'gerer-inventaire',
+          visible: can('gerer-inventaire'),
           enabled: can('gerer-inventaire'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'inventory-adjustments');
@@ -231,7 +258,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Nouveau client',
-          permission: 'creer-clients',
+          visible: can('creer-clients'),
           enabled: can('creer-clients'),
           accelerator: 'CmdOrCtrl+Shift+N',
           click: () => {
@@ -240,7 +267,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Liste des clients',
-          permission: 'voir-clients',
+          visible: can('voir-clients'),
           enabled: can('voir-clients'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'customers-list');
@@ -248,22 +275,24 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Groupes de clients',
-          permission: 'gerer-groupes-clients',
+          visible: can('gerer-groupes-clients'),
           enabled: can('gerer-groupes-clients'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'customer-groups');
           }
         }
-      ]
+      ])
     },
 
-    // Menu Finances
+    // ========================================
+    // MENU FINANCES
+    // ========================================
     {
       label: 'Finances',
-      submenu: [
+      submenu: buildMenuTemplate([
         {
           label: 'Tableau de bord financier',
-          permission: 'voir-dashboard-financier',
+          visible: can('voir-dashboard-financier'),
           enabled: can('voir-dashboard-financier'),
           accelerator: 'Ctrl+Shift+F',
           click: () => {
@@ -273,7 +302,6 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Créances',
-          // Le sous-menu "Créances" ne s'affiche que si l'utilisateur a la permission
           visible: can('gerer-creances'),
           submenu: buildMenuTemplate([
             {
@@ -287,13 +315,12 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
               click: () => {
                 mainWindow.webContents.send('menu-action', 'receivables-reports');
               }
-            },
+            }
           ])
         },
         { type: 'separator' },
         {
           label: 'Banque',
-          // Le sous-menu "Banque" ne s'affiche que si l'utilisateur a la permission
           visible: can('gerer-banque'),
           submenu: buildMenuTemplate([
             {
@@ -325,7 +352,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Dépenses',
-          permission: 'gerer-depenses',
+          visible: can('gerer-depenses'),
           enabled: can('gerer-depenses'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'expenses');
@@ -333,22 +360,24 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Catégories de dépenses',
-          permission: 'gerer-depenses',
+          visible: can('gerer-depenses'),
           enabled: can('gerer-depenses'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'expense-categories');
           }
         }
-      ]
+      ])
     },
 
-    // Menu Rapports
+    // ========================================
+    // MENU RAPPORTS
+    // ========================================
     {
       label: 'Rapports & Analyses',
-      submenu: [
+      submenu: buildMenuTemplate([
         {
           label: 'Tous les rapports',
-          permission: 'voir-rapports',
+          visible: can('voir-rapports'),
           enabled: can('voir-rapports'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'reports-index');
@@ -357,7 +386,6 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Rapports de ventes',
-          // Le sous-menu "Rapports de ventes" ne s'affiche que si l'utilisateur a la permission
           visible: can('voir-rapports-ventes'),
           submenu: buildMenuTemplate([
             {
@@ -376,7 +404,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Produits les plus vendus',
-          permission: 'voir-rapports-produits',
+          visible: can('voir-rapports-produits'),
           enabled: can('voir-rapports-produits'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'products-bestsellers');
@@ -384,7 +412,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Meilleurs clients',
-          permission: 'voir-rapports-clients',
+          visible: can('voir-rapports-clients'),
           enabled: can('voir-rapports-clients'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'customers-top');
@@ -393,7 +421,6 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Rapports de dépenses',
-          // Le sous-menu "Rapports de dépenses" ne s'affiche que si l'utilisateur a la permission
           visible: can('voir-rapports-depenses'),
           submenu: buildMenuTemplate([
             {
@@ -416,16 +443,18 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
             }
           ])
         }
-      ]
+      ])
     },
 
-    // Menu Administration
+    // ========================================
+    // MENU ADMINISTRATION
+    // ========================================
     {
       label: 'Administration',
-      submenu: [
+      submenu: buildMenuTemplate([
         {
           label: 'Gestion des utilisateurs',
-          permission: 'gerer-utilisateurs-systeme',
+          visible: can('gerer-utilisateurs-systeme'),
           enabled: can('gerer-utilisateurs-systeme'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'users-management');
@@ -433,7 +462,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Rôles et permissions',
-          permission: 'gerer-roles-permissions',
+          visible: can('gerer-roles-permissions'),
           enabled: can('gerer-roles-permissions'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'roles-management');
@@ -442,7 +471,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Paramètres généraux',
-          permission: 'gerer-parametres-generaux',
+          visible: can('gerer-parametres-generaux'),
           enabled: can('gerer-parametres-generaux'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'settings');
@@ -450,7 +479,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         {
           label: 'Sauvegarde & Restauration',
-          permission: 'gerer-sauvegardes',
+          visible: can('gerer-sauvegardes'),
           enabled: can('gerer-sauvegardes'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'backup-restore');
@@ -459,16 +488,18 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         { type: 'separator' },
         {
           label: 'Vider le cache',
-          permission: 'vider-cache-systeme',
+          visible: can('vider-cache-systeme'),
           enabled: can('vider-cache-systeme'),
           click: () => {
             mainWindow.webContents.send('menu-action', 'clear-cache');
           }
         }
-      ]
+      ])
     },
 
-    // Menu Outils
+    // ========================================
+    // MENU OUTILS
+    // ========================================
     {
       label: 'Outils',
       submenu: [
@@ -488,6 +519,13 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
         },
         { type: 'separator' },
         {
+          label: 'Rafraîchir le menu',
+          click: () => {
+            mainWindow.webContents.send('menu-action', 'refresh-menu');
+          }
+        },
+        { type: 'separator' },
+        {
           label: 'Voir les logs',
           click: () => {
             mainWindow.webContents.send('menu-action', 'view-logs');
@@ -496,7 +534,9 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
       ]
     },
 
-    // Menu Aide
+    // ========================================
+    // MENU AIDE
+    // ========================================
     {
       label: 'Aide',
       submenu: [
@@ -548,8 +588,7 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
     });
   }
 
-  // On utilise notre nouvelle fonction pour construire le menu final
-  // en filtrant tous les éléments qui ont `visible: false`
+  // Construire le menu final en filtrant les éléments invisibles
   const finalTemplate = template.map(topLevelMenu => {
     if (topLevelMenu.submenu) {
       topLevelMenu.submenu = buildMenuTemplate(topLevelMenu.submenu);
@@ -560,7 +599,10 @@ function createMenu(mainWindow, debugLog, userPermissions = []) {
   const menu = Menu.buildFromTemplate(finalTemplate);
   Menu.setApplicationMenu(menu);
   
-  debugLog('Menu créé/mis à jour avec succès');
+  debugLog('✅ Menu créé/mis à jour avec succès');
+  debugLog(`📊 Statistiques du menu:`);
+  debugLog(`   - Menus de niveau supérieur: ${finalTemplate.length}`);
+  debugLog(`   - Total d'éléments visibles: ${finalTemplate.reduce((acc, m) => acc + (m.submenu ? m.submenu.length : 0), 0)}`);
 }
 
 module.exports = { createMenu };
