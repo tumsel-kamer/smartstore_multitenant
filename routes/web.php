@@ -1,4 +1,9 @@
 <?php
+/**
+ * Route principal pour SmartStore - Version Corrigée
+ * @author BANG NTEME Jean-Baptiste
+ * @version 1.1.0
+ */
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DashboardController;

@@ -1,3 +1,9 @@
+/**
+ * Preload pour SmartStore - Version Corrigée
+ * @author BANG NTEME Jean-Baptiste
+ * @version 1.1.0
+ */
+
 const { contextBridge, ipcRenderer } = require('electron');
 
 /**
@@ -46,7 +52,9 @@ contextBridge.exposeInMainWorld('electron', {
 
   // Informations sur l'environnement
   platform: process.platform,
-  isElectron: true
+  isElectron: true,
+
+  refreshMenu: () => ipcRenderer.invoke('refresh-menu'),
 });
 
 // Log de démarrage
