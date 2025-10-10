@@ -796,7 +796,6 @@ function setupIpcHandlers() {
       // Créer le menu avec les permissions et rôles
       const { createMenu } = require('./menu');
       createMenu(mainWindow, debugLog, permissions, roles);
-      
       debugLog('✅ Menu mis à jour avec succès');
     } else {
       debugLog('❌ mainWindow est null, impossible de mettre à jour le menu', true);
