@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
@@ -62,5 +63,25 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
+    }
+
+    /**
+     * Récupère les permissions de l'utilisateur authentifié.
+     * Cette méthode est conçue pour être appelée via une requête AJAX.
+     * @param  Request  $request
+     * @return JsonResponse Une réponse JSON contenant les permissions de l'utilisateur.
+     */
+    public function permissions(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json(['error' => 'Utilisateur non authentifié'], 401);
+        }
+
+        // Récupérer les permissions de l'utilisateur (directes et via les rôles)
+        $permissions = $user->getAllPermissions()->pluck('name')->toArray() ?? [];
+
+        return response()->json(['permissions' => $permissions]);
     }
 }
