@@ -1,27 +1,25 @@
 /**
- * Preload pour SmartStore - Version Corrigée avec Mise à Jour Menu
- * @author BANG NTEME Jean-Baptiste
- * @version 2.0.0
+ * Preload pour SmartStore - Version Corrigée
+ * @version 3.0.0
+ * 
+ * CORRECTIONS :
+ * - Format unifié pour updateMenuPermissions
+ * - Support des deux formats (2 params ou objet)
+ * - Meilleur logging
  */
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-/**
- * Le script de préchargement (preload) est une passerelle sécurisée entre le
- * processus de rendu (votre application web Laravel) et le processus principal
- * d'Electron (qui a accès aux API Node.js comme le système de fichiers).
- */
-
-// Expose les API Electron au contexte web de manière sécurisée
 contextBridge.exposeInMainWorld('electron', {
   // Pour écouter les événements du menu
   on: (channel, callback) => {
-    const validChannels = ['menu-action'];
+    const validChannels = ['menu-action', 'trigger-menu-sync'];
     
     if (validChannels.includes(channel)) {
       const subscription = (event, ...args) => callback(...args);
       ipcRenderer.on(channel, subscription);
       
+      // Retourner une fonction de nettoyage
       return () => {
         ipcRenderer.removeListener(channel, subscription);
       };
@@ -44,31 +42,55 @@ contextBridge.exposeInMainWorld('electron', {
     }
   },
 
-  // ✅ NOUVEAU : Pour mettre à jour le menu avec les permissions utilisateur
-  updateMenuPermissions: (permissions, roles) => {
-    console.log('📤 Envoi des permissions au processus principal:', {
-      permissionsCount: permissions.length,
-      rolesCount: roles.length
-    });
+  // ✅ CORRECTION : Fonction updateMenuPermissions qui gère les deux formats
+  updateMenuPermissions: (permissionsOrObject, roles) => {
+    console.log('📤 [Preload] updateMenuPermissions appelé');
+    console.log(`   Type arg1: ${typeof permissionsOrObject}, Type arg2: ${typeof roles}`);
     
-    ipcRenderer.send('update-menu-permissions', {
-      permissions: permissions || [],
-      roles: roles || []
-    });
+    // Format 1 : Deux paramètres séparés (permissions, roles)
+    if (Array.isArray(permissionsOrObject) && (Array.isArray(roles) || roles === undefined)) {
+      console.log(`   Format : 2 paramètres (${permissionsOrObject.length} permissions, ${(roles || []).length} rôles)`);
+      ipcRenderer.send('update-menu-permissions', permissionsOrObject, roles || []);
+    }
+    // Format 2 : Un objet {permissions, roles}
+    else if (permissionsOrObject && typeof permissionsOrObject === 'object' && !Array.isArray(permissionsOrObject)) {
+      console.log(`   Format : Objet structuré`);
+      ipcRenderer.send('update-menu-permissions', permissionsOrObject);
+    }
+    // Ancien format : Tableau simple (rétrocompatibilité)
+    else if (Array.isArray(permissionsOrObject) && roles === undefined) {
+      console.log(`   Format : Tableau simple (ancien format)`);
+      ipcRenderer.send('update-menu-permissions', permissionsOrObject, []);
+    }
+    else {
+      console.error('❌ [Preload] Format invalide pour updateMenuPermissions');
+      console.error('   Arg1:', permissionsOrObject);
+      console.error('   Arg2:', roles);
+    }
   },
 
-  // Fonction de rafraîchissement (déclenche une mise à jour depuis Laravel)
+  // Fonction de rafraîchissement
   refreshMenu: () => {
-    console.log('🔄 Demande de rafraîchissement du menu');
+    console.log('🔄 [Preload] Demande de rafraîchissement du menu');
     return ipcRenderer.invoke('refresh-menu');
   },
 
   // Informations sur l'environnement
   platform: process.platform,
-  isElectron: true
+  isElectron: true,
+  version: '3.0.0'
 });
 
 // Log de démarrage
-console.log('✅ Preload script chargé pour SmartStore v2.0');
+console.log('✅ Preload script chargé pour SmartStore v3.0');
 console.log('📡 API Electron disponible dans window.electron');
-console.log('🔧 Fonctions disponibles: on, send, invoke, updateMenuPermissions, refreshMenu');
+console.log('🔧 Fonctions disponibles:');
+console.log('   - on(channel, callback)');
+console.log('   - send(channel, data)');
+console.log('   - invoke(channel, ...args)');
+console.log('   - updateMenuPermissions(permissions, roles)');
+console.log('   - refreshMenu()');
+console.log('📋 Channels valides:');
+console.log('   - Écoute: menu-action, trigger-menu-sync');
+console.log('   - Envoi: log-message');
+console.log('   - Invoke: show-dialog, save-file, read-file, refresh-menu');
