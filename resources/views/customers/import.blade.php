@@ -94,7 +94,7 @@
                     </ul>
                     
                     <div class="mt-3">
-                        <a href="{{ route('customers.export') }}?format=template" class="btn btn-outline-primary btn-sm">
+                        <a href="{{ route('customers.download-template') }}" class="btn btn-outline-primary btn-sm">
                             <i class="fas fa-download me-1"></i>
                             Télécharger le modèle
                         </a>
