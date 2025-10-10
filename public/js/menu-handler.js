@@ -1,7 +1,13 @@
 /**
- * Menu Handler pour SmartStore - Version Complète Corrigée
+ * Menu Handler pour SmartStore - Version Complètement Corrigée
  * @author BANG NTEME Jean-Baptiste
- * @version 4.0.0
+ * @version 5.0.0
+ * 
+ * Ce fichier gère :
+ * - La synchronisation des permissions avec Electron
+ * - La validation des permissions avant navigation
+ * - Le mapping des actions vers les routes
+ * - La gestion des modales et notifications
  */
 
 console.log('🚀 Menu handler initialisé');
@@ -22,15 +28,18 @@ let isAuthenticated = false;
 
 /**
  * Récupère les permissions de l'utilisateur connecté
+ * ✅ CORRECTION : Endpoint correct vers /api/v1/menu/permissions
  */
 async function fetchUserPermissions() {
     try {
-        console.log('🔍 Récupération des permissions utilisateur...');
+        console.log('🔑 Récupération des permissions utilisateur...');
         
-        const response = await fetch('/api/v1/user/permissions', {
+        const response = await fetch('/api/v1/menu/permissions', {
+            method: 'GET',
             credentials: 'include',
             headers: {
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
             }
         });
         
@@ -45,7 +54,7 @@ async function fetchUserPermissions() {
         
         const data = await response.json();
         
-        // ✅ CORRECTION : Vérifier que data contient bien permissions et roles
+        // Vérifier que data contient permissions et roles
         if (!data.permissions || !data.roles) {
             console.error('❌ Format de réponse invalide:', data);
             throw new Error('Format de réponse API invalide');
@@ -172,7 +181,7 @@ const routeMap = {
     'sales-list': '/sales',
     'orders-list': '/orders',
     'sales-returns': '/sales/returns',
-    'orders-returns': '/orders-returns',
+    'orders-returns': '/orders/returns',
     'quotes': '/quotes',
     
     // Produits & Clients
@@ -250,7 +259,7 @@ function handleMenuAction(action) {
     const requiredPerms = actionPermissions[action];
     
     if (requiredPerms && !hasAnyPermission(requiredPerms)) {
-        console.warn('⛔ Permission refusée pour:', action);
+        console.warn('🔒 Permission refusée pour:', action);
         showToast('Vous n\'avez pas les permissions pour cette action', 'error');
         return;
     }
@@ -524,6 +533,7 @@ function showModal(title, content) {
 
 /**
  * Met à jour le menu Electron avec les permissions de l'utilisateur
+ * ✅ CORRECTION : Utiliser window.electron.updateMenuPermissions() correctement
  */
 async function updateElectronMenu() {
     if (!window.electron || !window.electron.isElectron) {
@@ -535,27 +545,25 @@ async function updateElectronMenu() {
     try {
         const permissionsData = await fetchUserPermissions();
         
-        if (permissionsData) {
-            // ✅ CORRECTION : Envoyer un objet structuré
-            window.electron.send('update-menu-permissions', {
-                permissions: permissionsData.permissions || [],
-                roles: permissionsData.roles || []
-            });
+        if (permissionsData && window.electron.updateMenuPermissions) {
+            // ✅ CORRECTION : Appeler correctement la fonction exposée
+            window.electron.updateMenuPermissions(
+                permissionsData.permissions || [],
+                permissionsData.roles || []
+            );
             console.log('✅ Menu Electron mis à jour');
         } else {
             // Envoyer une structure vide pour désactiver les menus protégés
-            window.electron.send('update-menu-permissions', {
-                permissions: [],
-                roles: []
-            });
+            if (window.electron.updateMenuPermissions) {
+                window.electron.updateMenuPermissions([], []);
+            }
             console.warn('⚠️ Menu Electron désactivé (pas de permissions)');
         }
     } catch (error) {
         console.error('❌ Erreur mise à jour menu:', error);
-        window.electron.send('update-menu-permissions', {
-            permissions: [],
-            roles: []
-        });
+        if (window.electron.updateMenuPermissions) {
+            window.electron.updateMenuPermissions([], []);
+        }
     }
 }
 
@@ -599,13 +607,13 @@ window.addEventListener('DOMContentLoaded', () => {
     updateElectronMenu();
 });
 
-// ✅ NOUVEAU : Rafraîchir le menu après connexion
+// Rafraîchir le menu après connexion
 window.addEventListener('user-logged-in', () => {
-    console.log('🔐 Utilisateur connecté, mise à jour du menu...');
+    console.log('🔓 Utilisateur connecté, mise à jour du menu...');
     updateElectronMenu();
 });
 
-// ✅ NOUVEAU : Détecter la navigation vers le dashboard (après connexion)
+// Détecter la navigation vers le dashboard (après connexion)
 let lastPathname = window.location.pathname;
 setInterval(() => {
     if (window.location.pathname !== lastPathname) {
@@ -613,13 +621,13 @@ setInterval(() => {
         
         // Si on navigue vers le dashboard (après connexion)
         if (lastPathname === '/dashboard') {
-            console.log('📍 Navigation vers dashboard détectée');
+            console.log('📄 Navigation vers dashboard détectée');
             setTimeout(() => updateElectronMenu(), 500);
         }
     }
 }, 1000);
 
-// ✅ NOUVEAU : Forcer la mise à jour périodique (toutes les 30 secondes)
+// Forcer la mise à jour périodique (toutes les 30 secondes)
 setInterval(() => {
     if (isAuthenticated) {
         console.log('🔄 Rafraîchissement périodique du menu...');
