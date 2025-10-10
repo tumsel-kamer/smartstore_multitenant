@@ -758,77 +758,85 @@ function setupIpcHandlers() {
   debugLog('\n=== CONFIGURATION DES GESTIONNAIRES IPC ===');
   
   // Handler pour les actions du menu
-  ipcMain.on('menu-action', (event, action) => {
-    debugLog(`Action menu reçue: ${action}`);
-    
-    if (mainWindow && mainWindow.webContents) {
-      mainWindow.webContents.send('menu-action', action);
-      debugLog(`Événement 'menu-action' avec l'action '${action}' envoyé à la fenêtre de rendu.`);
-    }
-  });
+    ipcMain.on('menu-action', (event, action) => {
+      debugLog(`Action menu reçue: ${action}`);
+      
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('menu-action', action);
+        debugLog(`Événement 'menu-action' avec l'action '${action}' envoyé à la fenêtre de rendu.`);
+      }
+    });
 
   // Écouteur pour mettre à jour le menu avec les permissions de l'utilisateur
     // ✅ CORRECTION MAJEURE : Handler qui accepte un objet {permissions, roles}
-  ipcMain.on('update-menu-permissions', (event, data) => {
-    debugLog('📥 Réception des permissions pour mise à jour du menu.');
-    debugLog(`Type de données reçues: ${typeof data}`);
-    debugLog(`Données brutes: ${JSON.stringify(data)}`);
+    // ✅ CORRECTION MAJEURE : Handler unifié qui accepte les deux formats
+    ipcMain.on('update-menu-permissions', (event, ...args) => {
+      debugLog('🔥 Réception des permissions pour mise à jour du menu.');
+      debugLog(`Nombre d'arguments: ${args.length}`);
+      debugLog(`Arguments: ${JSON.stringify(args)}`);
     
-    if (mainWindow) {
-      let permissions = [];
-      let roles = [];
+    if (!mainWindow) {
+      debugLog('❌ mainWindow est null, impossible de mettre à jour le menu', true);
+      return;
+    }
+
+    let permissions = [];
+    let roles = [];
+    
+        // Format 1 : Deux paramètres séparés (permissions, roles)
+    if (args.length === 2 && Array.isArray(args[0]) && Array.isArray(args[1])) {
+      permissions = args[0];
+      roles = args[1];
+      debugLog('✅ Format détecté : 2 paramètres séparés');
+    }
+
+        // Format 2 : Un objet {permissions, roles}
+    else if (args.length === 1 && args[0] && typeof args[0] === 'object') {
+      const data = args[0];
       
-      // Gérer différents formats de données
       if (Array.isArray(data)) {
-        // Si c'est un tableau simple (ancien format)
+        // Ancien format : tableau simple de permissions
         permissions = data;
         debugLog('⚠️ Format ancien détecté (tableau simple)');
-      } else if (data && typeof data === 'object') {
-        // Si c'est un objet (nouveau format)
+      } else {
+        // Nouveau format : objet structuré
         permissions = data.permissions || [];
         roles = data.roles || [];
-        debugLog('✅ Format nouveau détecté (objet structuré)');
+        debugLog('✅ Format détecté : objet structuré');
       }
-      
-      debugLog(`📋 Permissions extraites (${permissions.length}): ${permissions.join(', ') || 'Aucune'}`);
-      debugLog(`👥 Rôles extraits (${roles.length}): ${roles.join(', ') || 'Aucun'}`);
-      
-      // Créer le menu avec les permissions et rôles
+    }
+    // Format invalide
+    else {
+      debugLog('❌ Format invalide détecté', true);
+      debugLog(`Args reçus: ${JSON.stringify(args)}`, true);
+      return;
+    }
+
+    debugLog(`📋 Permissions extraites (${permissions.length}): ${permissions.slice(0, 5).join(', ')}${permissions.length > 5 ? '...' : ''}`);
+    debugLog(`👥 Rôles extraits (${roles.length}): ${roles.join(', ') || 'Aucun'}`);
+
+    // Créer le menu avec les permissions et rôles
+    try {
       const { createMenu } = require('./menu');
       createMenu(mainWindow, debugLog, permissions, roles);
       debugLog('✅ Menu mis à jour avec succès');
-    } else {
-      debugLog('❌ mainWindow est null, impossible de mettre à jour le menu', true);
+    } catch (error) {
+      debugLog(`❌ Erreur lors de la création du menu: ${error.message}`, true);
     }
   });
 
-  // ✅ NOUVEAU : Handler pour forcer le rafraîchissement depuis le frontend
+  // Handler pour forcer le rafraîchissement
   ipcMain.handle('refresh-menu', async () => {
-    try {
-      debugLog('🔄 Rafraîchissement manuel du menu demandé');
-      
-      // Le rafraîchissement sera fait depuis le frontend via update-menu-permissions
-      // On retourne juste un succès ici
-      debugLog('✅ Handler refresh-menu appelé');
-      return { success: true, message: 'Demande reçue. Envoyez les permissions via update-menu-permissions.' };
-    } catch (error) {
-      debugLog(`❌ Erreur refresh menu: ${error.message}`, true);
-      return { success: false, error: error.message };
-    }
+    debugLog('🔄 Rafraîchissement manuel du menu demandé');
+
+    // Le rafraîchissement sera fait depuis le frontend via update-menu-permissions
+    return { success: true, message: 'Demande reçue. Envoyez les permissions via update-menu-permissions.' };
   });
 
-  // ✅ NOUVEAU : Handler pour obtenir l'état actuel des permissions
+  // Handler pour obtenir l'état actuel
   ipcMain.handle('get-current-permissions', async () => {
-    try {
-      debugLog('🔍 Demande de l\'état actuel des permissions');
-      
-      // Ici on pourrait stocker les permissions dans une variable globale
-      // Pour l'instant, on retourne juste un succès
-      return { success: true };
-    } catch (error) {
-      debugLog(`❌ Erreur get-current-permissions: ${error.message}`, true);
-      return { success: false, error: error.message };
-    }
+    debugLog('📊 Demande de l\'état actuel des permissions');
+    return { success: true };
   });
  
   debugLog('Gestionnaires IPC configurés');
@@ -846,8 +854,6 @@ function createWindow() {
     if (fs.existsSync(potentialIconPath)) {
       windowIconPath = potentialIconPath;
       debugLog(`Icône de la fenêtre définie sur : ${windowIconPath}`);
-    } else {
-      debugLog(`Logo configuré (${potentialIconPath}) non trouvé. Utilisation de l'icône par défaut.`, true);
     }
   }
 
@@ -865,9 +871,6 @@ function createWindow() {
     });
 
     const loadingPath = path.join(__dirname, 'loading.html');
-    debugLog(`Chargement de: ${loadingPath}`);
-    debugLog(`loading.html existe: ${fs.existsSync(loadingPath)}`);
-
     mainWindow.loadFile(loadingPath).catch(err => {
       debugLog(`Erreur chargement loading.html: ${err.message}`, true);
       mainWindow.loadURL(`data:text/html,<html><body><h1>SmartStore - Chargement...</h1></body></html>`);
@@ -884,14 +887,27 @@ function createWindow() {
     });
     
     // ✅ Créer le menu initial avec permissions vides
+    const { createMenu } = require('./menu');
     createMenu(mainWindow, debugLog, [], []);
-    debugLog('Menu initial créé (désactivé par défaut)');
+    debugLog('📋 Menu initial créé (tous les items désactivés)');
     
-    debugLog('Fenêtre créée avec succès');
+    // ✅ AJOUT : Écouter les événements de navigation pour détecter le login
+    mainWindow.webContents.on('did-finish-load', () => {
+      const currentURL = mainWindow.webContents.getURL();
+      debugLog(`🌐 Page chargée: ${currentURL}`);
+      
+      // Si on est sur le dashboard, déclencher la mise à jour du menu
+      if (currentURL.includes('/dashboard')) {
+        debugLog('🎯 Dashboard détecté, déclenchement de la sync du menu');
+        // Envoyer un événement pour que menu-handler.js mette à jour
+        mainWindow.webContents.send('trigger-menu-sync');
+      }
+    });
+    
+    debugLog('✅ Fenêtre créée avec succès');
     
   } catch (err) {
     debugLog(`ERREUR création fenêtre: ${err.message}`, true);
-    debugLog(`Stack: ${err.stack}`, true);
     throw err;
   }
 }
