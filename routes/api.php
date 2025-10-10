@@ -2,7 +2,7 @@
 /**
  * Api route principale pour SmartStore
  * @author BANG NTEME Jean-Baptiste
- * @version 2.0.0
+ * @version 2.1.0
  */
 
 use Illuminate\Http\Request;
@@ -20,7 +20,8 @@ use App\Http\Controllers\{
     SaleController, 
     OrderReturnController,
     ProductController,
-    ProfileController
+    ProfileController,
+    Api\V1\MenuPermissionController
 };
 
 /*
@@ -139,6 +140,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware(['auth:sanctum'])->prefix('external')->name('external.')->group(function () {
         // External API routes that require token authentication
         Route::get('/user', fn(Request $request) => $request->user());
+
+        // Routes API v1
+        Route::prefix('v1')->group(function () {
+            
+            // Routes protégées par authentification
+            Route::middleware(['auth:sanctum'])->group(function () {
+                
+                // ✅ Route pour récupérer les permissions du menu
+                Route::get('/menu/permissions', [MenuPermissionController::class, 'index'])
+                    ->name('api.menu.permissions');
+                
+                // Route pour vérifier une permission spécifique
+                Route::post('/menu/check-permission', [MenuPermissionController::class, 'check'])
+                    ->name('api.menu.check-permission');
+            });  
+            // Autres routes API...
+        });
         // Add other external API routes here...
     });
 
