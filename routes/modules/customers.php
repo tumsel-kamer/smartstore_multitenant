@@ -20,6 +20,9 @@ Route::get('customers/import', [CustomerController::class, 'import'])->name('cus
 Route::post('customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
 Route::post('customers/export', [CustomerController::class, 'export'])->name('customers.export');
 
+// ✅ AJOUT DE LA ROUTE POUR LE TEMPLATE D'IMPORTATION
+Route::get('customers/download-template', [CustomerController::class, 'downloadTemplate'])->name('customers.download-template');
+
 // Customer Search/Stats Routes 
 Route::get('customers/search', [CustomerController::class, 'search'])->name('customers.search');
 Route::get('customers/quick-stats', [CustomerController::class, 'quickStats'])->name('customers.quickStats');
