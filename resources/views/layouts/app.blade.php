@@ -57,20 +57,8 @@
     @stack('scripts')
     
     {{-- Menu Handler Electron - Chargé uniquement si dans Electron --}}
-    <script>
-        // Charger le menu-handler seulement si on est dans Electron
-        if (window.isElectron) {
-            const script = document.createElement('script');
-            script.src = "{{ asset('js/menu-handler.js') }}";
-            script.onerror = function() {
-                console.error('❌ Impossible de charger menu-handler.js');
-                console.log('Vérifiez que le fichier existe dans public/js/menu-handler.js');
-            };
-            script.onload = function() {
-                console.log('✅ menu-handler.js chargé avec succès');
-            };
-            document.body.appendChild(script);
-        }
-    </script>
+    @auth
+       <script src="{{ asset('js/menu-handler.js') }}" defer></script>
+   @endauth
 </body>
 </html>
