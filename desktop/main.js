@@ -808,31 +808,10 @@ function setupIpcHandlers() {
     try {
       debugLog('🔄 Rafraîchissement manuel du menu demandé');
       
-      // Récupérer les permissions depuis Laravel
-      const fetch = require('node-fetch');
-      const response = await fetch('http://127.0.0.1:8000/api/v1/user/permissions', {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-          'Cookie': '' // Note: Les cookies doivent être gérés côté client
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      
-      const data = await response.json();
-      debugLog(`Permissions récupérées: ${JSON.stringify(data)}`);
-      
-      // Mettre à jour le menu
-      if (mainWindow) {
-        const { createMenu } = require('./menu');
-        createMenu(mainWindow, debugLog, data.permissions || [], data.roles || []);
-      }
-      
-      debugLog('✅ Menu rafraîchi avec succès');
-      return { success: true };
+      // Le rafraîchissement sera fait depuis le frontend via update-menu-permissions
+      // On retourne juste un succès ici
+      debugLog('✅ Handler refresh-menu appelé');
+      return { success: true, message: 'Demande reçue. Envoyez les permissions via update-menu-permissions.' };
     } catch (error) {
       debugLog(`❌ Erreur refresh menu: ${error.message}`, true);
       return { success: false, error: error.message };
@@ -905,69 +884,9 @@ function createWindow() {
       mainWindow = null;
     });
     
-    // Créer le menu initial avec des permissions vides (tout est désactivé par défaut)
-    // Il sera mis à jour dès que l'utilisateur sera connecté.
-    function createWindow() {
-      debugLog('\n=== CRÉATION DE LA FENÊTRE ===');
-      
-      const logoPathFromEnv = getEnvVariable('ACTIVE_STORE_LOGO');
-      let windowIconPath = path.join(__dirname, 'assets', 'icon.ico');
-
-      if (logoPathFromEnv) {
-        const potentialIconPath = path.join(laravelPath, 'public', logoPathFromEnv);
-        if (fs.existsSync(potentialIconPath)) {
-          windowIconPath = potentialIconPath;
-          debugLog(`Icône de la fenêtre définie sur : ${windowIconPath}`);
-        } else {
-          debugLog(`Logo configuré (${potentialIconPath}) non trouvé. Utilisation de l'icône par défaut.`, true);
-        }
-      }
-
-      try {
-        mainWindow = new BrowserWindow({
-          width: 1200,
-          height: 800,
-          show: false,
-          icon: windowIconPath,
-          webPreferences: {
-            nodeIntegration: false,
-            contextIsolation: true,
-            preload: path.join(__dirname, 'preload.js')
-          }
-        });
-
-        const loadingPath = path.join(__dirname, 'loading.html');
-        debugLog(`Chargement de: ${loadingPath}`);
-        debugLog(`loading.html existe: ${fs.existsSync(loadingPath)}`);
-
-        mainWindow.loadFile(loadingPath).catch(err => {
-          debugLog(`Erreur chargement loading.html: ${err.message}`, true);
-          mainWindow.loadURL(`data:text/html,<html><body><h1>SmartStore - Chargement...</h1></body></html>`);
-        });
-
-        mainWindow.once('ready-to-show', () => {
-          debugLog('Fenêtre prête à être affichée');
-          mainWindow.show();
-        });
-
-        mainWindow.on('closed', () => {
-          debugLog('Fenêtre fermée');
-          mainWindow = null;
-        });
-        
-        // ✅ CORRECTION : Créer le menu initial avec permissions vides ET passer les rôles
-        const { createMenu } = require('./menu');
-        createMenu(mainWindow, debugLog, [], []);
-        debugLog('Menu initial créé (désactivé par défaut)');
-        
-        debugLog('Fenêtre créée avec succès');
-        
-      } catch (err) {
-        debugLog(`ERREUR création fenêtre: ${err.message}`, true);
-        debugLog(`Stack: ${err.stack}`, true);
-        throw err;
-      }
-    }
+    // ✅ Créer le menu initial avec permissions vides
+    createMenu(mainWindow, debugLog, [], []);
+    debugLog('Menu initial créé (désactivé par défaut)');
     
     debugLog('Fenêtre créée avec succès');
     
