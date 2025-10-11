@@ -12,14 +12,12 @@ class UsersTableSeeder extends Seeder
 {
     public function run()
     {
+        $this->command->info('Seeding users...');
+
         if (!Schema::hasTable('users')) {
             $this->command->warn('La table users n\'existe pas.');
             return;
         }
-
-        // Vérifier les colonnes disponibles
-        $columns = Schema::getColumnListing('users');
-        $this->command->info('Colonnes disponibles dans users: ' . implode(', ', $columns));
 
         DB::table('users')->delete();
 
@@ -37,6 +35,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Siège social, Abidjan Plateau',
                 'status' => 'active',
                 'gender' => 'male',
+                'role' => 'super-admin',
             ],
             [
                 'name' => 'Admin Principal',
@@ -47,6 +46,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Plateau',
                 'status' => 'active',
                 'gender' => 'male',
+                'role' => 'admin',
             ],
             [
                 'name' => 'Vendeur Senior',
@@ -57,6 +57,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Cocody',
                 'status' => 'active',
                 'gender' => 'male',
+                'role' => 'vendeur',
             ],
             [
                 'name' => 'Caissier',
@@ -67,6 +68,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Marcory',
                 'status' => 'active',
                 'gender' => 'female',
+                'role' => 'caissier',
             ],
             [
                 'name' => 'Comptable',
@@ -77,35 +79,26 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Deux Plateaux',
                 'status' => 'active',
                 'gender' => 'female',
+                'role' => 'comptable',
             ],
         ];
 
+        $rolesExist = Schema::hasTable('roles');
+        if (!$rolesExist) {
+            $this->command->warn('Table `roles` not found. Cannot assign roles.');
+        }
+
         foreach ($users as $userData) {
-            // Filtrer les données selon les colonnes disponibles
-            $filteredData = array_filter($userData, function ($key) use ($columns) {
-                return in_array($key, $columns);
-            }, ARRAY_FILTER_USE_KEY);
-            
-            User::create($filteredData);
+            $roleName = $userData['role'];
+            unset($userData['role']);
+
+            $user = User::create($userData);
+
+            if ($rolesExist && $roleName) {
+                $user->assignRole($roleName);
+            }
         }
 
-        // Assigner les rôles après création (si le package spatie/laravel-permission est installé)
-        if (class_exists('Spatie\Permission\Models\Role')) {
-            $superAdmin = User::where('email', 'superadmin@smartstore.com')->first();
-            $admin = User::where('email', 'admin@smartstore.com')->first();
-            $vendeur = User::where('email', 'vendeur@smartstore.com')->first();
-            $caissier = User::where('email', 'caissier@smartstore.com')->first();
-            $comptable = User::where('email', 'comptable@smartstore.com')->first();
-
-            if ($superAdmin) $superAdmin->assignRole('super-admin');
-            if ($admin) $admin->assignRole('admin');
-            if ($vendeur) $vendeur->assignRole('vendeur');
-            if ($caissier) $caissier->assignRole('caissier');
-            if ($comptable) $comptable->assignRole('comptable');
-
-            $this->command->info('Utilisateurs créés avec rôles assignés.');
-        } else {
-            $this->command->info('5 utilisateurs créés (package spatie/laravel-permission non installé).');
-        }
+        $this->command->info('✓ ' . count($users) . ' users created and roles assigned.');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
+use Illuminate\Support\Facades\DB;
 
 class BulkAssignRoles extends Command
 {
@@ -79,32 +80,42 @@ class BulkAssignRoles extends Command
             return Command::FAILURE;
         }
 
-        $handle = fopen($filePath, 'r');
-        $successCount = 0;
-        $errorCount = 0;
+        DB::beginTransaction();
+        try {
+            $handle = fopen($filePath, 'r');
+            $successCount = 0;
+            $errorCount = 0;
 
-        while (($data = fgetcsv($handle)) !== FALSE) {
-            if (count($data) < 2) continue;
+            // Skip header row
+            fgetcsv($handle);
 
-            [$email, $roleName] = $data;
+            while (($data = fgetcsv($handle)) !== FALSE) {
+                if (count($data) < 2) continue;
 
-            $user = User::where('email', trim($email))->first();
-            $role = Role::where('name', trim($roleName))->first();
+                [$email, $roleName] = array_map('trim', $data);
 
-            if (!$user || !$role) {
-                $this->warn("Skipped: {$email} -> {$roleName}");
-                $errorCount++;
-                continue;
+                $user = User::where('email', $email)->first();
+                $role = Role::where('name', $roleName)->first();
+
+                if (!$user || !$role) {
+                    $this->warn("Skipped (user or role not found): {$email} -> {$roleName}");
+                    $errorCount++;
+                    continue;
+                }
+
+                $user->syncRoles([$role]); // syncRoles is safer than assignRole in a loop
+                $this->info("Assigned: {$email} -> {$roleName}");
+                $successCount++;
             }
 
-            $user->assignRole($role);
-            $this->info("Assigned: {$email} -> {$roleName}");
-            $successCount++;
+            fclose($handle);
+            DB::commit();
+            $this->info("Bulk assignment completed: {$successCount} successful, {$errorCount} failed.");
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            $this->error("An error occurred: " . $e->getMessage());
+            return Command::FAILURE;
         }
-
-        fclose($handle);
-
-        $this->info("Bulk assignment completed: {$successCount} successful, {$errorCount} failed.");
         return Command::SUCCESS;
     }
 
