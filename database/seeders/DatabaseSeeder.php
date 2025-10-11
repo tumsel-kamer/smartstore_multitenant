@@ -9,12 +9,13 @@ class DatabaseSeeder extends Seeder
     public function run()
     {
         $this->call([
-            // Core tables first
+            // 1. Rôles et Permissions (doit être le premier)
             RolesTableSeeder::class,
+            // 2. Utilisateurs (qui dépendent des rôles)
             UsersTableSeeder::class,
+            // 3. Le reste des données de base
+            CustomersTableSeeder::class,
             CategoriesTableSeeder::class,
-            CustomerGroupsTableSeeder::class,
-            CustomersTableSeeder::class, // Customers before customer documents
             CustomerDocumentsTableSeeder::class, // Add this line - depends on customers and users
             
             // Products BEFORE sales and quotes
@@ -26,19 +27,22 @@ class DatabaseSeeder extends Seeder
             // Sales
             SalesTableSeeder::class,
             SaleReturnsTableSeeder::class,
+
+            // Receivables
+            ReceivableTableSeeder::class,
+            ReceivableReminderTableSeeder::class,
             
             // Expenses
             ExpenseCategoriesTableSeeder::class,
             ExpensesTableSeeder::class,
             
-            // Roles & Permissions
-            RolesTableSeeder::class,
-            PermissionsTableSeeder::class,
-            
             // Banking
             BankAccountsTableSeeder::class,
             BankDepositsTableSeeder::class,
-            
+
+            // Orders
+            OrdersTableSeeder::class,
+
             // System tables
             ActivitiesTableSeeder::class,
             InventoryMovementsTableSeeder::class,

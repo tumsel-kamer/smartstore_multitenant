@@ -134,19 +134,24 @@ class OrderController extends Controller
         ]);
 
         try {
-            // Créer la commande avec les bons noms de colonnes
+            // Generate order number
+            $orderNumber = 'ORD-' . date('Ymd') . '-' . str_pad(Order::count() + 1, 4, '0', STR_PAD_LEFT);
+
+            // Create order with correct column names
             $order = Order::create([
                 'customer_id' => $validated['customer_id'],
+                'order_number' => $orderNumber,
                 'status' => OrderStatusEnum::PENDING,
                 'payment_status' => 'pending',
                 'payment_method' => $validated['payment_method'] ?? null,
                 'shipping_address' => $validated['shipping_address'] ?? null,
                 'notes' => $validated['notes'] ?? null,
-                'subtotal_amount' => 0,
-                'tax_rate' => 0,
+                'total_amount' => 0,        // Will be calculated from items
                 'tax_amount' => 0,
-                'shipping_cost' => 0,
-                'total_amount' => 0,
+                'discount_amount' => 0,
+                'shipping_amount' => 0,
+                'grand_total' => 0,         // Will be calculated
+                'order_date' => now(),
             ]);
 
             Log::info('Commande créée: ' . $order->order_number);
@@ -166,6 +171,176 @@ class OrderController extends Controller
     }
 
     /**
+    * Ajoute un produit à une commande existante.
+    */
+    public function addToOrder(Request $request, Order $order): RedirectResponse
+    {
+        // Empêcher l'ajout de produits aux commandes déjà livrées ou annulées
+        if (in_array($order->status, [OrderStatusEnum::DELIVERED, OrderStatusEnum::CANCELLED])) {
+            return redirect()
+                ->route('orders.show', $order)
+                ->with('error', 'Impossible d\'ajouter des produits à cette commande.');
+        }
+
+        $validated = $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'quantity' => 'required|integer|min:1',
+        ]);
+
+        try {
+            // Utiliser la méthode factory pour la création automatique
+            $orderItem = \App\Models\OrderItem::createWithAutoPrice([
+                'order_id' => $order->id,
+                'product_id' => $validated['product_id'],
+                'quantity' => $validated['quantity'],
+            ]);
+
+            // Recalculer les totaux de la commande
+            $this->calculateOrderTotals($order);
+
+            Log::info('Produit ajouté à la commande: ' . $order->order_number . ', Produit ID: ' . $validated['product_id']);
+
+            return redirect()
+                ->route('orders.edit', $order)
+                ->with('success', 'Produit ajouté avec succès !');
+
+        } catch (\Exception $e) {
+            Log::error('OrderController@addToOrder: ' . $e->getMessage());
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Erreur lors de l\'ajout du produit : ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Recalcule les totaux d'une commande.
+     */
+    private function recalculateOrderTotals(Order $order): void
+    {
+        try {
+            Log::info('Starting recalculateOrderTotals for order: ' . $order->order_number);
+
+            // Recharger les items avec les prix
+            $order->load('items');
+            
+            // Calculer le total (subtotal dans votre structure)
+            $totalAmount = $order->items->sum('total_price');
+            
+            Log::info('Subtotal calculated: ' . $totalAmount);
+            
+            // Calculer la taxe (19.25%)
+            $taxRate = 19.25;
+            $taxAmount = ($totalAmount * $taxRate) / 100;
+            
+            // CALCUL DES FRAIS DE LIVRAISON
+            $shippingAmount = 0;
+            $freeShippingThreshold = 100000;
+            
+            if ($totalAmount >= $freeShippingThreshold) {
+                $shippingAmount = 0;
+                Log::info('Free shipping applied - order above threshold');
+            } else {
+                $defaultShippingCost = 5000;
+                $shippingAmount = $defaultShippingCost;
+                
+                if ($order->shipping_address) {
+                    $lowerAddress = strtolower($order->shipping_address);
+                    
+                    if (str_contains($lowerAddress, 'yaoundé')) {
+                        $shippingAmount = 3000;
+                        Log::info('Yaoundé shipping: 3000 FCFA');
+                    } elseif (str_contains($lowerAddress, 'douala')) {
+                        $shippingAmount = 4000; 
+                        Log::info('Douala shipping: 4000 FCFA');
+                    } else {
+                        Log::info('Default shipping: 5000 FCFA');
+                    }
+                }
+            }
+            
+            Log::info('Shipping cost determined: ' . $shippingAmount);
+            
+            // Récupérer les remises existantes ou utiliser 0
+            $discountAmount = $order->discount_amount ?? 0;
+            
+            // Calculer le grand total (total général)
+            $grandTotal = $totalAmount + $taxAmount + $shippingAmount - $discountAmount;
+            
+            Log::info('Final calculation - Subtotal: ' . $totalAmount . ', Tax: ' . $taxAmount . ', Shipping: ' . $shippingAmount . ', Grand Total: ' . $grandTotal);
+            
+            // Mettre à jour la commande
+            $order->update([
+                'total_amount' => $totalAmount,
+                'tax_amount' => $taxAmount,
+                'shipping_amount' => $shippingAmount,
+                'discount_amount' => $discountAmount,
+                'grand_total' => $grandTotal,
+            ]);
+            
+            Log::info('Order totals updated successfully');
+            
+        } catch (\Exception $e) {
+            Log::error('ERROR in calculateOrderTotals: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+            throw $e;
+        }
+    }
+
+    /**
+     * Calcule les frais de livraison en fonction de règles définies.
+     */
+    private function calculateShippingCost(Order $order, float $subtotal): float
+    {
+        // RÈGLE 1: Livraison gratuite au-dessus d'un certain montant
+        $freeShippingThreshold = 100000; // 100,000 FCFA
+        if ($subtotal >= $freeShippingThreshold) {
+            return 0;
+        }
+        
+        // RÈGLE 2: Frais fixes par défaut
+        $defaultShippingCost = 5000; // 5,000 FCFA par défaut
+        
+        // RÈGLE 3: Vérifier si le client a une adresse de livraison spécifique
+        // et ajuster les frais en conséquence
+        if ($order->shipping_address) {
+            // Exemple: Frais supplémentaires pour les zones éloignées
+            if (str_contains(strtolower($order->shipping_address), 'yaoundé')) {
+                return 3000; // 3,000 FCFA pour Yaoundé
+            }
+            if (str_contains(strtolower($order->shipping_address), 'douala')) {
+                return 4000; // 4,000 FCFA pour Douala
+            }
+        }
+        
+        // RÈGLE 4: Frais basés sur le poids total (si vous avez des données de poids)
+        $totalWeight = $this->calculateOrderWeight($order);
+        if ($totalWeight > 10) { // Plus de 10kg
+            return 7500; // 7,500 FCFA pour les colis lourds
+        }
+        
+        return $defaultShippingCost;
+    }
+
+    /**
+     * Calcule le poids total de la commande (si vous avez des données de poids produits).
+     */
+    private function calculateOrderWeight(Order $order): float
+    {
+        $totalWeight = 0;
+        
+        foreach ($order->items as $item) {
+            // Si vos produits ont un champ 'weight', utilisez-le
+            // Sinon, utilisez une estimation basée sur la quantité
+            $productWeight = $item->product->weight ?? 1; // 1kg par défaut
+            $totalWeight += $productWeight * $item->quantity;
+        }
+        
+        return $totalWeight;
+    }
+
+    /**
      * Met à jour une commande existante.
      */
     public function update(Request $request, Order $order): RedirectResponse
@@ -181,12 +356,16 @@ class OrderController extends Controller
             'payment_method' => 'nullable|string|in:cash,card,transfer,mobile_money',
             'payment_status' => 'required|string|in:pending,partial,paid,refunded',
             'shipping_address' => 'nullable|string|max:500',
-            'shipping_cost' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:1000',
         ]);
 
         try {
             $order->update($validated);
+            
+            // RECALCULER LES FRAIS DE LIVRAISON si l'adresse a changé
+            if ($order->wasChanged('shipping_address')) {
+                $this->calculateOrderTotals($order);
+            }
 
             return redirect()
                 ->route('orders.show', $order)
@@ -200,8 +379,7 @@ class OrderController extends Controller
                 ->withInput()
                 ->with('error', 'Erreur lors de la mise à jour : ' . $e->getMessage());
         }
-    }
-
+    }       
     /**
      * Met à jour le statut d'une commande.
      */

@@ -16,8 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 class Customer extends Model
 {
-    use HasFactory, SoftDeletes;
-    use HasFactory, Notifiable;
+    use HasFactory, SoftDeletes, Notifiable;
 
     protected $fillable = [
         'customer_code',
@@ -55,22 +54,10 @@ class Customer extends Model
         'status' => CustomerStatus::class,
     ];
 
-     /**
-     * Relation avec le groupe de clients
-     */
-    public function group(): BelongsTo
-    {
-        return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
-    }
-
-    /**
-     * Relation avec les contacts du client
-     */
-    public function contacts(): HasMany
-    {
-        return $this->hasMany(CustomerContact::class);
-    }
-
+    // =====================================================
+    // BOOT METHOD
+    // =====================================================
+    
     protected static function boot()
     {
         parent::boot();
@@ -81,7 +68,7 @@ class Customer extends Model
                 $customer->customer_code = static::generateCustomerCode();
             }
             
-            // CORRECTION CRITIQUE: Auto-remplir le champ 'name'
+            // Auto-remplir le champ 'name'
             if (empty($customer->name)) {
                 if ($customer->type === 'company') {
                     $customer->name = $customer->company_name;
@@ -103,12 +90,67 @@ class Customer extends Model
         });
     }
 
+    // =====================================================
+    // RELATIONS
+    // =====================================================
+
+    /**
+     * Relation avec le groupe de clients
+     */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
+    }
+
+    /**
+     * Relation avec les contacts du client
+     */
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(CustomerContact::class);
+    }
+
+    /**
+     * Obtient le contact principal du client
+     */
+    public function primaryContact(): HasOne
+    {
+        return $this->hasOne(CustomerContact::class)->where('is_primary', true);
+    }
+
     /**
      * Relation avec les interactions du client
      */
     public function interactions(): HasMany
     {
         return $this->hasMany(CustomerInteraction::class);
+    }
+
+    /**
+     * Relation for the latest interaction.
+     */
+    public function lastInteraction(): HasOne
+    {
+        return $this->hasOne(CustomerInteraction::class)->latestOfMany('interaction_date');
+    }
+
+    /**
+     * Relation for interactions that have a pending follow-up.
+     */
+    public function pendingFollowUpsRelation(): HasMany
+    {
+        return $this->hasMany(CustomerInteraction::class)
+                   ->where('follow_up_date', '<=', now())
+                   ->where('status', 'pending');
+    }
+
+    /**
+     * Relation for recent interactions (used for exists check).
+     */
+    public function recentActivityRelation($days = 30): HasMany
+    {
+        return $this->hasMany(CustomerInteraction::class)
+                   ->where('interaction_date', '>=', now()->subDays($days));
     }
 
     /**
@@ -128,6 +170,34 @@ class Customer extends Model
     }
 
     /**
+     * Relation avec les ventes
+     */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class);
+    }
+
+    /**
+     * Relation avec les crédits
+     */
+    public function credits(): HasMany
+    {
+        return $this->hasMany(Credit::class);
+    }
+
+    /**
+     * Relation avec l'utilisateur assigné
+     */
+    public function assignedTo(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    // =====================================================
+    // RELATIONS CRÉANCES
+    // =====================================================
+
+    /**
      * Relation avec les créances
      */
     public function receivables(): HasMany
@@ -136,52 +206,202 @@ class Customer extends Model
     }
 
     /**
-     * Montant total des créances non payées
+     * Créances en attente
      */
-    public function getTotalReceivablesAttribute(): float
+    public function pendingReceivables(): HasMany
+    {
+        return $this->hasMany(Receivable::class)->where('status', 'pending');
+    }
+
+    /**
+     * Créances en retard
+     */
+    public function overdueReceivables(): HasMany
+    {
+        return $this->hasMany(Receivable::class)->where('status', 'overdue');
+    }
+
+    // =====================================================
+    // ACCESSEURS (GETTERS)
+    // =====================================================
+
+    /**
+     * Nom complet du client
+     */
+    public function getFullNameAttribute(): string
+    {
+        if ($this->type === 'company') {
+            return $this->company_name ?? '';
+        }
+        return trim(($this->first_name ?? '') . ' ' . ($this->last_name ?? ''));
+    }
+
+    /**
+     * Nom d'affichage
+     */
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->full_name ?: $this->email;
+    }
+
+    /**
+     * Badge de statut
+     */
+    public function getStatusBadgeAttribute(): string
+    {
+        $badges = [
+            'active' => 'bg-success',
+            'inactive' => 'bg-warning', 
+            'blocked' => 'bg-danger'
+        ];
+
+        return $badges[(string) $this->status->value] ?? 'bg-secondary';
+    }
+
+    /**
+     * Adresse complète formatée
+     */
+    public function getFullAddressAttribute(): string
+    {
+        $parts = array_filter([
+            $this->address,
+            $this->postal_code . ' ' . $this->city,
+            $this->country
+        ]);
+
+        return implode(', ', $parts);
+    }
+
+    /**
+     * Crédit disponible
+     */
+    public function getAvailableCreditAttribute(): float
+    {
+        if (!$this->credit_limit) {
+            return PHP_FLOAT_MAX;
+        }
+
+        return max(0, $this->credit_limit - $this->total_outstanding_receivables);
+    }
+
+    /**
+     * Total des créances impayées
+     */
+    public function getTotalOutstandingReceivablesAttribute(): float
     {
         return $this->receivables()
-            ->where('status', '!=', 'paid')
-            ->where('status', '!=', 'cancelled')
+            ->whereIn('status', ['pending', 'partial', 'overdue'])
             ->sum('remaining_amount');
     }
 
-   /**
-     * Obtient le contact principal du client
+    /**
+     * Montant total des créances non payées (alias)
      */
-    public function primaryContact(): HasOne
+    public function getTotalReceivablesAttribute(): float
     {
-        return $this->hasOne(CustomerContact::class)->where('is_primary', true);
+        return $this->total_outstanding_receivables;
     }
 
     /**
-     * Relation for the latest interaction.
-     * Enables eager loading: ->with('lastInteraction')
+     * Pourcentage de crédit utilisé
      */
-    public function lastInteraction(): HasOne
+    public function getCreditUsagePercentageAttribute(): float
     {
-        return $this->hasOne(CustomerInteraction::class)->latestOfMany('interaction_date');
+        if (!$this->credit_limit || $this->credit_limit == 0) {
+            return 0;
+        }
+
+        return round(($this->total_outstanding_receivables / $this->credit_limit) * 100, 2);
     }
 
     /**
-     * Relation for interactions that have a pending follow-up.
-     * Enables eager loading counts: ->withCount('pendingFollowUpsRelation')
+     * Chiffre d'affaires total du client
      */
-    public function pendingFollowUpsRelation(): HasMany
+    public function getTotalRevenueAttribute()
     {
-        return $this->hasMany(CustomerInteraction::class)
-                   ->where('follow_up_date', '<=', now())
-                   ->where('status', 'pending');
+        // Use the eager-loaded value if it exists, otherwise query it.
+        if (array_key_exists('total_revenue', $this->attributes)) {
+            return $this->attributes['total_revenue'] ?? 0;
+        }
+        return $this->sales()->sum('total_amount') ?? 0;
     }
 
     /**
-     * Relation for recent interactions (used for exists check).
-     * Enables eager loading checks: ->withExists('recentActivityRelation as has_recent_activity')
+     * Nombre total de commandes
      */
-    public function recentActivityRelation($days = 30): HasMany
+    public function getTotalOrdersAttribute()
     {
-        return $this->hasMany(CustomerInteraction::class)
-                   ->where('interaction_date', '>=', now()->subDays($days));
+        if (array_key_exists('orders_count', $this->attributes)) {
+            return $this->attributes['orders_count'];
+        }
+        return $this->orders()->count();
+    }
+
+    /**
+     * Nombre total d'interactions
+     */
+    public function getTotalInteractionsAttribute()
+    {
+        if (array_key_exists('interactions_count', $this->attributes)) {
+            return $this->attributes['interactions_count'];
+        }
+        return $this->interactions()->count();
+    }
+
+    /**
+     * Nombre total de documents
+     */
+    public function getTotalDocumentsAttribute()
+    {
+        if (array_key_exists('documents_count', $this->attributes)) {
+            return $this->attributes['documents_count'];
+        }
+        return $this->documents()->count();
+    }
+
+    /**
+     * Statistiques du client
+     */
+    public function getStatsAttribute(): array
+    {
+        return [
+            'total_orders' => $this->total_orders,
+            'total_revenue' => $this->total_revenue,
+            'total_interactions' => $this->total_interactions,
+            'total_documents' => $this->total_documents,
+            'last_interaction' => $this->lastInteraction?->interaction_date,
+            'pending_follow_ups' => $this->pendingFollowUps()->count(),
+            'has_recent_activity' => $this->hasRecentActivity()
+        ];
+    }
+
+    // =====================================================
+    // MÉTHODES MÉTIER
+    // =====================================================
+
+    /**
+     * Vérifie si le client a des créances en retard
+     */
+    public function hasOverdueReceivables(): bool
+    {
+        return $this->overdueReceivables()->exists();
+    }
+
+    /**
+     * Vérifie si le client peut effectuer de nouveaux achats à crédit
+     */
+    public function canBuyOnCredit(): bool
+    {
+        // Si pas de limite de crédit définie, autoriser
+        if (!$this->credit_limit) {
+            return true;
+        }
+
+        // Calculer le crédit utilisé
+        $creditUsed = $this->total_outstanding_receivables;
+
+        // Vérifier si sous la limite
+        return $creditUsed < $this->credit_limit;
     }
 
     /**
@@ -221,71 +441,129 @@ class Customer extends Model
     }
 
     /**
-     * Calcule le chiffre d'affaires total du client
+     * Vérifie l'activité récente
      */
-    public function getTotalRevenueAttribute()
+    public function hasRecentActivity($days = 30): bool
     {
-        // Use the eager-loaded value if it exists, otherwise query it.
-        if (array_key_exists('total_revenue', $this->attributes)) {
-            return $this->attributes['total_revenue'] ?? 0;
-        }
-        return $this->sales()->sum('total_amount') ?? 0;
+        return $this->interactions()
+            ->where('interaction_date', '>=', now()->subDays($days))
+            ->exists();
     }
 
     /**
-     * Calcule le nombre total de commandes
+     * Ajouter une interaction
      */
-    public function getTotalOrdersAttribute()
+    public function addInteraction($type, $subject, $description, $userId)
     {
-        // Use the eager-loaded value if it exists, otherwise query it.
-        if (array_key_exists('orders_count', $this->attributes)) {
-            return $this->attributes['orders_count'];
-        }
-        return $this->orders()->count();
+        return $this->interactions()->create([
+            'type' => $type,
+            'subject' => $subject,
+            'description' => $description,
+            'user_id' => $userId,
+            'interaction_date' => now(),
+            'status' => 'completed'
+        ]);
     }
 
     /**
-     * Calcule le nombre total d'interactions
+     * Mettre à jour le solde
      */
-    public function getTotalInteractionsAttribute()
+    public function updateBalance($amount)
     {
-        // Use the eager-loaded value if it exists, otherwise query it.
-        if (array_key_exists('interactions_count', $this->attributes)) {
-            return $this->attributes['interactions_count'];
-        }
-        return $this->interactions()->count();
+        $this->current_balance += $amount;
+        $this->save();
     }
 
     /**
-     * Calcule le nombre total de documents
+     * Synchronise les contacts du client
      */
-    public function getTotalDocumentsAttribute()
+    public function syncContacts(array $contactsData): void
     {
-        // Use the eager-loaded value if it exists, otherwise query it.
-        if (array_key_exists('documents_count', $this->attributes)) {
-            return $this->attributes['documents_count'];
+        $existingContacts = $this->contacts()->get()->keyBy('id');
+        $newContactIds = collect($contactsData)->pluck('id')->filter()->all();
+
+        // Supprimer les contacts qui ne sont plus présents
+        $idsToDelete = $existingContacts->keys()->diff($newContactIds);
+        if ($idsToDelete->isNotEmpty()) {
+            $this->contacts()->whereIn('id', $idsToDelete->all())->delete();
         }
-        return $this->documents()->count();
+
+        // Mettre à jour ou créer les contacts
+        foreach ($contactsData as $contactData) {
+            $contactId = $contactData['id'] ?? null;
+
+            if ($contactId && ($contact = $existingContacts->get($contactId))) {
+                $contact->update($contactData);
+            } else {
+                $this->contacts()->create($contactData);
+            }
+        }
+    }
+
+    // =====================================================
+    // SCOPES
+    // =====================================================
+
+    /**
+     * Scope pour les clients actifs
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', CustomerStatus::ACTIVE);
     }
 
     /**
-     * Obtient les statistiques du client
+     * Scope pour filtrer par statut
      */
-    public function getStatsAttribute()
+    public function scopeWithStatus($query, $status)
     {
-        return [
-            'total_orders' => $this->total_orders,
-            'total_revenue' => $this->total_revenue,
-            'total_interactions' => $this->total_interactions,
-            'total_documents' => $this->total_documents,
-            'last_interaction' => $this->last_interaction?->interaction_date,
-            'pending_follow_ups' => $this->pendingFollowUps()->count(),
-            'has_recent_activity' => $this->hasRecentActivity()
-        ];
+        if (is_string($status)) {
+            $status = CustomerStatus::from($status);
+        }
+        return $query->where('status', $status);
     }
 
-   
-   /**
+    /**
+     * Scope pour filtrer par type
+     */
+    public function scopeOfType($query, $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    /**
+     * Scope pour les particuliers
+     */
+    public function scopeIndividuals($query)
+    {
+        return $query->where('type', 'individual');
+    }
+
+    /**
+     * Scope pour les entreprises
+     */
+    public function scopeCompanies($query)
+    {
+        return $query->where('type', 'company');
+    }
+
+    /**
+     * Scope pour les clients avec crédit
+     */
+    public function scopeWithCredit($query)
+    {
+        return $query->where('credit_limit', '>', 0);
+    }
+
+    /**
+     * Scope pour les clients avec solde
+     */
+    public function scopeWithBalance($query, $minBalance = 0)
+    {
+        return $query->where('current_balance', '>', $minBalance);
+    }
+
+    /**
      * Scope pour filtrer par groupe
      */
     public function scopeInGroup($query, $groupId)
@@ -305,105 +583,26 @@ class Customer extends Model
     }
 
     /**
-     * Formate l'adresse complète
+     * Scope pour les clients avec créances
      */
-    public function getFullAddressAttribute()
+    public function scopeWithReceivables($query)
     {
-        $parts = array_filter([
-            $this->address,
-            $this->postal_code . ' ' . $this->city,
-            $this->country
-        ]);
-
-        return implode(', ', $parts);
-    }
-
-    
-    // Relations
-   public function assignedTo()
-    {
-        return $this->belongsTo(User::class, 'assigned_to');
-    }
-
-   // Accesseurs
-    public function getFullNameAttribute()
-    {
-        if ($this->type === 'company') {
-            return $this->company_name;
-        }
-        return trim($this->first_name . ' ' . $this->last_name);
-    }
-
-    public function getDisplayNameAttribute()
-    {
-        return $this->full_name ?: $this->email;
-    }
-
-    public function getStatusBadgeAttribute()
-    {
-        $badges = [
-            'active' => 'bg-success',
-            'inactive' => 'bg-warning', 
-            'blocked' => 'bg-danger'
-        ];
-
-        return $badges[(string) $this->status->value] ?? 'bg-secondary';
-    }
-
-    public function getAvailableCreditAttribute()
-    {
-        return $this->credit_limit - $this->current_balance;
-    }
-
-    // Scopes corrigés
-    public function scopeActive($query)
-    {
-        return $query->where('status', CustomerStatus::ACTIVE);
+        return $query->whereHas('receivables');
     }
 
     /**
-     * Scope a query to only include customers with a given status.
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder  $query
-     * @param  string|CustomerStatus  $status
-     * @return \Illuminate\Database\Eloquent\Builder
+     * Scope pour les clients avec créances en retard
      */
-    public function scopeWithStatus($query, $status)
+    public function scopeWithOverdueReceivables($query)
     {
-        // Convertir en enum si c'est une string, sinon utiliser tel quel
-        if (is_string($status)) {
-            $status = CustomerStatus::from($status);
-        }
-        return $query->where('status', $status);
+        return $query->whereHas('receivables', function($q) {
+            $q->where('status', 'overdue');
+        });
     }
 
     /**
-     * Scope a query to only include customers of a given type.
-     *
-     * @param  \Illuminate\Database\Eloquent\Builder  $query
-     * @param  string  $type
-     * @return \Illuminate\Database\Eloquent\Builder
+     * Scope pour rechercher
      */
-    public function scopeOfType($query, $type)
-    {
-        return $query->where('type', $type);
-    }
-
-    public function scopeIndividuals($query)
-    {
-        return $query->where('type', 'individual');
-    }
-
-    public function scopeCompanies($query)
-    {
-        return $query->where('type', 'company');
-    }
-
-    public function scopeWithCredit($query)
-    {
-        return $query->where('credit_limit', '>', 0);
-    }
-
     public function scopeSearch($query, $term)
     {
         return $query->where(function ($q) use ($term) {
@@ -416,8 +615,14 @@ class Customer extends Model
         });
     }
 
-    // Méthodes statiques
-    public static function generateCustomerCode()
+    // =====================================================
+    // MÉTHODES STATIQUES
+    // =====================================================
+
+    /**
+     * Générer un code client unique
+     */
+    public static function generateCustomerCode(): string
     {
         $prefix = 'CLI';
         $lastCustomer = static::withTrashed()
@@ -435,86 +640,8 @@ class Customer extends Model
         return $prefix . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
     }
 
-    // Méthodes d'instance
-    public function addInteraction($type, $subject, $description, $userId)
-    {
-        return $this->interactions()->create([
-            'type' => $type,
-            'subject' => $subject,
-            'description' => $description,
-            'user_id' => $userId,
-            'interaction_date' => now(),
-            'status' => 'completed'
-        ]);
-    }
-
-    public function updateBalance($amount)
-    {
-        $this->current_balance += $amount;
-        $this->save();
-    }
-
-    public function sales()
-    {
-        return $this->hasMany(Sale::class);
-    }
-
-    // AJOUT: Scope pour les clients avec solde
-    public function scopeWithBalance($query, $minBalance = 0)
-    {
-        return $query->where('current_balance', '>', $minBalance);
-    }
-
-    // CORRECTION: Méthode pour vérifier l'activité récente
-    public function hasRecentActivity($days = 30)
-    {
-        return $this->interactions()
-            ->where('interaction_date', '>=', now()->subDays($days))
-            ->exists();
-    }
-    public function credits()
-    {
-        return $this->hasMany(Credit::class);
-    }
-
     /**
-     * Synchronize contacts for the customer.
-     *
-     * @param array $contactsData
-     * @return void
-     */
-    public function syncContacts(array $contactsData): void
-    {
-        $existingContacts = $this->contacts()->get()->keyBy('id');
-        $newContactIds = collect($contactsData)->pluck('id')->filter()->all(); // Using ->all() to get a plain array
-
-        // Delete contacts that are no longer present
-        $idsToDelete = $existingContacts->keys()->diff($newContactIds);
-        if ($idsToDelete->isNotEmpty()) {
-            // Note: `delete()` will not trigger model events on the contacts.
-            // If `deleting` events are needed, you must loop and delete.
-            $this->contacts()->whereIn('id', $idsToDelete->all())->delete();
-        }
-
-        // Update or create contacts
-        foreach ($contactsData as $contactData) {
-            $contactId = $contactData['id'] ?? null;
-
-            if ($contactId && ($contact = $existingContacts->get($contactId))) {
-                // Update existing contact
-                $contact->update($contactData);
-            } else {
-                // Create new contact
-                $this->contacts()->create($contactData);
-            }
-        }
-    }
-
-    /**
-     * Create a new customer with its relations.
-     *
-     * @param array $data
-     * @return static
+     * Créer un nouveau client avec ses relations
      */
     public static function createWithRelations(array $data): self
     {
@@ -535,15 +662,11 @@ class Customer extends Model
     }
 
     /**
-     * Met à jour le client avec ses relations.
-     *
-     * @param array $data
-     * @return self
+     * Mettre à jour le client avec ses relations
      */
     public function updateWithRelations(array $data): self
     {
-        /** @var self $customer */
-        $customer = DB::transaction(function () use ($data): self {
+        return DB::transaction(function () use ($data): self {
             $contacts = $data['contacts'] ?? null;
             unset($data['contacts']);
 
@@ -555,9 +678,7 @@ class Customer extends Model
 
             event(new CustomerUpdated($this));
 
-            return $this; // ✅ Ici, $this est bien une instance de Customer
+            return $this;
         });
-
-        return $customer;
     }
 }

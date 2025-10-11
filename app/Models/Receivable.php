@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Carbon\Carbon;
-use App\Models\ReceivablePayment; // Import the ReceivablePayment model
+use App\Models\ReceivableReminder;
 
 class Receivable extends Model
 {
@@ -45,7 +45,18 @@ class Receivable extends Model
     ];
 
     /**
-     * Boot method pour générer automatiquement la référence
+     * Statuts disponibles
+     */
+    public const STATUSES = [
+        'pending' => 'En attente',
+        'partial' => 'Partiellement payée',
+        'paid' => 'Payée',
+        'overdue' => 'En retard',
+        'cancelled' => 'Annulée',
+    ];
+
+    /**
+     * Boot method
      */
     protected static function boot()
     {
@@ -56,26 +67,21 @@ class Receivable extends Model
                 $receivable->reference = static::generateReference();
             }
             
-            // Calculer le montant restant
             $receivable->remaining_amount = $receivable->total_amount - ($receivable->paid_amount ?? 0);
             
-            // Définir le statut initial
             if (empty($receivable->status)) {
                 $receivable->status = 'pending';
             }
         });
 
         static::updating(function ($receivable) {
-            // Recalculer le montant restant
             $receivable->remaining_amount = $receivable->total_amount - $receivable->paid_amount;
-            
-            // Mettre à jour le statut automatiquement
             $receivable->updateStatus();
         });
     }
 
     /**
-     * Générer une référence unique
+     * Génération de référence unique
      */
     public static function generateReference(): string
     {
@@ -90,12 +96,12 @@ class Receivable extends Model
     }
 
     /**
-     * Mettre à jour le statut automatiquement
+     * Mise à jour automatique du statut
      */
     public function updateStatus(): void
     {
         if ($this->status === 'cancelled') {
-            return; // Ne pas modifier si annulé
+            return;
         }
 
         if ($this->remaining_amount <= 0) {
@@ -111,7 +117,7 @@ class Receivable extends Model
     }
 
     /**
-     * Vérifier si la créance est en retard
+     * Vérifications
      */
     public function isOverdue(): bool
     {
@@ -120,28 +126,55 @@ class Receivable extends Model
             && $this->due_date < now();
     }
 
+    public function canBeCancelled(): bool
+    {
+        return $this->paid_amount == 0 && $this->status !== 'paid';
+    }
+
+    public function canReceivePayment(): bool
+    {
+        return $this->status !== 'paid' && $this->status !== 'cancelled';
+    }
+
     /**
-     * Nombre de jours de retard
+     * Attributs calculés
      */
     public function getDaysOverdueAttribute(): int
     {
         if (!$this->isOverdue()) {
             return 0;
         }
-
         return now()->diffInDays($this->due_date);
     }
 
-    /**
-     * Pourcentage payé
-     */
     public function getPaymentPercentageAttribute(): float
     {
         if ($this->total_amount == 0) {
             return 0;
         }
-
         return round(($this->paid_amount / $this->total_amount) * 100, 2);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    public function getStatusColorAttribute(): string
+    {
+        return match($this->status) {
+            'paid' => 'success',
+            'partial' => 'info',
+            'pending' => 'warning',
+            'overdue' => 'danger',
+            'cancelled' => 'secondary',
+            default => 'secondary',
+        };
+    }
+
+    public function getDaysUntilDueAttribute(): int
+    {
+        return now()->diffInDays($this->due_date, false);
     }
 
     /**
@@ -160,6 +193,11 @@ class Receivable extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(ReceivablePayment::class);
+    }
+
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(ReceivableReminder::class);
     }
 
     public function creator(): BelongsTo
@@ -209,17 +247,55 @@ class Receivable extends Model
                      ->whereMonth('due_date', now()->month);
     }
 
+    public function scopeDueSoon($query, int $days = 7)
+    {
+        return $query->whereBetween('due_date', [
+            now(),
+            now()->addDays($days)
+        ])->where('status', '!=', 'paid');
+    }
+
     /**
      * Ajouter un paiement
      */
     public function addPayment(array $data): ReceivablePayment
     {
+        if (!$this->canReceivePayment()) {
+            throw new \Exception('Cette créance ne peut plus recevoir de paiement.');
+        }
+
+        if ($data['amount'] > $this->remaining_amount) {
+            throw new \Exception('Le montant du paiement dépasse le montant restant dû.');
+        }
+
         $payment = $this->payments()->create($data);
         
-        // Mettre à jour le montant payé
         $this->paid_amount += $payment->amount;
         $this->save();
         
         return $payment;
+    }
+
+    /**
+     * Envoyer un rappel
+     */
+    public function sendReminder(string $type, ?string $message = null): ReceivableReminder
+    {
+        return $this->reminders()->create([
+            'type' => $type,
+            'sent_date' => now(),
+            'message' => $message ?? $this->getDefaultReminderMessage(),
+            'status' => 'sent',
+            'sent_by' => auth()->id(),
+        ]);
+    }
+
+    /**
+     * Message de rappel par défaut
+     */
+    protected function getDefaultReminderMessage(): string
+    {
+        return "Rappel : Votre créance {$this->reference} d'un montant de {$this->remaining_amount} FCFA est " .
+               ($this->isOverdue() ? "en retard de {$this->days_overdue} jours." : "à échéance le {$this->due_date->format('d/m/Y')}.");
     }
 }

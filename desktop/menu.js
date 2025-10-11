@@ -7,6 +7,9 @@
 const { app, Menu, shell } = require('electron');
 
 function createMenu(mainWindow, debugLog, userPermissions = [], userRoles = []) {
+  // ===== DÉBUT DE LA MODIFICATION POUR LE DÉBOGAGE =====
+  // Pour forcer l'activation de tous les menus, mettre la variable suivante à `true`
+  const DEBUG_FORCE_ALL_PERMISSIONS = false;
   const isMac = process.platform === 'darwin';
   
   debugLog('\n=== CRÉATION/MISE À JOUR DU MENU ===');
@@ -14,11 +17,11 @@ function createMenu(mainWindow, debugLog, userPermissions = [], userRoles = []) 
   debugLog(`👥 Rôles (${userRoles.length}): ${userRoles.join(', ') || 'Aucun'}`);
 
   // Vérification super-admin
-  const isSuperAdmin = userRoles.includes('super-admin');
+  const isSuperAdmin = userRoles.includes('super-admin') || DEBUG_FORCE_ALL_PERMISSIONS;
   debugLog(`🔐 Super-admin: ${isSuperAdmin ? 'OUI' : 'NON'}`);
 
   const can = (permission) => {
-    if (isSuperAdmin) return true;
+    if (isSuperAdmin || DEBUG_FORCE_ALL_PERMISSIONS) return true;
     return userPermissions.includes(permission);
   };
 

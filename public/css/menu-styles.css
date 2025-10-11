@@ -1,0 +1,157 @@
+/**
+ * Styles pour la synchronisation des menus
+ * Electron + Web
+ */
+
+/* Logo du magasin - toujours visible */
+.navbar-brand img {
+    max-height: 40px;
+    max-width: 150px;
+    object-fit: contain;
+    transition: all 0.3s ease;
+}
+
+.navbar-brand:hover img {
+    transform: scale(1.05);
+}
+
+/* Indicateur mode Electron */
+.electron-indicator {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
+
+/* Menu actif */
+.nav-link.active {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 0.25rem;
+}
+
+.nav-link.active .badge {
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+}
+
+/* Dropdown amélioré */
+.dropdown-menu {
+    border: none;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    animation: slideDown 0.2s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dropdown-header {
+    color: #6c757d;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+}
+
+.dropdown-item {
+    transition: all 0.2s ease;
+}
+
+.dropdown-item:hover {
+    background-color: #f8f9fa;
+    padding-left: 1.75rem;
+}
+
+.dropdown-item i {
+    width: 20px;
+    text-align: center;
+}
+
+/* Mode Electron - Ajustements */
+body.electron-mode .navbar {
+    /* Réduire la hauteur si le menu Electron est visible */
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+body.electron-mode .navbar-brand {
+    font-size: 1rem;
+}
+
+/* Badge dans les menus */
+.nav-link .badge {
+    font-size: 0.875rem;
+    padding: 0.35rem 0.5rem;
+}
+
+/* Avatar utilisateur */
+.navbar-nav .avatar-sm {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #fff;
+}
+
+/* Responsive */
+@media (max-width: 991.98px) {
+    .navbar-brand img {
+        max-height: 30px;
+    }
+    
+    .electron-indicator {
+        display: none !important;
+    }
+    
+    .dropdown-menu {
+        border: 1px solid rgba(0,0,0,.15);
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    .navbar-dark {
+        background-color: #1a1a1a !important;
+    }
+    
+    .dropdown-menu {
+        background-color: #2d2d2d;
+        color: #ffffff;
+    }
+    
+    .dropdown-item {
+        color: #ffffff;
+    }
+    
+    .dropdown-item:hover {
+        background-color: #3d3d3d;
+    }
+    
+    .dropdown-header {
+        color: #adb5bd;
+    }
+}
+
+/* Loading state pour navigation */
+body.navigating {
+    cursor: wait;
+}
+
+body.navigating .navbar {
+    opacity: 0.7;
+    pointer-events: none;
+}

@@ -42,6 +42,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('orders', [OrderController::class, 'store'])
         ->name('orders.store')
         ->middleware('permission:creer-commandes');
+
+     // AJOUTER CETTE ROUTE - Elle doit être AVANT les routes avec {order}
+    Route::post('orders/{order}/add-item', [OrderController::class, 'addToOrder'])
+        ->name('orders.add-item')
+        ->middleware('permission:modifier-commandes');
     
     // ============================================
     // ROUTES AVEC PARAMÈTRE {order}

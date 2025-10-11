@@ -2,7 +2,7 @@
 /**
  * Api route principale pour SmartStore
  * @author BANG NTEME Jean-Baptiste
- * @version 2.1.0
+ * @version 2.2.1 - Corrigée
  */
 
 use Illuminate\Http\Request;
@@ -16,12 +16,15 @@ use App\Http\Controllers\{
     CustomerGroupController,
     DashboardController,
     ExpenseController, 
+    OrderController,
     InventoryAdjustmentController,
     SaleController, 
     OrderReturnController,
     ProductController,
     ProfileController,
-    Api\V1\MenuPermissionController
+    Api\V1\MenuPermissionController,
+    ReceivableController,
+    ReceivableReportController
 };
 
 /*
@@ -66,6 +69,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             ]);
         })->name('user.permissions');
 
+        // ✅ CORRECTION AJOUTÉE : Route pour les permissions du menu (pour l'application Electron)
+        Route::get('/menu/permissions', [MenuPermissionController::class, 'index'])
+            ->name('menu.permissions');
+        
+        // ✅ CORRECTION AJOUTÉE : Route pour vérifier une permission spécifique
+        Route::post('/menu/check-permission', [MenuPermissionController::class, 'check'])
+            ->name('menu.check-permission');
+
         // --- DASHBOARD ---
         Route::get('dashboard/stats', [DashboardController::class, 'getQuickStats'])
             ->name('dashboard.stats');
@@ -99,6 +110,43 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             });
         });
 
+        // --- RECEIVABLES (CRÉANCES) ---
+        Route::prefix('receivables')->name('receivables.')->group(function () {
+            // Statistiques globales
+            Route::get('stats', [ReceivableController::class, 'getStats'])->name('stats');
+            Route::get('dashboard', [ReceivableController::class, 'getDashboardData'])->name('dashboard');
+            
+            // Recherche et filtres
+            Route::get('search', [ReceivableController::class, 'search'])->name('search');
+            Route::get('filter', [ReceivableController::class, 'filter'])->name('filter');
+            
+            // Créances à échoir bientôt
+            Route::get('due-soon', [ReceivableController::class, 'getDueSoon'])->name('due-soon');
+            Route::get('overdue', [ReceivableController::class, 'getOverdue'])->name('overdue');
+            
+            // Par client
+            Route::get('by-customer/{customer}', [ReceivableController::class, 'getByCustomer'])->name('by-customer');
+            
+            // Notifications et rappels
+            Route::get('{receivable}/reminder-history', [ReceivableController::class, 'getReminderHistory'])->name('reminder-history');
+            Route::post('{receivable}/send-reminder', [ReceivableController::class, 'sendReminder'])->name('send-reminder');
+            Route::post('bulk-reminders', [ReceivableController::class, 'sendBulkReminders'])->name('bulk-reminders');
+            
+            // Gestion des paiements
+            Route::get('{receivable}/payments', [ReceivableController::class, 'getPayments'])->name('payments');
+            Route::post('{receivable}/payments', [ReceivableController::class, 'storePayment'])->name('store-payment');
+            Route::delete('payments/{payment}', [ReceivableController::class, 'deletePayment'])->name('delete-payment');
+            
+            // Actions en masse
+            Route::post('bulk-cancel', [ReceivableController::class, 'bulkCancel'])->name('bulk-cancel');
+            Route::post('bulk-export', [ReceivableController::class, 'bulkExport'])->name('bulk-export');
+            
+            // Rapports
+            Route::get('reports/aging', [ReceivableReportController::class, 'aging'])->name('reports.aging');
+            Route::get('reports/by-customer', [ReceivableReportController::class, 'byCustomer'])->name('reports.by-customer');
+            Route::get('reports/payments', [ReceivableReportController::class, 'payments'])->name('reports.payments');
+        });
+
         // --- CUSTOMERS & INTERACTIONS ---
         Route::prefix('customers')->name('customers.')->group(function () {
             Route::get('search', [CustomerController::class, 'searchApi'])->name('search');
@@ -117,6 +165,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('expenses/stats', [ExpenseController::class, 'getStats'])->name('expenses.stats');
 
         // --- ORDERS ---
+
         Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])
             ->name('orders.details');
         Route::get('order-returns/statistics', [OrderReturnController::class, 'getReturnStatistics'])
@@ -147,7 +196,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             // Routes protégées par authentification
             Route::middleware(['auth:sanctum'])->group(function () {
                 
-                // ✅ Route pour récupérer les permissions du menu
+                // ✅ Route pour récupérer les permissions du menu (pour clients externes)
                 Route::get('/menu/permissions', [MenuPermissionController::class, 'index'])
                     ->name('api.menu.permissions');
                 

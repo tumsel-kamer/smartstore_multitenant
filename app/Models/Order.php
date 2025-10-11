@@ -15,30 +15,29 @@ class Order extends Model
     protected $fillable = [
         'order_number',
         'customer_id',
-        'status',
+        'user_id',
+        'total_amount',     // Subtotal des articles
+        'tax_amount',
+        'discount_amount',
+        'status',           // Will be cast to OrderStatusEnum
         'payment_status', // Will be cast to PaymentStatusEnum
         'payment_method',
-        'subtotal_amount',
-        'tax_rate',
-        'tax_amount',
-        'shipping_cost',
-        'total_amount',
+        'notes',
         'shipping_address',
-        'tracking_number',
-        'cancellation_reason',
-        'cancelled_at',
-        'notes'
+        'shipping_cost',
+        'billing_address',   
+        'order_date',
+        'delivery_date'        
     ];
 
     protected $casts = [
         'status' => OrderStatusEnum::class,
         'payment_status' => PaymentStatusEnum::class,
-        'subtotal_amount' => 'decimal:2', // This cast is now redundant if using the accessor below, but harmless
-        'tax_rate' => 'decimal:2',
+        'order_date' => 'datetime',
+        'delivery_date' => 'datetime',
         'tax_amount' => 'decimal:2',
         'shipping_cost' => 'decimal:2',
         'total_amount' => 'decimal:2',
-        'cancelled_at' => 'datetime',
     ];
 
     /**

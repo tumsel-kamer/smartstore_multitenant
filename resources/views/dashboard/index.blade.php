@@ -126,6 +126,185 @@
         </div>
     </div>
 </div>
+<!-- À ajouter à la fin de resources/views/dashboard.blade.php, juste avant </body> -->
+
+<!-- SECTION DE TEST DU MENU ELECTRON -->
+<div id="menu-debug-panel" style="position: fixed; bottom: 20px; right: 20px; 
+     background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+     max-width: 400px; z-index: 9999; display: none;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h4 style="margin: 0; color: #1F2937;">🔧 Debug Menu Electron</h4>
+        <button onclick="document.getElementById('menu-debug-panel').style.display='none'" 
+                style="background: none; border: none; font-size: 20px; cursor: pointer;">×</button>
+    </div>
+    
+    <div style="margin-bottom: 10px;">
+        <strong>Statut:</strong> <span id="debug-status">❓ Vérification...</span>
+    </div>
+    
+    <div style="margin-bottom: 10px;">
+        <strong>Permissions:</strong> <span id="debug-perms-count">0</span>
+        <button onclick="showDebugPermissions()" 
+                style="margin-left: 10px; padding: 4px 8px; font-size: 12px;">Voir</button>
+    </div>
+    
+    <div style="margin-bottom: 10px;">
+        <strong>Rôles:</strong> <span id="debug-roles-count">0</span>
+    </div>
+    
+    <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #E5E7EB;">
+        <button onclick="forceRefreshMenu()" 
+                style="width: 100%; padding: 10px; background: #3B82F6; color: white; 
+                       border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+            🔄 Rafraîchir le menu
+        </button>
+        
+        <button onclick="testApiPermissions()" 
+                style="width: 100%; padding: 10px; background: #10B981; color: white; 
+                       border: none; border-radius: 6px; cursor: pointer; font-weight: 600; margin-top: 10px;">
+            🧪 Tester l'API
+        </button>
+    </div>
+    
+    <div id="debug-output" style="margin-top: 15px; padding: 10px; background: #F3F4F6; 
+         border-radius: 4px; font-size: 12px; max-height: 200px; overflow-y: auto; display: none;">
+    </div>
+</div>
+
+<!-- Bouton flottant pour ouvrir le panneau de debug -->
+<button onclick="document.getElementById('menu-debug-panel').style.display='block'" 
+        style="position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px;
+               background: #3B82F6; color: white; border: none; border-radius: 50%;
+               box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4); cursor: pointer; font-size: 24px;
+               z-index: 9998;">
+    🔧
+</button>
+
+<script>
+// ============================================================================
+// SCRIPT DE TEST ET DEBUG POUR LE MENU ELECTRON
+// ============================================================================
+
+// Fonction pour afficher les logs dans le panneau
+function debugOutput(message, type = 'info') {
+    const output = document.getElementById('debug-output');
+    output.style.display = 'block';
+    
+    const colors = {
+        success: '#10B981',
+        error: '#EF4444',
+        info: '#3B82F6',
+        warning: '#F59E0B'
+    };
+    
+    const timestamp = new Date().toLocaleTimeString();
+    output.innerHTML += `<div style="margin-bottom: 5px; padding: 5px; background: white; border-radius: 3px; border-left: 3px solid ${colors[type]};">
+        <strong>[${timestamp}]</strong> ${message}
+    </div>`;
+    
+    output.scrollTop = output.scrollHeight;
+}
+
+// Fonction pour forcer le rafraîchissement du menu
+async function forceRefreshMenu() {
+    debugOutput('🔄 Rafraîchissement du menu...', 'info');
+    
+    if (typeof window.forceMenuRefresh === 'function') {
+        try {
+            await window.forceMenuRefresh();
+            debugOutput('✅ Menu rafraîchi avec succès', 'success');
+            updateDebugStatus();
+        } catch (error) {
+            debugOutput(`❌ Erreur: ${error.message}`, 'error');
+        }
+    } else {
+        debugOutput('❌ fonction forceMenuRefresh non disponible', 'error');
+    }
+}
+
+// Fonction pour tester l'API des permissions
+async function testApiPermissions() {
+    debugOutput('🧪 Test de l\'API /api/v1/user/permissions...', 'info');
+    
+    try {
+        const response = await fetch('/api/v1/user/permissions', {
+            credentials: 'include',
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        
+        const data = await response.json();
+        debugOutput(`✅ API OK - ${data.permissions.length} permissions, ${data.roles.length} rôles`, 'success');
+        debugOutput(`👤 Utilisateur: ${data.user.name} (${data.user.email})`, 'info');
+        
+        updateDebugStatus();
+    } catch (error) {
+        debugOutput(`❌ Erreur API: ${error.message}`, 'error');
+    }
+}
+
+// Fonction pour afficher les permissions détaillées
+function showDebugPermissions() {
+    if (typeof window.debugPermissions === 'function') {
+        window.debugPermissions();
+        debugOutput('📋 Permissions affichées dans la console', 'info');
+    } else {
+        debugOutput('❌ fonction debugPermissions non disponible', 'error');
+    }
+}
+
+// Fonction pour mettre à jour le statut dans le panneau
+async function updateDebugStatus() {
+    try {
+        const response = await fetch('/api/v1/user/permissions', {
+            credentials: 'include',
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            document.getElementById('debug-status').innerHTML = '✅ Connecté';
+            document.getElementById('debug-perms-count').textContent = data.permissions.length;
+            document.getElementById('debug-roles-count').textContent = data.roles.join(', ');
+        } else {
+            document.getElementById('debug-status').innerHTML = '❌ Non connecté';
+            document.getElementById('debug-perms-count').textContent = '0';
+            document.getElementById('debug-roles-count').textContent = 'Aucun';
+        }
+    } catch (error) {
+        document.getElementById('debug-status').innerHTML = '⚠️ Erreur';
+        console.error('Erreur update status:', error);
+    }
+}
+
+// Mettre à jour le statut au chargement
+document.addEventListener('DOMContentLoaded', () => {
+    updateDebugStatus();
+    
+    // Rafraîchir automatiquement le menu au chargement du dashboard
+    setTimeout(() => {
+        if (typeof window.forceMenuRefresh === 'function') {
+            console.log('🔄 Auto-refresh du menu au chargement du dashboard');
+            window.forceMenuRefresh();
+        }
+    }, 1000);
+});
+
+// Log dans la console pour faciliter le debug
+console.log('🔧 Panneau de debug du menu Electron chargé');
+console.log('Fonctions disponibles:');
+console.log('  - forceRefreshMenu() : Rafraîchir le menu');
+console.log('  - testApiPermissions() : Tester l\'API');
+console.log('  - window.debugPermissions() : Afficher les permissions');
+console.log('  - window.forceMenuRefresh() : Rafraîchir directement');
+</script>
 @endsection
 
 @push('scripts')

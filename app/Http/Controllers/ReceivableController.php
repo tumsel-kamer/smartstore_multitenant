@@ -12,6 +12,7 @@ class ReceivableController extends Controller
 {
     /**
      * Liste des créances
+ * @param Request $request
      */
     public function index(Request $request)
     {
@@ -82,7 +83,7 @@ class ReceivableController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $validated['created_by'] = auth()->id();
+        $validated['created_by'] = auth()->user()->id;
         $validated['paid_amount'] = 0;
         $validated['remaining_amount'] = $validated['total_amount'];
         $validated['status'] = 'pending';

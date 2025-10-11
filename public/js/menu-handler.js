@@ -607,6 +607,12 @@ window.addEventListener('DOMContentLoaded', () => {
     updateElectronMenu();
 });
 
+// ✅ AJOUT : Rafraîchir le menu après chaque navigation Turbo/Turbolinks
+document.addEventListener('turbo:load', () => {
+    console.log('⚡ Turbo:load détecté, mise à jour du menu...');
+    updateElectronMenu();
+});
+
 // Rafraîchir le menu après connexion
 window.addEventListener('user-logged-in', () => {
     console.log('🔓 Utilisateur connecté, mise à jour du menu...');

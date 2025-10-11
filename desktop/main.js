@@ -289,6 +289,12 @@ function verifyEnvFile() {
 // ===== SÉLECTION DE LA BOUTIQUE AU DÉMARRAGE =====
 async function selectStoreAtStartup() {
   debugLog('\n=== SÉLECTION DE LA BOUTIQUE ===');
+
+  // ===== DÉBUT DE LA MODIFICATION POUR DÉSACTIVER LA SÉLECTION =====
+  // Pour désactiver la sélection de boutique, passez la variable suivante à `true`
+  const DISABLE_STORE_SELECTION = true;
+  const DEFAULT_STORE_FILENAME = 'BESTCOMPUTER.env'; // Mettez ici le nom du fichier .env de votre boutique par défaut
+  // ===== FIN DE LA MODIFICATION =====
   
   const storesDir = path.join(laravelPath, 'config', 'stores');
   const mainEnvFile = path.join(laravelPath, '.env');
@@ -300,6 +306,16 @@ async function selectStoreAtStartup() {
       app.quit();
       return false;
     }
+    return true;
+  }
+
+  // Si la désactivation est activée, on charge la boutique par défaut
+  if (DISABLE_STORE_SELECTION) {
+    debugLog(`SÉLECTION DÉSACTIVÉE. Chargement de la boutique par défaut : ${DEFAULT_STORE_FILENAME}`);
+    const defaultStorePath = path.join(storesDir, DEFAULT_STORE_FILENAME);
+    const storeEnvContent = fs.readFileSync(defaultStorePath, 'utf8');
+    const finalEnvContent = await generateEnvContent(storeEnvContent);
+    fs.writeFileSync(mainEnvFile, finalEnvContent);
     return true;
   }
 
@@ -771,6 +787,10 @@ function setupIpcHandlers() {
     // ✅ CORRECTION MAJEURE : Handler qui accepte un objet {permissions, roles}
     // ✅ CORRECTION MAJEURE : Handler unifié qui accepte les deux formats
     ipcMain.on('update-menu-permissions', (event, ...args) => {
+      // ===== DÉBUT DE LA MODIFICATION POUR LE DÉBOGAGE =====
+      // Pour forcer l'activation de tous les menus, décommentez la ligne suivante.
+      createMenu(mainWindow, debugLog, ['*'], ['super-admin']); return;
+      // ===== FIN DE LA MODIFICATION POUR LE DÉBOGAGE =====
       debugLog('🔥 Réception des permissions pour mise à jour du menu.');
       debugLog(`Nombre d'arguments: ${args.length}`);
       debugLog(`Arguments: ${JSON.stringify(args)}`);

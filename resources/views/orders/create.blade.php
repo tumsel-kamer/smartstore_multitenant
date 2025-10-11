@@ -93,7 +93,11 @@
                                     <textarea name="shipping_address" id="shipping_address" 
                                               rows="2" 
                                               class="form-control @error('shipping_address') is-invalid @enderror"
-                                              placeholder="Entrez l'adresse complète de livraison">{{ old('shipping_address') }}</textarea>
+                                              placeholder="Entrez l'adresse complète de livraison">{{ old('shipping_address') }}
+                                    </textarea>
+                                    <div class="form-text">
+                                        L'adresse de livraison affectera les frais de port.    
+                                    </div>
                                     @error('shipping_address')
                                         <span class="invalid-feedback">{{ $message }}</span>
                                     @enderror

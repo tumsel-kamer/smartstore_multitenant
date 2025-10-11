@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\Customer;
+use App\Models\CustomerGroup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -11,88 +12,106 @@ class CustomersTableSeeder extends Seeder
 {
     public function run()
     {
-        if (!Schema::hasTable('customers')) {
-            $this->command->warn('La table customers n\'existe pas.');
-            return;
+        // Désactiver les contraintes de clés étrangères
+        Schema::disableForeignKeyConstraints();
+
+        try {
+            // Supprimer les données existantes
+            DB::table('customers')->delete();
+            DB::table('customer_groups')->delete();
+
+            // Réinitialiser les séquences pour SQLite
+            if (config('database.default') === 'sqlite') {
+                DB::statement('DELETE FROM sqlite_sequence WHERE name IN ("customers", "customer_groups")');
+            }
+
+            // Créer les groupes de clients
+            $groupePartenaire = CustomerGroup::create([
+                'name' => 'Partenaires',
+                'description' => 'Clients partenaires',
+            ]);
+
+            $groupeRetail = CustomerGroup::create([
+                'name' => 'Retail',
+                'description' => 'Clients de vente au détail',
+            ]);
+
+            $groupeGrossiste = CustomerGroup::create([
+                'name' => 'Grossistes',
+                'description' => 'Clients grossistes',
+            ]);
+
+            $this->command->info('✓ Groupes de clients créés.');
+
+            // Créer des clients de test
+            $clients = [
+                [
+                    'name' => 'Entreprise ABC',
+                    'type' => 'company',
+                    'email' => 'contact@abc.com',
+                    'phone' => '+237612345678',
+                    'address' => '123 Rue de la Paix, Yaoundé',
+                    'city' => 'Yaoundé',
+                    'country' => 'Cameroun',
+                    'customer_group_id' => $groupePartenaire->id,
+                    'credit_limit' => 500000,
+                ],
+                [
+                    'name' => 'Commerce XYZ',
+                    'type' => 'company',
+                    'email' => 'info@xyz.com',
+                    'phone' => '+237623456789',
+                    'address' => '456 Avenue Clemenceau, Douala',
+                    'city' => 'Douala',
+                    'country' => 'Cameroun',
+                    'customer_group_id' => $groupeRetail->id,
+                    'credit_limit' => 250000,
+                ],
+                [
+                    'name' => 'Distribution Nationale',
+                    'type' => 'company',
+                    'email' => 'ventes@distribution.com',
+                    'phone' => '+237634567890',
+                    'address' => '789 Boulevard de Libération, Douala',
+                    'city' => 'Douala',
+                    'country' => 'Cameroun',
+                    'customer_group_id' => $groupeGrossiste->id,
+                    'credit_limit' => 1000000,
+                ],
+                [
+                    'name' => 'Magasin Local',
+                    'type' => 'company',
+                    'email' => 'magasin@local.com',
+                    'phone' => '+237645678901',
+                    'address' => '321 Rue du Commerce, Yaoundé',
+                    'city' => 'Yaoundé',
+                    'country' => 'Cameroun',
+                    'customer_group_id' => $groupeRetail->id,
+                    'credit_limit' => 100000,
+                ],
+                [
+                    'name' => 'Super Market Plus',
+                    'type' => 'company',
+                    'email' => 'contact@supermarket.com',
+                    'phone' => '+237656789012',
+                    'address' => '555 Avenue de la Gare, Douala',
+                    'city' => 'Douala',
+                    'country' => 'Cameroun',
+                    'customer_group_id' => $groupeRetail->id,
+                    'credit_limit' => 300000,
+                ],
+            ];
+
+            foreach ($clients as $client) {
+                Customer::create($client);
+            }
+
+            $this->command->info('✓ Clients de test créés.');
+            $this->command->info('✅ Seeding des clients terminé avec succès.');
+
+        } finally {
+            // Réactiver les contraintes de clés étrangères
+            Schema::enableForeignKeyConstraints();
         }
-
-        DB::table('customers')->delete();
-
-        if (config('database.default') === 'sqlite') {
-            DB::statement('DELETE FROM sqlite_sequence WHERE name = "customers"');
-        }
-
-        $customers = [
-            [
-                'name' => 'SARL TECHNOLOGIE PLUS',
-                'email' => 'contact@technologieplus.ci',
-                'phone' => '+22521242526',
-                'address' => 'Abidjan, Plateau, Rue des Commerce',
-                'type' => 'company',
-                'tax_number' => 'CI-12345678-A',
-            ],
-            [
-                'name' => 'Jean Koffi',
-                'email' => 'jean.koffi@email.com',
-                'phone' => '+22507010203',
-                'address' => 'Abidjan, Cocody Riviera',
-                'type' => 'individual',
-                'tax_number' => null,
-            ],
-            [
-                'name' => 'ENTREPRISE MODERNE SARL',
-                'email' => 'info@entreprisemoderne.ci',
-                'phone' => '+22521242728',
-                'address' => 'Abidjan, Marcory Zone 3',
-                'type' => 'company',
-                'tax_number' => 'CI-87654321-B',
-            ],
-            [
-                'name' => 'Marie Amani',
-                'email' => 'marie.amani@email.com',
-                'phone' => '+22505060708',
-                'address' => 'Abidjan, Yopougon',
-                'type' => 'individual',
-                'tax_number' => null,
-            ],
-            [
-                'name' => 'DIGITAL SOLUTION CI',
-                'email' => 'contact@digitalsolution.ci',
-                'phone' => '+22521303233',
-                'address' => 'Abidjan, Deux Plateaux',
-                'type' => 'company',
-                'tax_number' => 'CI-11223344-C',
-            ],
-            [
-                'name' => 'Pierre Gnahoué',
-                'email' => 'pierre.gnahoue@email.com',
-                'phone' => '+22509010203',
-                'address' => 'Abidjan, Koumassi',
-                'type' => 'individual',
-                'tax_number' => null,
-            ],
-            [
-                'name' => 'SARL ELECTRO-MENAGER',
-                'email' => 'ventes@electromenager.ci',
-                'phone' => '+22521343536',
-                'address' => 'Abidjan, Treichville',
-                'type' => 'company',
-                'tax_number' => 'CI-55667788-D',
-            ],
-            [
-                'name' => 'Aïcha Bamba',
-                'email' => 'aicha.bamba@email.com',
-                'phone' => '+22506070809',
-                'address' => 'Abidjan, Adjame',
-                'type' => 'individual',
-                'tax_number' => null,
-            ],
-        ];
-
-        foreach ($customers as $customer) {
-            Customer::create($customer);
-        }
-
-        $this->command->info(count($customers) . ' clients créés avec succès.');
     }
 }

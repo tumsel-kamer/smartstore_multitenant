@@ -12,6 +12,9 @@
     <link href="{{ asset('css/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/fontawesome.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/all.min.css') }}">
+    
+    <!-- Styles des menus -->
+    <link href="{{ asset('css/menu-styles.css') }}" rel="stylesheet">
 
     <!-- Fonts Locaux -->
     <link href="{{ asset('fonts/nunito.css') }}" rel="stylesheet">
@@ -54,11 +57,12 @@
     <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
 
     {{-- Scripts spécifiques à la page --}}
-    @stack('scripts')
-    
-    {{-- Menu Handler Electron - Chargé uniquement si dans Electron --}}
-    @auth
-       <script src="{{ asset('js/menu-handler.js') }}" defer></script>
-   @endauth
+        @stack('scripts')
+
+        {{-- Menu Synchronization - Chargé pour tous les utilisateurs authentifiés --}}
+        @auth
+        <script src="{{ asset('js/menu-sync.js') }}" defer></script>
+        <script src="{{ asset('js/menu-handler.js') }}" defer></script>
+        @endauth
 </body>
 </html>

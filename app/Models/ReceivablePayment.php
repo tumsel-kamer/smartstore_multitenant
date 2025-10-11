@@ -12,65 +12,33 @@ class ReceivablePayment extends Model
 
     protected $fillable = [
         'receivable_id',
-        'payment_reference',
         'amount',
         'payment_method',
         'payment_date',
         'transaction_reference',
-        'notes',
         'bank_account_id',
+        'notes',
         'created_by',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
         'payment_date' => 'date',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
     ];
 
     /**
-     * Boot method pour générer la référence
+     * Méthodes de paiement disponibles
      */
-    protected static function boot()
-    {
-        parent::boot();
-
-        static::creating(function ($payment) {
-            if (empty($payment->payment_reference)) {
-                $payment->payment_reference = static::generateReference();
-            }
-        });
-    }
-
-    /**
-     * Générer une référence unique pour le paiement
-     */
-    public static function generateReference(): string
-    {
-        $year = date('Y');
-        $lastPayment = static::whereYear('created_at', $year)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        $number = $lastPayment ? intval(substr($lastPayment->payment_reference, -4)) + 1 : 1;
-
-        return 'PAY-CRE-' . $year . '-' . str_pad($number, 4, '0', STR_PAD_LEFT);
-    }
-
-    /**
-     * Obtenir le label de la méthode de paiement
-     */
-    public function getPaymentMethodLabelAttribute(): string
-    {
-        return match($this->payment_method) {
-            'cash' => 'Espèces',
-            'bank_transfer' => 'Virement bancaire',
-            'check' => 'Chèque',
-            'mobile_money' => 'Mobile Money',
-            'card' => 'Carte bancaire',
-            'other' => 'Autre',
-            default => $this->payment_method,
-        };
-    }
+    public const PAYMENT_METHODS = [
+        'cash' => 'Espèces',
+        'bank_transfer' => 'Virement bancaire',
+        'check' => 'Chèque',
+        'mobile_money' => 'Mobile Money',
+        'card' => 'Carte bancaire',
+        'other' => 'Autre',
+    ];
 
     /**
      * Relations
@@ -88,5 +56,36 @@ class ReceivablePayment extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Accesseurs
+     */
+    public function getPaymentMethodLabelAttribute(): string
+    {
+        return self::PAYMENT_METHODS[$this->payment_method] ?? $this->payment_method;
+    }
+
+    /**
+     * Boot
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        // Après création d'un paiement, mettre à jour la créance
+        static::created(function ($payment) {
+            $payment->receivable->refresh();
+            $payment->receivable->updateStatus();
+            $payment->receivable->save();
+        });
+
+        // Si un paiement est supprimé, recalculer la créance
+        static::deleted(function ($payment) {
+            $receivable = $payment->receivable;
+            $receivable->paid_amount -= $payment->amount;
+            $receivable->updateStatus();
+            $receivable->save();
+        });
     }
 }
