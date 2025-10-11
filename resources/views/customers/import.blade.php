@@ -80,17 +80,17 @@
                     <h5>Format du fichier</h5>
                     <p class="text-muted">Le fichier doit contenir les colonnes suivantes:</p>
                     <ul class="list-unstyled">
-                        <li><strong>type</strong> - individual ou company</li>
-                        <li><strong>first_name</strong> - Prénom (pour les particuliers)</li>
-                        <li><strong>last_name</strong> - Nom (pour les particuliers)</li>
-                        <li><strong>company_name</strong> - Nom de l'entreprise</li>
-                        <li><strong>email</strong> - Email (requis)</li>
-                        <li><strong>phone</strong> - Téléphone</li>
-                        <li><strong>mobile</strong> - Mobile</li>
-                        <li><strong>address</strong> - Adresse</li>
-                        <li><strong>city</strong> - Ville</li>
-                        <li><strong>postal_code</strong> - Code postal</li>
-                        <li><strong>country</strong> - Pays</li>
+                        <li><strong>type</strong> - particulier ou entreprise</li>
+                        <li><strong>Prenom</strong> - Prénom (pour les particuliers)</li>
+                        <li><strong>Nom</strong> - Nom (pour les particuliers)</li>
+                        <li><strong>Nom de l'entreprise</strong> - Nom de l'entreprise</li>
+                        <li><strong>Email</strong> - Email (requis)</li>
+                        <li><strong>Téléphone</strong> - Téléphone</li>
+                        <li><strong>Mobile</strong> - Mobile</li>
+                        <li><strong>Adresse</strong> - Adresse</li>
+                        <li><strong>Ville</strong> - Ville</li>
+                        <li><strong>Code postal</strong> - Code postal</li>
+                        <li><strong>Pays</strong> - Pays</li>
                     </ul>
                     
                     <div class="mt-3">
