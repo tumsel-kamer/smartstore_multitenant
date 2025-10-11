@@ -13,9 +13,10 @@ use App\Notifications\PaymentReminderNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
+use App\Exports\CustomersTemplateExport; // Add this line
+use Maatwebsite\Excel\Facades\Excel; // Add this line
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Illuminate\View\View;
-
-// ... autres use statements
 
 class CustomerController extends Controller
 {
@@ -31,7 +32,7 @@ class CustomerController extends Controller
         $this->middleware('can:modifier-clients')->only(['edit', 'update', 'updateStatus']);
         $this->middleware('can:supprimer-clients')->only('destroy');
         $this->middleware('can:importer-clients')->only(['import', 'handleImport']);
-        $this->middleware('can:exporter-clients')->only('export');
+        $this->middleware('can:exporter-clients')->only(['export', 'downloadTemplate']);
         $this->middleware('can:gerer-credit-clients')->only('updateCreditLimit');
         // Permission pour voir et gérer les créances
         $this->middleware('can:gerer-creances-clients')->only(['receivables', 'storePayment', 'sendReminder']);
@@ -182,7 +183,9 @@ class CustomerController extends Controller
     public function handleImport(Request $request): RedirectResponse
     {
         $request->validate([
-            'import_file' => 'required|file|mimes:csv,xlsx|max:2048'
+            'import_file' => 'required|file|mimes:csv,xlsx,xls|max:2048',
+            'update_existing' => 'sometimes|boolean',
+            'send_notification' => 'sometimes|boolean'
         ]);
 
         try {
@@ -195,6 +198,63 @@ class CustomerController extends Controller
             \Log::error('Erreur lors de l\'import des clients: ' . $e->getMessage());
             return back()->with('error', 'Une erreur est survenue lors de l\'import.')->withInput();
         }
+    }
+
+    /**
+     * Télécharger le template d'importation
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return BinaryFileResponse
+     */
+    public function downloadTemplate(Request $request): BinaryFileResponse
+    {
+        $format = $request->get('format', 'xlsx');
+        
+        $filename = 'customers-import-template.' . $format;
+        
+        if ($format === 'csv') {
+            $csvPath = storage_path('app/templates/customers-template.csv');
+            
+            // Vérifier si le fichier CSV existe, sinon le créer
+            if (!file_exists($csvPath)) {
+                $this->createCsvTemplate($csvPath);
+            }
+            
+            return response()->download(
+                $csvPath,
+                $filename,
+                ['Content-Type' => 'text/csv']
+            );
+        }
+        
+        return Excel::download(new CustomersTemplateExport, $filename);
+    }
+
+    /**
+     * Créer le fichier CSV template s'il n'existe pas
+     *
+     * @param string $filePath
+     * @return void
+     */
+    private function createCsvTemplate(string $filePath): void
+    {
+        $directory = dirname($filePath);
+        if (!is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+
+        $data = [
+            ['type', 'first_name', 'last_name', 'company_name', 'email', 'phone', 'mobile', 'address', 'city', 'postal_code', 'country'],
+            ['individual', 'John', 'Doe', '', 'john.doe@example.com', '+33123456789', '+33612345678', '123 Rue Example', 'Paris', '75001', 'France'],
+            ['company', '', '', 'Entreprise ABC', 'contact@entreprise-abc.com', '+33198765432', '+33698765432', '456 Avenue Test', 'Lyon', '69002', 'France'],
+            ['individual', 'Marie', 'Martin', '', 'marie.martin@example.com', '+33155556666', '+33655556666', '789 Boulevard Sample', 'Marseille', '13001', 'France']
+        ];
+
+        $file = fopen($filePath, 'w');
+        foreach ($data as $row) {
+            fputcsv($file, $row);
+        }
+        fclose($file);
     }
 
     /**
@@ -211,7 +271,6 @@ class CustomerController extends Controller
 
         return view('customers.receivables', compact('customersWithReceivables'));
     }
-
 
     /**
      * Enregistre un paiement pour un client et met à jour son solde.
@@ -237,8 +296,8 @@ class CustomerController extends Controller
                     'paid_amount' => $validated['amount'],
                     'total_amount' => $validated['amount'], // Pour un paiement simple, total = paid
                     'payment_method' => $validated['payment_method'],
-                    'payment_date' => $validated['payment_date'],
-                    'notes' => $validated['notes'],
+                    'payment_date' => $validated['payment_date'], 
+                    'notes' => $validated['notes'] ?? null,
                     'user_id' => auth()->id(),
                     'status' => 'completed', // Le paiement est considéré comme complété
                 ]);
