@@ -45,6 +45,13 @@ use App\Http\Controllers\{
  */
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
+
+    // Define Export routes once in a shared scope
+    $exportRoutes = function () {
+        Route::get('/', [ExportController::class, 'index'])->name('index');
+        Route::get('/{type}', [ExportController::class, 'export'])->name('export');
+        Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
+    };
     
     // =========================================
     // ROUTES API INTERNES (same-domain)
@@ -181,17 +188,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('accounts.toggle-status');
         });
 
-        // ===== EXPORTS EXCEL =====
-        Route::prefix('exports')->name('exports.')->group(function () {
-            // Liste des exports disponibles
-            Route::get('/', [ExportController::class, 'index'])->name('index');
-            
-            // Export individuel
-            Route::get('/{type}', [ExportController::class, 'export'])->name('export');
-            
-            // Export groupé (plusieurs en ZIP)
-            Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
-        });
+        // Apply Export routes for web
+        Route::prefix('exports')->name('exports.')->group($GLOBALS['exportRoutes']);
         
     }); // Fin du groupe 'web' + 'auth'
 
@@ -200,7 +198,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Utilisent 'auth:sanctum' pour l'authentification par token
     // =========================================
     Route::middleware(['auth:sanctum'])->prefix('external')->name('external.')->group(function () {
-        // External API routes that require token authentication
+        // External API routes that require token authentication.
         Route::get('/user', fn(Request $request) => $request->user());
 
         // Routes API v1
@@ -216,10 +214,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 // Route pour vérifier une permission spécifique
                 Route::post('/menu/check-permission', [MenuPermissionController::class, 'check'])
                     ->name('api.menu.check-permission');
-            });  
-            // Autres routes API...
+            });
+            // Apply Export routes for external/sanctum (using the previously defined closure)
+            Route::prefix('exports')->name('external.exports.')->group($GLOBALS['exportRoutes']);
         });
-        // Add other external API routes here...
+        
     });
 
 }); // Fin du groupe 'v1'
