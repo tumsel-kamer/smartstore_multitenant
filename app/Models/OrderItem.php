@@ -4,70 +4,104 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Exception; // Add this import
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
     use HasFactory;
-    
-    protected $guarded = ['id'];
-
-    protected $table = 'order_items';
 
     protected $fillable = [
-        'order_id', 
-        'product_id', 
-        'quantity', 
-        'unit_price', 
+        'order_id',
+        'product_id',
+        'quantity',
+        'unit_price',
         'total_price',
-        'notes'
+    ];
+
+    protected $attributes = [
+        'unit_price' => 0,
+        'total_price' => 0,
+        'quantity' => 1,
     ];
 
     protected $casts = [
         'unit_price' => 'decimal:2',
         'total_price' => 'decimal:2',
+        'quantity' => 'integer',
     ];
-    
+
     /**
-     * Relation : un item appartient à une commande
+     * Relation avec la commande
      */
-    public function order()
+    public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
     }
 
-    public function product()
+    /**
+     * Relation avec le produit
+     */
+    public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
     }
 
     /**
-     * Custom static method to create order items with auto-calculation
+     * Boot method pour calculs automatiques
      */
-    public static function createWithAutoPrice($data)
+    protected static function boot()
     {
-        // Ensure unit_price is set from product if not provided
-        if (!isset($data['unit_price']) && isset($data['product_id'])) {
-            $product = Product::find($data['product_id']);
+        parent::boot();
+
+        static::creating(function ($orderItem) {
+            self::calculatePrices($orderItem);
+        });
+
+        static::updating(function ($orderItem) {
+            self::calculatePrices($orderItem);
+        });
+    }
+
+    /**
+     * Calculer les prix automatiquement
+     */
+    private static function calculatePrices($orderItem): void
+    {
+        // Si unit_price n'est pas défini mais qu'on a un produit, utiliser son prix
+        if (empty($orderItem->unit_price) && $orderItem->product_id) {
+            $product = Product::find($orderItem->product_id);
             if ($product) {
-                $data['unit_price'] = $product->selling_price;
+                $orderItem->unit_price = $product->price;
             }
         }
-        
-        // Ensure total_price is calculated
-        if (isset($data['unit_price']) && isset($data['quantity'])) {
-            $data['total_price'] = $data['unit_price'] * $data['quantity'];
+
+        // S'assurer que unit_price a une valeur
+        if (empty($orderItem->unit_price)) {
+            $orderItem->unit_price = 0;
         }
-        
-        // Check if required fields are set
-        if (!isset($data['unit_price'])) {
-            throw new Exception("unit_price is required and could not be auto-filled from product");
+
+        // S'assurer que quantity a une valeur
+        if (empty($orderItem->quantity)) {
+            $orderItem->quantity = 1;
         }
-        
-        if (!isset($data['total_price'])) {
-            throw new Exception("total_price is required and could not be calculated");
-        }
-        
-        return static::create($data);
+
+        // Calculer le total_price
+        $orderItem->total_price = $orderItem->quantity * $orderItem->unit_price;
+    }
+
+    /**
+     * Accessor pour unit_price - garantir qu'il n'est jamais null
+     */
+    public function getUnitPriceAttribute($value): float
+    {
+        return (float) ($value ?? 0);
+    }
+
+    /**
+     * Accessor pour total_price - garantir qu'il n'est jamais null
+     */
+    public function getTotalPriceAttribute($value): float
+    {
+        return (float) ($value ?? 0);
     }
 }

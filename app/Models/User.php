@@ -20,6 +20,7 @@ class User extends Authenticatable
         'status',
         'gender',
         'email_verified_at',
+        'last_login_at',
     ];
 
     protected $hidden = [
@@ -32,6 +33,39 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'last_login_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Scope pour les utilisateurs actifs
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', 'active');
+    }
+
+    /**
+     * Scope pour les utilisateurs inactifs
+     */
+    public function scopeInactive($query)
+    {
+        return $query->where('status', 'inactive');
+    }
+
+    /**
+     * Vérifier si l'utilisateur est actif
+     */
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    /**
+     * Marquer la dernière connexion
+     */
+    public function markLastLogin(): void
+    {
+        $this->update(['last_login_at' => now()]);
     }
 }

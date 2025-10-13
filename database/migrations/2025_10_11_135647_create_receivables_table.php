@@ -13,28 +13,37 @@ return new class extends Migration
     {
         Schema::create('receivables', function (Blueprint $table) {
             $table->id();
-            $table->string('reference')->unique()->comment('Référence unique pour la créance');
             
-            // Clé étrangère vers le client
+            // Références
             $table->foreignId('customer_id')->constrained('customers')->onDelete('cascade');
+            $table->foreignId('sale_id')->nullable()->constrained('sales')->onDelete('set null');
+            $table->foreignId('created_by')->constrained('users')->onDelete('restrict');
             
-            // Relation polymorphe vers la source (Vente, Commande, etc.)
-            $table->morphs('sourceable');
-
-            $table->decimal('total_amount', 15, 2)->comment('Montant total de la créance');
-            $table->decimal('paid_amount', 15, 2)->default(0)->comment('Montant déjà payé');
+            // Informations financières
+            $table->decimal('total_amount', 12, 2);
+            $table->decimal('paid_amount', 12, 2)->default(0);
+            $table->decimal('remaining_amount', 12, 2);
             
-            // Le solde est calculé automatiquement pour garantir la cohérence
-            $table->decimal('balance', 15, 2)->storedAs('total_amount - paid_amount');
-
-            $table->date('due_date')->comment('Date d\'échéance du paiement');
-            $table->string('status')->default('unpaid')->comment('Statut: unpaid, partially_paid, paid, overdue');
+            // Dates
+            $table->date('issue_date');
+            $table->date('due_date');
             
+            // Détails
+            $table->string('reference')->unique();
+            $table->text('description')->nullable();
             $table->text('notes')->nullable();
+            
+            // Statut
+            $table->enum('status', ['pending', 'partial', 'paid', 'overdue', 'cancelled'])->default('pending');
+            
+            // Timestamps
             $table->timestamps();
-            $table->softDeletes(); // Pour une suppression logique (archivage)
-
-            // Index pour améliorer les performances des requêtes
+            $table->softDeletes();
+            
+            // Index pour les requêtes
+            $table->index('customer_id');
+            $table->index('sale_id');
+            $table->index('created_by');
             $table->index('status');
             $table->index('due_date');
         });

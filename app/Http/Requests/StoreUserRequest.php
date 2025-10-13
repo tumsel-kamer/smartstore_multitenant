@@ -27,11 +27,13 @@ class StoreUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:20'],
             'password' => ['required', 'confirmed', Password::defaults()],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => 'nullable|string|max:500',     
+            'status' => 'required|in:active,inactive,suspended',
+            'gender' => 'nullable|in:male,female,other',       
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string', 'exists:roles,name'],
-            'is_active' => ['required', 'boolean'],
             'skip_email_verification' => ['nullable', 'boolean'],
         ];
     }

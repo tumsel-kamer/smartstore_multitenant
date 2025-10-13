@@ -98,22 +98,36 @@ class Receivable extends Model
     /**
      * Mise à jour automatique du statut
      */
+    /**
+     * Mise à jour automatique du statut
+     */
     public function updateStatus(): void
     {
         if ($this->status === 'cancelled') {
             return;
         }
 
+        // Vérifier d'abord si c'est payé
         if ($this->remaining_amount <= 0) {
             $this->status = 'paid';
             $this->paid_date = now();
-        } elseif ($this->paid_amount > 0) {
-            $this->status = 'partial';
-        } elseif ($this->due_date < now() && $this->remaining_amount > 0) {
-            $this->status = 'overdue';
-        } else {
-            $this->status = 'pending';
+            return;
         }
+
+        // Vérifier ensuite si c'est en retard (priorité sur partial)
+        if ($this->due_date < now()) {
+            $this->status = 'overdue';
+            return;
+        }
+
+        // Puis vérifier si c'est partiellement payé
+        if ($this->paid_amount > 0) {
+            $this->status = 'partial';
+            return;
+        }
+
+        // Sinon, c'est en attente
+        $this->status = 'pending';
     }
 
     /**

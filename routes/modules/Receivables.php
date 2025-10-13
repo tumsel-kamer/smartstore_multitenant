@@ -13,21 +13,24 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-// Actions spécifiques AVANT la resource route
-Route::post('receivables/{receivable}/payments', [ReceivableController::class, 'storePayment'])->name('receivables.payments.store');
-Route::patch('receivables/{receivable}/cancel', [ReceivableController::class, 'cancel'])->name('receivables.cancel');
-Route::post('receivables/{receivable}/send-reminder', [ReceivableController::class, 'sendReminder'])->name('receivables.sendReminder');
-
-// Resource route pour les créances
-Route::resource('receivables', ReceivableController::class);
-
-// Rapports sur les créances
-Route::prefix('receivables/reports')->name('receivables.reports.')->group(function () {
-    Route::get('/', [ReceivableReportController::class, 'index'])->name('index');
-    Route::get('/by-customer', [ReceivableReportController::class, 'byCustomer'])->name('byCustomer');
-    Route::get('/aging', [ReceivableReportController::class, 'aging'])->name('aging');
-    Route::get('/payments', [ReceivableReportController::class, 'payments'])->name('payments');
-    Route::get('/reminders', [ReceivableReportController::class, 'reminders'])->name('reminders');
-    Route::get('/export/excel', [ReceivableReportController::class, 'exportExcel'])->name('exportExcel');
-    Route::get('/export/pdf', [ReceivableReportController::class, 'exportPdf'])->name('exportPdf');
+Route::prefix('receivables')->name('receivables.')->group(function () {
+    
+    // ===== RAPPORTS (doit être AVANT les resource routes) =====
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('/', [ReceivableReportController::class, 'index'])->name('index');
+        Route::get('/by-customer', [ReceivableReportController::class, 'byCustomer'])->name('by-customer');
+        Route::get('/monthly', [ReceivableReportController::class, 'monthly'])->name('monthly');
+        Route::get('/by-due-date', [ReceivableReportController::class, 'byDueDate'])->name('by-due-date');
+        Route::get('/by-status', [ReceivableReportController::class, 'byStatus'])->name('by-status');
+        Route::get('/aging', [ReceivableReportController::class, 'aging'])->name('aging');
+        Route::get('/payments', [ReceivableReportController::class, 'payments'])->name('payments');
+    });
+    
+    // ===== CRÉANCES CRUD (Resource route) =====
+    Route::resource('', ReceivableController::class)->names('');
+    
+    // ===== ACTIONS SPÉCIALES =====
+    Route::post('{receivable}/payment', [ReceivableController::class, 'storePayment'])->name('storePayment');
+    Route::patch('{receivable}/cancel', [ReceivableController::class, 'cancel'])->name('cancel');
+    Route::post('{receivable}/reminder', [ReceivableController::class, 'sendReminder'])->name('sendReminder');
 });

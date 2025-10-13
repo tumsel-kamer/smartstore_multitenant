@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Customer;
 use App\Models\User;
+use App\Enums\OrderStatusEnum;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -44,7 +45,16 @@ class OrdersTableSeeder extends Seeder
 
         $this->command->info('Création de 15 commandes de test...');
 
-        $orderStatuses = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
+        // Utiliser les valeurs de l'enum
+        $orderStatuses = [
+            OrderStatusEnum::PENDING->value,
+            OrderStatusEnum::CONFIRMED->value,
+            OrderStatusEnum::PROCESSING->value,
+            OrderStatusEnum::SHIPPED->value,
+            OrderStatusEnum::DELIVERED->value,
+            OrderStatusEnum::CANCELLED->value,
+        ];
+
         $paymentStatuses = ['pending', 'paid', 'partially_paid'];
         $paymentMethods = ['cash', 'card', 'transfer', 'mobile_money'];
 
@@ -77,7 +87,7 @@ class OrdersTableSeeder extends Seeder
             $selectedProducts = $products->random(rand(1, 4));
             foreach ($selectedProducts as $product) {
                 $quantity = rand(1, 3);
-                $unitPrice = $product->price; // Assurez-vous que votre modèle Product a un attribut 'price'
+                $unitPrice = $product->price;
                 $totalPrice = $quantity * $unitPrice;
 
                 OrderItem::create([
@@ -94,11 +104,11 @@ class OrdersTableSeeder extends Seeder
             // Mettre à jour les totaux de la commande
             $discount = $subtotal * (rand(0, 15) / 100);
             $shipping = rand(5, 50) * 100;
-            $tax = ($subtotal - $discount) * 0.19; // Exemple de TVA à 19%
+            $tax = ($subtotal - $discount) * 0.19;
             $grandTotal = $subtotal - $discount + $shipping + $tax;
 
             $order->update([
-                'total_amount' => $subtotal, // Souvent utilisé comme subtotal
+                'total_amount' => $subtotal,
                 'discount_amount' => $discount,
                 'shipping_amount' => $shipping,
                 'tax_amount' => $tax,

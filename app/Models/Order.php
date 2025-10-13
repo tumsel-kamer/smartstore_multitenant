@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use App\Enums\PaymentStatusEnum;
-use App\Enums\OrderStatusEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Enums\OrderStatusEnum;
 
 class Order extends Model
 {
@@ -16,131 +16,91 @@ class Order extends Model
         'order_number',
         'customer_id',
         'user_id',
-        'total_amount',     // Subtotal des articles
+        'status',
+        'payment_status',
+        'payment_method',
+        'order_date',
+        'shipping_address',
+        'billing_address',
+        'total_amount',
         'tax_amount',
         'discount_amount',
-        'status',           // Will be cast to OrderStatusEnum
-        'payment_status', // Will be cast to PaymentStatusEnum
-        'payment_method',
+        'shipping_amount',
+        'grand_total',
         'notes',
-        'shipping_address',
-        'shipping_cost',
-        'billing_address',   
-        'order_date',
-        'delivery_date'        
     ];
 
     protected $casts = [
         'status' => OrderStatusEnum::class,
-        'payment_status' => PaymentStatusEnum::class,
         'order_date' => 'datetime',
-        'delivery_date' => 'datetime',
-        'tax_amount' => 'decimal:2',
-        'shipping_cost' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
+        'shipping_amount' => 'decimal:2',
+        'grand_total' => 'decimal:2',
     ];
 
     /**
-     * Relationship with Customer
+     * Relation avec le client
      */
-    public function customer()
+    public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
 
     /**
-     * Relationship with Order Items
+     * Relation avec l'utilisateur (vendeur)
      */
-    public function items()
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Relation avec les articles de commande
+     */
+    public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
     }
 
     /**
-     * Get the total number of items in the order.
+     * Accessor pour le statut formaté
      */
-    public function getTotalItemsAttribute(): int
+    public function getStatusLabelAttribute(): string
     {
-        return $this->items->sum('quantity');
+        return $this->status->label();
     }
 
     /**
-     * Check if order is overdue
+     * Accessor pour la classe CSS du badge de statut
      */
-    public function getIsOverdueAttribute()
+    public function getStatusBadgeClassAttribute(): string
     {
-        if (in_array($this->status, [OrderStatusEnum::DELIVERED, OrderStatusEnum::CANCELLED])) {
-            return false;
-        }
-
-        return $this->created_at->addDays(7)->isPast();
+        return $this->status->badgeClass();
     }
 
     /**
-     * Get formatted total amount
+     * Scope pour les commandes actives
      */
-    public function getFormattedTotalAttribute()
+    public function scopeActive($query)
     {
-        return number_format((float)$this->total_amount, 0, ',', ' ') . ' XAF';
+        return $query->whereIn('status', OrderStatusEnum::activeStatuses());
     }
 
     /**
-     * Get payment status badge color
+     * Scope pour les commandes terminées
      */
-    public function getPaymentStatusBadgeColorAttribute()
+    public function scopeCompleted($query)
     {
-        return $this->payment_status->badgeColor();
+        return $query->whereIn('status', OrderStatusEnum::completedStatuses());
     }
 
     /**
-     * Get payment status icon
+     * Scope pour les commandes par statut
      */
-    public function getPaymentStatusIconAttribute()
-    {   
-        return $this->payment_status->icon();
-    }
-
-    /**
-     * Get payment status label
-     */
-    public function getPaymentStatusLabelAttribute()
-    {   
-        return $this->payment_status->label();
-    }
-
-    /**
-     * Generate a unique, sequential order number.
-     * This approach is more performant on large datasets than using LIKE.
-     */
-    public static function generateOrderNumber()
+    public function scopeByStatus($query, OrderStatusEnum $status)
     {
-        $date = now()->format('Ymd');
-        $prefix = "ORD-{$date}-";
-
-        // Find the highest order number for today's date.
-        $latestOrderNumber = self::where('order_number', 'LIKE', "{$prefix}%")->max('order_number');
-
-        if ($latestOrderNumber) {
-            $lastNumber = (int) substr($latestOrderNumber, strlen($prefix));
-            $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
-        } else {
-            $newNumber = '0001';
-        }
-
-        return "ORD-{$date}-{$newNumber}";
+        return $query->where('status', $status);
     }
-
-    /**
-     * Boot method to auto-generate order number
-     */
-    protected static function boot()
-    {
-        parent::boot();
-
-        static::creating(function ($order) {
-            if (!$order->order_number) {
-                $order->order_number = self::generateOrderNumber();
-            }
-        });
-    }
-}
+};

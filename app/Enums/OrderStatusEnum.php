@@ -82,26 +82,49 @@ enum OrderStatusEnum: string
     }
 
     /**
-     * Check if this status allows editing
+     * Get statuses that allow editing
      */
-    public function allowsEditing(): bool
+    public static function editableStatuses(): array
     {
-        return in_array($this, [
+        return [
             self::PENDING,
             self::CONFIRMED,
-        ]);
+        ];
     }
 
     /**
-     * Check if this status allows cancellation
+     * Get statuses that allow cancellation
      */
-    public function allowsCancellation(): bool
+    public static function cancellableStatuses(): array
     {
-        return in_array($this, [
+        return [
             self::PENDING,
             self::CONFIRMED,
             self::PROCESSING,
-            self::RETURNED,
-        ]);
+        ];
+    }
+
+    /**
+     * Get next possible statuses for workflow
+     */
+    public function nextPossibleStatuses(): array
+    {
+        return match($this) {
+            self::PENDING => [self::CONFIRMED, self::CANCELLED],
+            self::CONFIRMED => [self::PROCESSING, self::CANCELLED],
+            self::PROCESSING => [self::SHIPPED, self::CANCELLED],
+            self::SHIPPED => [self::DELIVERED, self::RETURNED],
+            self::DELIVERED => [self::RETURNED],
+            self::RETURNED => [],
+            self::CANCELLED => [],
+        };
+    }
+
+    /**
+     * Check if a status transition is valid
+     */
+    public function canTransitionTo(OrderStatusEnum $newStatus): bool
+    {
+        return in_array($newStatus, $this->nextPossibleStatuses());
     }
 }

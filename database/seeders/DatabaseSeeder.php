@@ -42,6 +42,7 @@ class DatabaseSeeder extends Seeder
 
             // Orders
             OrdersTableSeeder::class,
+            OrderItemsTableSeeder::class, // Doit être après Orders et Products
 
             // System tables
             ActivitiesTableSeeder::class,

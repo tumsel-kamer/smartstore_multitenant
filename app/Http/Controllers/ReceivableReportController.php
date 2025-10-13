@@ -3,100 +3,127 @@
 namespace App\Http\Controllers;
 
 use App\Models\Receivable;
-use App\Models\ReceivablePayment;
 use App\Models\Customer;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class ReceivableReportController extends Controller
 {
     /**
-     * Dashboard des créances
+     * Index des rapports
      */
-    public function index(Request $request)
+    public function index()
     {
-        $startDate = $request->start_date ?? now()->startOfMonth()->toDateString();
-        $endDate = $request->end_date ?? now()->endOfMonth()->toDateString();
-
-        // Vue d'ensemble
-        $overview = [
-            'total_receivables' => Receivable::sum('total_amount'),
-            'total_paid' => Receivable::sum('paid_amount'),
-            'total_remaining' => Receivable::sum('remaining_amount'),
-            'overdue_amount' => Receivable::overdue()->sum('remaining_amount'),
-            'overdue_count' => Receivable::overdue()->count(),
-        ];
-
-        // Créances par statut
-        $byStatus = Receivable::select('status', DB::raw('COUNT(*) as count'), DB::raw('SUM(remaining_amount) as total'))
-            ->groupBy('status')
-            ->get();
-
-        // Top 10 clients avec créances
-        $topCustomers = Receivable::select('customer_id', DB::raw('SUM(remaining_amount) as total'))
-            ->with('customer')
-            ->where('remaining_amount', '>', 0)
-            ->groupBy('customer_id')
-            ->orderBy('total', 'desc')
-            ->limit(10)
-            ->get();
-
-        // Créances par échéance
-        $dueThisWeek = Receivable::dueThisWeek()->where('status', '!=', 'paid')->get();
-        $dueThisMonth = Receivable::dueThisMonth()->where('status', '!=', 'paid')->get();
-
-        // Évolution des paiements (30 derniers jours)
-        $paymentsEvolution = ReceivablePayment::select(
-                DB::raw('DATE(payment_date) as date'),
-                DB::raw('SUM(amount) as total')
-            )
-            ->where('payment_date', '>=', now()->subDays(30))
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
-
-        // Créances anciennes (>90 jours)
-        $oldReceivables = Receivable::where('status', '!=', 'paid')
-            ->where('due_date', '<', now()->subDays(90))
-            ->with('customer')
-            ->orderBy('due_date')
-            ->get();
-
-        return view('receivables.reports.index', compact(
-            'overview',
-            'byStatus',
-            'topCustomers',
-            'dueThisWeek',
-            'dueThisMonth',
-            'paymentsEvolution',
-            'oldReceivables',
-            'startDate',
-            'endDate'
-        ));
+        return view('receivables.reports.index');
     }
 
     /**
-     * Rapport détaillé par client
-     */
-    public function byCustomer(Request $request)
+     * Rapport par client
+     * @param Request $request
+    */
+    public function byCustomer()
     {
-        $query = Customer::withCount(['receivables'])
-            ->withSum('receivables', 'total_amount')
-            ->withSum('receivables', 'paid_amount')
-            ->withSum('receivables', 'remaining_amount')
-            ->having('receivables_count', '>', 0);
+        $customers = Customer::with('receivables')
+            ->whereHas('receivables')
+            ->get();
 
-        if ($request->filled('has_overdue')) {
-            $query->whereHas('receivables', function ($q) {
-                $q->where('status', 'overdue');
-            });
+        $stats = [
+            'total_customers' => $customers->count(),
+            'total_amount' => Receivable::sum('total_amount'),
+            'paid_amount' => Receivable::sum('paid_amount'),
+            'remaining_amount' => Receivable::sum('remaining_amount'),
+        ];
+
+        return view('receivables.reports.by-customer', compact('customers', 'stats'));
+    }
+
+    /**
+     * Rapport mensuel
+     */
+    public function monthly(Request $request)
+    {
+        $year = $request->input('year', now()->year);
+        $month = $request->input('month', now()->month);
+
+        $data = [];
+
+        for ($m = 1; $m <= 12; $m++) {
+            $startDate = Carbon::create($year, $m, 1)->startOfMonth();
+            $endDate = Carbon::create($year, $m, 1)->endOfMonth();
+
+            $data[$m] = [
+                'month' => $startDate->format('F Y'),
+                'total' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->sum('total_amount'),
+                'paid' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->sum('paid_amount'),
+                'remaining' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->sum('remaining_amount'),
+                'count' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->count(),
+            ];
         }
 
-        $customers = $query->orderBy('receivables_sum_remaining_amount', 'desc')
-            ->paginate(20);
+        $years = Receivable::selectRaw('YEAR(issue_date) as year')
+            ->distinct()
+            ->orderBy('year', 'desc')
+            ->pluck('year');
 
-        return view('receivables.reports.by-customer', compact('customers'));
+        return view('receivables.reports.monthly', compact('data', 'year', 'month', 'years'));
+    }
+
+    /**
+     * Rapport par échéance
+     */
+    public function byDueDate(Request $request)
+    {
+        $data = [
+            'due_today' => Receivable::whereDate('due_date', today())
+                ->where('status', '!=', 'paid')
+                ->sum('remaining_amount'),
+            'due_this_week' => Receivable::dueThisWeek()
+                ->where('status', '!=', 'paid')
+                ->sum('remaining_amount'),
+            'due_this_month' => Receivable::dueThisMonth()
+                ->where('status', '!=', 'paid')
+                ->sum('remaining_amount'),
+            'overdue' => Receivable::overdue()->sum('remaining_amount'),
+            'paid' => Receivable::paid()->sum('total_amount'),
+        ];
+
+        $receivables = Receivable::with(['customer'])
+            ->where('status', '!=', 'paid')
+            ->orderBy('due_date')
+            ->get();
+
+        return view('receivables.reports.by-due-date', compact('data', 'receivables'));
+    }
+
+    /**
+     * Rapport par statut
+     */
+    public function byStatus(Request $request)
+    {
+        $statuses = Receivable::STATUSES;
+
+        $data = [];
+        foreach ($statuses as $status => $label) {
+            $receivables = Receivable::where('status', $status)->get();
+            $data[$status] = [
+                'label' => $label,
+                'count' => $receivables->count(),
+                'total' => $receivables->sum('total_amount'),
+                'paid' => $receivables->sum('paid_amount'),
+                'remaining' => $receivables->sum('remaining_amount'),
+                'percentage' => Receivable::count() > 0
+                    ? round(($receivables->count() / Receivable::count()) * 100, 2)
+                    : 0,
+            ];
+        }
+
+        $chartData = [
+            'labels' => array_values($statuses),
+            'counts' => array_map(fn($s) => $data[$s]['count'], array_keys($statuses)),
+            'amounts' => array_map(fn($s) => $data[$s]['total'], array_keys($statuses)),
+        ];
+
+        return view('receivables.reports.by-status', compact('data', 'chartData'));
     }
 
     /**
@@ -106,141 +133,87 @@ class ReceivableReportController extends Controller
     {
         $today = now();
 
-        $agingData = Receivable::where('status', '!=', 'paid')
-            ->where('status', '!=', 'cancelled')
-            ->with('customer')
-            ->get()
-            ->map(function ($receivable) use ($today) {
-                $daysOverdue = $receivable->due_date->diffInDays($today, false);
-                
-                // Catégoriser par tranche d'âge
-                if ($daysOverdue < 0) {
-                    $category = 'current'; // Pas encore échu
-                } elseif ($daysOverdue <= 30) {
-                    $category = '0-30';
-                } elseif ($daysOverdue <= 60) {
-                    $category = '31-60';
-                } elseif ($daysOverdue <= 90) {
-                    $category = '61-90';
-                } else {
-                    $category = '90+';
-                }
-
-                return [
-                    'receivable' => $receivable,
-                    'days_overdue' => max(0, $daysOverdue),
-                    'category' => $category,
-                ];
-            });
-
-        // Grouper par catégorie
-        $summary = [
+        $buckets = [
             'current' => [
-                'label' => 'En cours (pas encore échu)',
-                'count' => $agingData->where('category', 'current')->count(),
-                'amount' => $agingData->where('category', 'current')->sum('receivable.remaining_amount'),
+                'label' => 'À jour',
+                'receivables' => Receivable::where('status', '!=', 'paid')
+                    ->where('due_date', '>=', $today)
+                    ->with('customer')
+                    ->get(),
             ],
-            '0-30' => [
-                'label' => '0-30 jours',
-                'count' => $agingData->where('category', '0-30')->count(),
-                'amount' => $agingData->where('category', '0-30')->sum('receivable.remaining_amount'),
+            '1_30' => [
+                'label' => '1-30 jours',
+                'receivables' => Receivable::where('status', '!=', 'paid')
+                    ->whereBetween('due_date', [$today->copy()->subDays(30), $today->copy()->subDays(1)])
+                    ->with('customer')
+                    ->get(),
             ],
-            '31-60' => [
+            '31_60' => [
                 'label' => '31-60 jours',
-                'count' => $agingData->where('category', '31-60')->count(),
-                'amount' => $agingData->where('category', '31-60')->sum('receivable.remaining_amount'),
+                'receivables' => Receivable::where('status', '!=', 'paid')
+                    ->whereBetween('due_date', [$today->copy()->subDays(60), $today->copy()->subDays(31)])
+                    ->with('customer')
+                    ->get(),
             ],
-            '61-90' => [
+            '61_90' => [
                 'label' => '61-90 jours',
-                'count' => $agingData->where('category', '61-90')->count(),
-                'amount' => $agingData->where('category', '61-90')->sum('receivable.remaining_amount'),
+                'receivables' => Receivable::where('status', '!=', 'paid')
+                    ->whereBetween('due_date', [$today->copy()->subDays(90), $today->copy()->subDays(61)])
+                    ->with('customer')
+                    ->get(),
             ],
-            '90+' => [
-                'label' => 'Plus de 90 jours',
-                'count' => $agingData->where('category', '90+')->count(),
-                'amount' => $agingData->where('category', '90+')->sum('receivable.remaining_amount'),
+            '90_plus' => [
+                'label' => '+90 jours',
+                'receivables' => Receivable::where('status', '!=', 'paid')
+                    ->where('due_date', '<', $today->copy()->subDays(90))
+                    ->with('customer')
+                    ->get(),
             ],
         ];
 
-        return view('receivables.reports.aging', compact('agingData', 'summary'));
+        // Calculer les totaux pour chaque bucket
+        foreach ($buckets as &$bucket) {
+            $bucket['total'] = $bucket['receivables']->sum('remaining_amount');
+            $bucket['count'] = $bucket['receivables']->count();
+        }
+
+        return view('receivables.reports.aging', compact('buckets'));
     }
 
     /**
-     * Rapport des paiements
+     * Rapport de paiements
      */
     public function payments(Request $request)
     {
-        $startDate = $request->start_date ?? now()->startOfMonth();
-        $endDate = $request->end_date ?? now()->endOfMonth();
+        $year = $request->input('year', now()->year);
 
-        $query = ReceivablePayment::with(['receivable.customer', 'bankAccount'])
-            ->whereBetween('payment_date', [$startDate, $endDate]);
+        $payments = \App\Models\ReceivablePayment::with(['receivable.customer'])
+            ->whereYear('payment_date', $year)
+            ->orderBy('payment_date', 'desc')
+            ->paginate(50);
 
-        if ($request->filled('payment_method')) {
-            $query->where('payment_method', $request->payment_method);
-        }
-
-        if ($request->filled('customer_id')) {
-            $query->whereHas('receivable', function ($q) use ($request) {
-                $q->where('customer_id', $request->customer_id);
+        // Statistiques par méthode de paiement
+        $byMethod = \App\Models\ReceivablePayment::whereYear('payment_date', $year)
+            ->get()
+            ->groupBy('payment_method')
+            ->map(function ($items) {
+                return [
+                    'count' => $items->count(),
+                    'total' => $items->sum('amount'),
+                ];
             });
-        }
-
-        $payments = $query->orderBy('payment_date', 'desc')->paginate(20);
-
-        // Statistiques
-        $stats = [
-            'total_amount' => $payments->sum('amount'),
-            'count' => $payments->total(),
-            'by_method' => ReceivablePayment::select('payment_method', DB::raw('SUM(amount) as total'))
-                ->whereBetween('payment_date', [$startDate, $endDate])
-                ->groupBy('payment_method')
-                ->get(),
-        ];
-
-        return view('receivables.reports.payments', compact('payments', 'stats', 'startDate', 'endDate'));
-    }
-
-    /**
-     * Rapport des relances
-     */
-    public function reminders(Request $request)
-    {
-        $receivables = Receivable::where('reminder_count', '>', 0)
-            ->with('customer')
-            ->orderBy('last_reminder_date', 'desc')
-            ->paginate(20);
 
         $stats = [
-            'total_reminders' => Receivable::sum('reminder_count'),
-            'customers_reminded' => Receivable::where('reminder_count', '>', 0)->distinct('customer_id')->count(),
-            'last_week' => Receivable::where('last_reminder_date', '>=', now()->subWeek())->count(),
+            'total_payments' => $payments->total(),
+            'total_amount' => \App\Models\ReceivablePayment::whereYear('payment_date', $year)->sum('amount'),
+            'average' => \App\Models\ReceivablePayment::whereYear('payment_date', $year)->avg('amount'),
         ];
 
-        return view('receivables.reports.reminders', compact('receivables', 'stats'));
-    }
+        $years = \App\Models\ReceivablePayment::selectRaw('YEAR(payment_date) as year')
+            ->distinct()
+            ->orderBy('year', 'desc')
+            ->pluck('year');
 
-    /**
-     * Export Excel
-     */
-    public function exportExcel(Request $request)
-    {
-        $type = $request->get('type', 'overview'); // overview, aging, payments
-
-        // TODO: Implémenter l'export Excel avec Laravel Excel ou PhpSpreadsheet
-        
-        return back()->with('info', 'Fonctionnalité d\'export en cours de développement.');
-    }
-
-    /**
-     * Export PDF
-     */
-    public function exportPdf(Request $request)
-    {
-        $type = $request->get('type', 'overview');
-
-        // TODO: Implémenter l'export PDF avec DomPDF ou similaire
-        
-        return back()->with('info', 'Fonctionnalité d\'export en cours de développement.');
+        return view('receivables.reports.payments', compact('payments', 'byMethod', 'stats', 'year', 'years'));
     }
 }

@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\Models\Permission;
 
 class UsersTableSeeder extends Seeder
 {
@@ -17,6 +19,15 @@ class UsersTableSeeder extends Seeder
         if (!Schema::hasTable('users')) {
             $this->command->warn('La table users n\'existe pas.');
             return;
+        }
+
+        // Vérifier si Spatie Permission est installé
+        $spatieInstalled = Schema::hasTable('roles') && Schema::hasTable('permissions');
+        
+        if ($spatieInstalled) {
+            $this->createRolesAndPermissions();
+        } else {
+            $this->command->warn('Spatie Permission tables not found. Creating users without roles.');
         }
 
         DB::table('users')->delete();
@@ -35,6 +46,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Siège social, Abidjan Plateau',
                 'status' => 'active',
                 'gender' => 'male',
+                'last_login_at' => now(),
                 'role' => 'super-admin',
             ],
             [
@@ -46,6 +58,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Plateau',
                 'status' => 'active',
                 'gender' => 'male',
+                'last_login_at' => now()->subDays(2),
                 'role' => 'admin',
             ],
             [
@@ -57,6 +70,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Cocody',
                 'status' => 'active',
                 'gender' => 'male',
+                'last_login_at' => now()->subDays(1),
                 'role' => 'vendeur',
             ],
             [
@@ -68,6 +82,7 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Marcory',
                 'status' => 'active',
                 'gender' => 'female',
+                'last_login_at' => now()->subHours(6),
                 'role' => 'caissier',
             ],
             [
@@ -79,14 +94,10 @@ class UsersTableSeeder extends Seeder
                 'address' => 'Abidjan, Deux Plateaux',
                 'status' => 'active',
                 'gender' => 'female',
+                'last_login_at' => now()->subDays(3),
                 'role' => 'comptable',
             ],
         ];
-
-        $rolesExist = Schema::hasTable('roles');
-        if (!$rolesExist) {
-            $this->command->warn('Table `roles` not found. Cannot assign roles.');
-        }
 
         foreach ($users as $userData) {
             $roleName = $userData['role'];
@@ -94,11 +105,58 @@ class UsersTableSeeder extends Seeder
 
             $user = User::create($userData);
 
-            if ($rolesExist && $roleName) {
-                $user->assignRole($roleName);
+            if ($spatieInstalled && $roleName) {
+                // Vérifier si le rôle existe, sinon le créer
+                $role = Role::where('name', $roleName)->first();
+                if (!$role) {
+                    $role = Role::create(['name' => $roleName]);
+                    $this->command->info("Created role: {$roleName}");
+                }
+                $user->assignRole($role);
             }
         }
 
-        $this->command->info('✓ ' . count($users) . ' users created and roles assigned.');
+        $this->command->info('✓ ' . count($users) . ' users created' . ($spatieInstalled ? ' with roles assigned.' : ' without roles.'));
+    }
+
+    protected function createRolesAndPermissions(): void
+    {
+        // Créer les permissions de base - cohérent avec votre contrôleur
+        $permissions = [
+            'gerer-utilisateurs', // Permission utilisée dans le contrôleur
+            'gestion-produits',
+            'gestion-commandes',
+            'gestion-stock',
+            'gestion-finances',
+            'acces-admin',
+            'voir-rapports',
+            'gerer-parametres'
+        ];
+
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate(['name' => $permission]);
+        }
+
+        // Créer les rôles avec permissions
+        $roles = [
+            'super-admin' => Permission::all(),
+            'admin' => ['gerer-utilisateurs', 'gestion-produits', 'gestion-commandes', 'acces-admin', 'voir-rapports'],
+            'vendeur' => ['gestion-produits', 'gestion-commandes', 'voir-rapports'],
+            'caissier' => ['gestion-commandes'],
+            'comptable' => ['gestion-finances', 'voir-rapports'],
+        ];
+
+        foreach ($roles as $roleName => $rolePermissions) {
+            $role = Role::firstOrCreate(['name' => $roleName]);
+            
+            if (is_array($rolePermissions)) {
+                $role->syncPermissions($rolePermissions);
+            } else {
+                // Pour super-admin qui a toutes les permissions
+                $role->syncPermissions($rolePermissions);
+            }
+        }
+
+        $this->command->info('✓ Roles and permissions created successfully');
     }
 }
