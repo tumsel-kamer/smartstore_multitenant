@@ -6,8 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf; // 1. Importer la façade PDF
 use App\Models\Sale; // 2. Importer les modèles dont vous avez besoin (exemple)
-use App\Models\Customer;
-use App\Models\expense;
 
 class ExportController extends Controller
 {
@@ -22,6 +20,7 @@ class ExportController extends Controller
             ->latest()
             ->take(10)
             ->get();
+
         $data = [
             'title' => 'Rapport des Ventes Récentes',
             'date' => date('d/m/Y'),
@@ -43,7 +42,8 @@ class ExportController extends Controller
     public function exportReportsExcel(Request $request)
     {
         // Mettez ici votre logique de génération Excel
-        // Par exemple, avec une librairie comme Laravel Excel   
+        // Par exemple, avec une librairie comme Laravel Excel
+
         // Exemple simple :
         // return Excel::download(new ReportsExport, 'rapports.xlsx');
 

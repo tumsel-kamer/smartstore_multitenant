@@ -24,7 +24,8 @@ use App\Http\Controllers\{
     ProfileController,
     Api\V1\MenuPermissionController,
     ReceivableController,
-    ReceivableReportController
+    ReceivableReportController,
+    ExportController
 };
 
 /*
@@ -178,6 +179,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('accounts.balance');
             Route::patch('accounts/{account}/toggle-status', [BankAccountApiController::class, 'toggleStatus'])
                 ->name('accounts.toggle-status');
+        });
+
+        // ===== EXPORTS EXCEL =====
+        Route::prefix('exports')->name('exports.')->group(function () {
+            // Liste des exports disponibles
+            Route::get('/', [ExportController::class, 'index'])->name('index');
+            
+            // Export individuel
+            Route::get('/{type}', [ExportController::class, 'export'])->name('export');
+            
+            // Export groupé (plusieurs en ZIP)
+            Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
         });
         
     }); // Fin du groupe 'web' + 'auth'

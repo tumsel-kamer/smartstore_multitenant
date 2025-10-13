@@ -769,31 +769,28 @@ async function ensureAppKey() {
   }
 }
 
-// ===== GESTIONNAIRES IPC - VERSION CORRIGÉE COMPLÈTE =====
+// ===== GESTIONNAIRES IPC - VERSION CORRIGÉE =====
 function setupIpcHandlers() {
   debugLog('\n=== CONFIGURATION DES GESTIONNAIRES IPC ===');
   
   // Handler pour les actions du menu
-    ipcMain.on('menu-action', (event, action) => {
-      debugLog(`Action menu reçue: ${action}`);
-      
-      if (mainWindow && mainWindow.webContents) {
-        mainWindow.webContents.send('menu-action', action);
-        debugLog(`Événement 'menu-action' avec l'action '${action}' envoyé à la fenêtre de rendu.`);
-      }
-    });
+  ipcMain.on('menu-action', (event, action) => {
+    debugLog(`Action menu reçue: ${action}`);
+    
+    if (mainWindow && mainWindow.webContents) {
+      mainWindow.webContents.send('menu-action', action);
+      debugLog(`Événement 'menu-action' avec l'action '${action}' envoyé à la fenêtre de rendu.`);
+    }
+  });
 
-  // Écouteur pour mettre à jour le menu avec les permissions de l'utilisateur
-    // ✅ CORRECTION MAJEURE : Handler qui accepte un objet {permissions, roles}
-    // ✅ CORRECTION MAJEURE : Handler unifié qui accepte les deux formats
-    ipcMain.on('update-menu-permissions', (event, ...args) => {
-      // ===== DÉBUT DE LA MODIFICATION POUR LE DÉBOGAGE =====
-      // Pour forcer l'activation de tous les menus, décommentez la ligne suivante.
-      createMenu(mainWindow, debugLog, ['*'], ['super-admin']); return;
-      // ===== FIN DE LA MODIFICATION POUR LE DÉBOGAGE =====
-      debugLog('🔥 Réception des permissions pour mise à jour du menu.');
-      debugLog(`Nombre d'arguments: ${args.length}`);
-      debugLog(`Arguments: ${JSON.stringify(args)}`);
+  // ✅ CORRECTION : Supprimer la ligne de débogage qui force les permissions
+  ipcMain.on('update-menu-permissions', (event, ...args) => {
+    debugLog('🔥 Réception des permissions pour mise à jour du menu.');
+    debugLog(`Nombre d'arguments: ${args.length}`);
+    debugLog(`Arguments: ${JSON.stringify(args)}`);
+    
+    // ❌ SUPPRIMER CETTE LIGNE :
+    // createMenu(mainWindow, debugLog, ['*'], ['super-admin']); return;
     
     if (!mainWindow) {
       debugLog('❌ mainWindow est null, impossible de mettre à jour le menu', true);
@@ -803,29 +800,25 @@ function setupIpcHandlers() {
     let permissions = [];
     let roles = [];
     
-        // Format 1 : Deux paramètres séparés (permissions, roles)
+    // Format 1 : Deux paramètres séparés (permissions, roles)
     if (args.length === 2 && Array.isArray(args[0]) && Array.isArray(args[1])) {
       permissions = args[0];
       roles = args[1];
       debugLog('✅ Format détecté : 2 paramètres séparés');
     }
-
-        // Format 2 : Un objet {permissions, roles}
+    // Format 2 : Un objet {permissions, roles}
     else if (args.length === 1 && args[0] && typeof args[0] === 'object') {
       const data = args[0];
       
       if (Array.isArray(data)) {
-        // Ancien format : tableau simple de permissions
         permissions = data;
         debugLog('⚠️ Format ancien détecté (tableau simple)');
       } else {
-        // Nouveau format : objet structuré
         permissions = data.permissions || [];
         roles = data.roles || [];
         debugLog('✅ Format détecté : objet structuré');
       }
     }
-    // Format invalide
     else {
       debugLog('❌ Format invalide détecté', true);
       debugLog(`Args reçus: ${JSON.stringify(args)}`, true);
@@ -835,7 +828,7 @@ function setupIpcHandlers() {
     debugLog(`📋 Permissions extraites (${permissions.length}): ${permissions.slice(0, 5).join(', ')}${permissions.length > 5 ? '...' : ''}`);
     debugLog(`👥 Rôles extraits (${roles.length}): ${roles.join(', ') || 'Aucun'}`);
 
-    // Créer le menu avec les permissions et rôles
+    // ✅ Créer le menu avec les VRAIES permissions
     try {
       const { createMenu } = require('./menu');
       createMenu(mainWindow, debugLog, permissions, roles);
@@ -848,17 +841,9 @@ function setupIpcHandlers() {
   // Handler pour forcer le rafraîchissement
   ipcMain.handle('refresh-menu', async () => {
     debugLog('🔄 Rafraîchissement manuel du menu demandé');
-
-    // Le rafraîchissement sera fait depuis le frontend via update-menu-permissions
     return { success: true, message: 'Demande reçue. Envoyez les permissions via update-menu-permissions.' };
   });
 
-  // Handler pour obtenir l'état actuel
-  ipcMain.handle('get-current-permissions', async () => {
-    debugLog('📊 Demande de l\'état actuel des permissions');
-    return { success: true };
-  });
- 
   debugLog('Gestionnaires IPC configurés');
 }
 

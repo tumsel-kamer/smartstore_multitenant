@@ -58,6 +58,10 @@
 
     {{-- Scripts spécifiques à la page --}}
         @stack('scripts')
+        {{-- Inclure le service d'export seulement dans Electron --}}
+        @if(request()->header('User-Agent') && str_contains(request()->header('User-Agent'), 'Electron'))
+            <script src="{{ asset('js/export-service.js') }}"></script>
+        @endif
 
         {{-- Menu Synchronization - Chargé pour tous les utilisateurs authentifiés --}}
         @auth

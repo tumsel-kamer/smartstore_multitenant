@@ -11,9 +11,24 @@ use Illuminate\Support\Facades\DB;
 class ReceivableController extends Controller
 {
     /**
-     * Liste des créances
- * @param Request $request
+     * Appliquer les permissions
      */
+    public function __construct()
+    {
+        // ✅ Protéger les actions sensibles
+        $this->middleware('can:gerer-creances')->only([
+            'create', 'store', 'edit', 'update', 'destroy', 
+            'storePayment', 'cancel', 'sendReminder'
+        ]);
+        
+        // Index et show sont en lecture seule
+        $this->middleware('can:voir-creances')->only(['index', 'show']);
+    }
+    
+    /**
+     * Liste des créances
+     * @param Request $request
+    */
     public function index(Request $request)
     {
         $query = Receivable::with(['customer', 'sale', 'payments'])

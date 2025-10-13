@@ -3,55 +3,125 @@
 namespace App\Exports;
 
 use App\Models\Customer;
-use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithTitle;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use Illuminate\Support\Facades\Auth;
 
-class CustomersExport implements FromCollection, WithHeadings
+class CustomersExport implements 
+    FromQuery, 
+    WithHeadings, 
+    WithMapping, 
+    WithStyles,
+    ShouldAutoSize,
+    WithTitle
 {
-    protected $filters;
+    protected $group;
+    protected $status;
 
-    public function __construct($filters = [])
+    public function __construct($group = null, $status = null)
     {
-        $this->filters = $filters;
+        $this->group = $group;
+        $this->status = $status;
     }
 
-    public function collection()
+    public function query()
     {
-        $query = Customer::query();
+        $query = Customer::with(['group', 'sales'])
+            ->withCount('sales')
+            ->withSum('sales', 'total_amount')
+            ->orderBy('name');
 
-        if (!empty($this->filters['search'])) {
-            $query->where(function ($q) {
-                $search = $this->filters['search'];
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('company_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
+        // Filtre par groupe
+        if ($this->group) {
+            $query->where('customer_group_id', $this->group);
         }
 
-        if (!empty($this->filters['type'])) {
-            $query->where('type', $this->filters['type']);
+        // Filtre par statut
+        if ($this->status) {
+            $query->where('status', $this->status);
         }
 
-        if (!empty($this->filters['status'])) {
-            $query->where('status', $this->filters['status']);
+        // Permissions
+        $user = Auth::user();
+        if (!$user->hasRole('super-admin')) {
+            if (!$user->can('voir-tous-clients')) {
+                $query->where('store_id', $user->store_id);
+            }
         }
 
-        if (!empty($this->filters['group'])) {
-            $query->where('customer_group_id', $this->filters['group']);
-        }
-
-        return $query->get([
-            'id', 'customer_code', 'first_name', 'last_name', 'company_name',
-            'email', 'type', 'status', 'created_at'
-        ]);
+        return $query;
     }
 
     public function headings(): array
     {
         return [
-            'ID', 'Code', 'First Name', 'Last Name', 'Company Name',
-            'Email', 'Type', 'Status', 'Created At'
+            'Code',
+            'Nom',
+            'Email',
+            'Téléphone',
+            'Adresse',
+            'Ville',
+            'Groupe',
+            'Statut',
+            'Limite Crédit',
+            'Crédit Utilisé',
+            'Nb Ventes',
+            'CA Total',
+            'Date Inscription',
         ];
+    }
+
+    public function map($customer): array
+    {
+        return [
+            $customer->customer_code,
+            $customer->name,
+            $customer->email ?? 'N/A',
+            $customer->phone ?? 'N/A',
+            $customer->address ?? 'N/A',
+            $customer->city ?? 'N/A',
+            $customer->group ? $customer->group->name : 'Aucun',
+            $customer->status === 'active' ? 'Actif' : 'Inactif',
+            number_format($customer->credit_limit, 0, ',', ' ') . ' FCFA',
+            number_format($customer->current_credit, 0, ',', ' ') . ' FCFA',
+            $customer->sales_count ?? 0,
+            number_format($customer->sales_sum_total_amount ?? 0, 0, ',', ' ') . ' FCFA',
+            $customer->created_at->format('d/m/Y'),
+        ];
+    }
+
+    public function styles(Worksheet $sheet)
+    {
+        return [
+            1 => [
+                'font' => [
+                    'bold' => true,
+                    'color' => ['rgb' => 'FFFFFF'],
+                    'size' => 12,
+                ],
+                'fill' => [
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => '2E7D32'],
+                ],
+                'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => Border::BORDER_THIN,
+                        'color' => ['rgb' => '000000'],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    public function title(): string
+    {
+        return 'Clients';
     }
 }
