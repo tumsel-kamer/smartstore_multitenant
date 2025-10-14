@@ -203,8 +203,8 @@
                                         </strong>
                                     </td>
                                     <td>
-                                        <span class="text-muted" title="{{ $return->reason }}">
-                                            {{ Str::limit($return->reason, 20) }}
+                                        <span class="text-muted" title="{{ $return->reason?->label() ?? 'N/A' }}">
+                                            {{ Str::limit($return->reason?->label(), 20) }}
                                         </span>
                                     </td>
                                     <td>

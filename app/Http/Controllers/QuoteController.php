@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Quote;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,125 +18,80 @@ class QuoteController extends Controller
     {
         $query = Quote::with('customer')->latest();
         
-        // Filtrer par type de document si spécifié
-        if ($request->has('type') && in_array($request->type, ['devis', 'proforma'])) {
-            $query->where('document_type', $request->type);
+        // Filtrer par type de document (devis ou proforma)
+        $documentType = $request->get('document_type', 'devis');
+        if (in_array($documentType, ['devis', 'proforma'])) {
+            $query->where('document_type', $documentType);
         }
         
         // Filtrer par statut
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
         
-        // Recherche
-        if ($request->has('search')) {
+        // Filtrer par client
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+        
+        // Filtrer par plage de dates
+        if ($request->filled('date_from')) {
+            $query->whereDate('quote_date', '>=', $request->date_from);
+        }
+        
+        if ($request->filled('date_to')) {
+            $query->whereDate('quote_date', '<=', $request->date_to);
+        }
+        
+        // Recherche par référence ou nom du client
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('reference', 'like', "%{$search}%")
-                  ->orWhereHas('customer', function($q) use ($search) {
-                      $q->where('name', 'like', "%{$search}%");
-                  });
+                ->orWhereHas('customer', function($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%");
+                });
             });
         }
         
-        $quotes = $query->paginate(20);
+        $quotes = $query->paginate(20)->withQueryString();
         
-        return view('quotes.index', compact('quotes'));
+        // Définir les statuts disponibles
+        $statuses = [
+            'draft' => 'Brouillon',
+            'sent' => 'Envoyé',
+            'accepted' => 'Accepté',
+            'rejected' => 'Rejeté',
+            'expired' => 'Expiré',
+            'converted' => 'Converti',
+        ];
+        
+        // Récupérer les clients pour le filtre
+        $customers = Customer::select('id', 'name')
+            ->orderBy('name')
+            ->get();
+        
+        return view('quotes.index', compact('quotes', 'statuses', 'customers'));
     }
-
+    
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request)
     {
         $customers = Customer::orderBy('name')->get();
-        $products = Product::where('stock', '>', 0)->orderBy('name')->get();
+        $products = Product::where('quantity', '>', 0)
+            ->select('id', 'name', 'code', 'selling_price', 'quantity')
+            ->orderBy('name')
+            ->get();
         
-        return view('quotes.create', compact('customers', 'products'));
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'document_type' => 'required|in:devis,proforma',
-            'reference' => 'required|string|max:255|unique:quotes,reference',
-            'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'valid_until' => 'required|date|after_or_equal:date',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.description' => 'required|string',
-            'items.*.quantity' => 'required|numeric|min:1',
-            'items.*.price' => 'required|numeric|min:0',
-        ], [
-            'document_type.required' => 'Le type de document est requis',
-            'reference.required' => 'La référence est requise',
-            'reference.unique' => 'Cette référence existe déjà',
-            'customer_id.required' => 'Veuillez sélectionner un client',
-            'customer_id.exists' => 'Le client sélectionné n\'existe pas',
-            'date.required' => 'La date est requise',
-            'valid_until.required' => 'La date de validité est requise',
-            'valid_until.after_or_equal' => 'La date de validité doit être après ou égale à la date du document',
-            'items.required' => 'Veuillez ajouter au moins un produit',
-            'items.min' => 'Veuillez ajouter au moins un produit',
-        ]);
-
-        DB::beginTransaction();
+        // Récupérer les catégories pour la création rapide de produits
+        $categories = Category::active()->orderBy('name')->get();
         
-        try {
-            // Calculer les totaux
-            $subtotal = 0;
-            foreach ($validated['items'] as $item) {
-                $subtotal += $item['quantity'] * $item['price'];
-            }
-            
-            $taxRate = 0.1925; // 19.25%
-            $taxAmount = $subtotal * $taxRate;
-            $total = $subtotal + $taxAmount;
-            
-            // Créer le devis/proforma
-            $quote = Quote::create([
-                'document_type' => $validated['document_type'],
-                'reference' => $validated['reference'],
-                'customer_id' => $validated['customer_id'],
-                'date' => $validated['date'],
-                'valid_until' => $validated['valid_until'],
-                'subtotal' => $subtotal,
-                'tax_amount' => $taxAmount,
-                'total' => $total,
-                'notes' => $validated['notes'] ?? null,
-                'status' => 'draft',
-                'created_by' => auth()->id(),
-            ]);
-            
-            // Ajouter les lignes de produits
-            foreach ($validated['items'] as $item) {
-                $quote->items()->create([
-                    'description' => $item['description'],
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['price'],
-                    'total' => $item['quantity'] * $item['price'],
-                ]);
-            }
-            
-            DB::commit();
-            
-            $documentName = $validated['document_type'] === 'proforma' ? 'Proforma' : 'Devis';
-            
-            return redirect()
-                ->route('quotes.show', $quote)
-                ->with('success', "{$documentName} créé avec succès !");
-                
-        } catch (\Exception $e) {
-            DB::rollBack();
-            
-            return back()
-                ->withInput()
-                ->with('error', 'Erreur lors de la création : ' . $e->getMessage());
-        }
+        // Déterminer le type de document à créer
+        $documentType = $request->get('type', 'devis');
+        
+        return view('quotes.create', compact('customers', 'products', 'categories', 'documentType'));
     }
 
     /**
@@ -143,7 +99,7 @@ class QuoteController extends Controller
      */
     public function show(Quote $quote)
     {
-        $quote->load(['customer', 'items', 'creator']);
+        $quote->load(['customer', 'items', 'user']);
         
         return view('quotes.show', compact('quote'));
     }
@@ -160,7 +116,10 @@ class QuoteController extends Controller
         
         $quote->load('items');
         $customers = Customer::orderBy('name')->get();
-        $products = Product::where('stock', '>', 0)->orderBy('name')->get();
+        $products = Product::where('quantity', '>', 0)
+            ->select('id', 'name', 'code', 'selling_price', 'quantity')
+            ->orderBy('name')
+            ->get();
         
         return view('quotes.edit', compact('quote', 'customers', 'products'));
     }
@@ -170,76 +129,72 @@ class QuoteController extends Controller
      */
     public function update(Request $request, Quote $quote)
     {
-        // Empêcher la modification si le document est converti
-        if ($quote->status === 'converted') {
-            return back()->with('error', 'Impossible de modifier un document déjà converti en vente.');
+        if ($quote->status === Quote::STATUS_CONVERTED) {
+            return back()->with('error', 'Impossible de modifier un document converti.');
         }
         
         $validated = $request->validate([
             'document_type' => 'required|in:devis,proforma',
             'reference' => 'required|string|max:255|unique:quotes,reference,' . $quote->id,
             'customer_id' => 'required|exists:customers,id',
-            'date' => 'required|date',
-            'valid_until' => 'required|date|after_or_equal:date',
+            'quote_date' => 'required|date',
+            'valid_until' => 'required|date|after_or_equal:quote_date',
+            'apply_tax' => 'nullable|boolean',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
-            'items.*.quantity' => 'required|numeric|min:1',
-            'items.*.price' => 'required|numeric|min:0',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.unit_price' => 'required|numeric|min:0',
         ]);
 
         DB::beginTransaction();
         
         try {
-            // Calculer les totaux
             $subtotal = 0;
             foreach ($validated['items'] as $item) {
-                $subtotal += $item['quantity'] * $item['price'];
+                $subtotal += $item['quantity'] * $item['unit_price'];
             }
             
-            $taxRate = 0.1925;
-            $taxAmount = $subtotal * $taxRate;
-            $total = $subtotal + $taxAmount;
-            
-            // Mettre à jour le devis/proforma
+            $applyTax = $validated['apply_tax'] ?? true;
+            $totals = $quote->calculateTotals($subtotal, $applyTax);
+
             $quote->update([
                 'document_type' => $validated['document_type'],
                 'reference' => $validated['reference'],
                 'customer_id' => $validated['customer_id'],
-                'date' => $validated['date'],
+                'quote_date' => $validated['quote_date'],
                 'valid_until' => $validated['valid_until'],
-                'subtotal' => $subtotal,
-                'tax_amount' => $taxAmount,
-                'total' => $total,
+                'subtotal' => $totals['subtotal'],
+                'apply_tax' => $applyTax,
+                'tax_amount' => $totals['tax_amount'],
+                'total_amount' => $totals['total_amount'],
                 'notes' => $validated['notes'] ?? null,
             ]);
             
-            // Supprimer les anciennes lignes et recréer
             $quote->items()->delete();
             
             foreach ($validated['items'] as $item) {
+                $itemTotal = $item['quantity'] * $item['unit_price'];
                 $quote->items()->create([
                     'description' => $item['description'],
                     'quantity' => $item['quantity'],
-                    'unit_price' => $item['price'],
-                    'total' => $item['quantity'] * $item['price'],
+                    'unit_price' => $item['unit_price'],
+                    'total_price' => $itemTotal,
                 ]);
             }
             
             DB::commit();
             
             $documentName = $validated['document_type'] === 'proforma' ? 'Proforma' : 'Devis';
-            
             return redirect()
                 ->route('quotes.show', $quote)
-                ->with('success', "{$documentName} mis à jour avec succès !");
+                ->with('success', "{$documentName} mis à jour !");
                 
         } catch (\Exception $e) {
             DB::rollBack();
-            
             return back()
                 ->withInput()
-                ->with('error', 'Erreur lors de la mise à jour : ' . $e->getMessage());
+                ->with('error', 'Erreur : ' . $e->getMessage());
         }
     }
 
@@ -328,23 +283,28 @@ class QuoteController extends Controller
      */
     public function print(Quote $quote)
     {
-        $quote->load(['customer', 'items', 'creator']);
+        $quote->load(['customer', 'items', 'user']);
         
-        // Vous pouvez utiliser une bibliothèque comme DomPDF ou wkhtmltopdf
         return view('quotes.print', compact('quote'));
     }
 
     /**
-     * Search products for autocomplete
+     * Search products for autocomplete (API)
      */
     public function searchProducts(Request $request)
     {
         $search = $request->get('q', '');
         
-        $products = Product::where('name', 'like', "%{$search}%")
-            ->where('stock', '>', 0)
-            ->limit(10)
-            ->get(['id', 'name', 'price', 'stock']);
+        $products = Product::where('quantity', '>', 0)
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('code', 'like', "%{$search}%");
+                });
+            })
+            ->select('id', 'name', 'code', 'selling_price', 'quantity')
+            ->limit(15)
+            ->get();
         
         return response()->json($products);
     }

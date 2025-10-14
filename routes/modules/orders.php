@@ -87,36 +87,34 @@ Route::middleware(['auth'])->group(function () {
     // ============================================
     Route::prefix('orders-returns')->name('orders-returns.')->group(function () {
         Route::get('/', [OrderReturnController::class, 'indexAll'])
-            ->name('index')
-            ->middleware('permission:voir-commandes');
-        
+            ->middleware('can:voir-commandes')
+            ->name('index');
+
         Route::get('/create', [OrderReturnController::class, 'createGlobal'])
-            ->name('create')
-            ->middleware('permission:creer-commandes');
+            ->middleware('can:creer-commandes')
+            ->name('create-global');
         
         Route::post('/', [OrderReturnController::class, 'storeGlobal'])
-            ->name('store')
-            ->middleware('permission:creer-commandes');
-        
+           ->middleware('can:creer-commandes')
+           ->name('store-global');
+
         Route::get('/pending', [OrderReturnController::class, 'showGlobalPending'])
-            ->name('pending')
-            ->middleware('permission:voir-commandes');
-        
+            ->middleware('can:voir-commandes')
+            ->name('pending');
+
         Route::get('/reports', [OrderReturnController::class, 'reports'])
-            ->name('reports')
-            ->middleware('permission:voir-rapports');
+            ->middleware('can:voir-rapports')
+            ->name('reports');
         
         Route::get('/{return}', [OrderReturnController::class, 'showGlobal'])
-            ->name('show')
-            ->middleware('permission:voir-commandes');
+            ->middleware('can:voir-commandes')
+            ->name('show');
         
         Route::patch('/{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])
-            ->name('updateStatus')
-            ->middleware('permission:modifier-commandes');
+            ->middleware('can:modifier-commandes')->name('updateStatus');
         
         Route::post('/bulk-action', [OrderReturnController::class, 'bulkAction'])
-            ->name('bulk-action')
-            ->middleware('permission:modifier-commandes');
+            ->middleware('can:modifier-commandes')->name('bulk-action');
     });
 
     // ============================================

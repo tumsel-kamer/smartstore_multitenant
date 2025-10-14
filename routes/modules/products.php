@@ -10,5 +10,8 @@ Route::get('products/trashed', [ProductController::class, 'trashed'])->name('pro
 Route::patch('products/{id}/restore', [ProductController::class, 'restore'])->name('products.restore');
 Route::delete('products/{id}/force-delete', [ProductController::class, 'forceDelete'])->name('products.forceDelete');
 
+// Quick product creation from quotes
+Route::post('products/quick-store', [ProductController::class, 'quickStore'])->name('products.quick-store');
+
 Route::resource('products', ProductController::class);
 Route::resource('categories', CategoryController::class);

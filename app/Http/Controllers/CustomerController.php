@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\CustomerGroup;
 use App\Models\Customer;
 use App\Models\User;
-use App\Models\Payment;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\StoreCustomerPaymentRequest;
 use App\Http\Requests\UpdateCustomerRequest;
@@ -17,6 +16,7 @@ use App\Exports\CustomersTemplateExport; // Add this line
 use Maatwebsite\Excel\Facades\Excel; // Add this line
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Illuminate\View\View;
+use Illuminate\Http\JsonResponse;
 
 class CustomerController extends Controller
 {
@@ -167,6 +167,53 @@ class CustomerController extends Controller
 
         // The view expects a JSON response for AJAX deletion
         return response()->json(['success' => true, 'message' => 'Client supprimé avec succès.']);
+    }
+
+    /**
+     * Store a quick customer from quote creation modal
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function quickStore(Request $request): JsonResponse
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'nullable|email|unique:customers,email',
+            'phone' => 'nullable|string|max:20',
+            'company' => 'nullable|string|max:255',
+            'address' => 'nullable|string|max:500'
+        ]);
+
+        try {
+            $customer = Customer::create([
+                'name' => $request->name,
+                'email' => $request->email,
+                'phone' => $request->phone,
+                'company' => $request->company,
+                'address' => $request->address,
+                'active' => true,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'customer' => [
+                    'id' => $customer->id,
+                    'name' => $customer->name,
+                    'email' => $customer->email,
+                    'phone' => $customer->phone,
+                    'company' => $customer->company,
+                    'address' => $customer->address
+                ],
+                'message' => 'Client créé avec succès'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la création du client: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     /**

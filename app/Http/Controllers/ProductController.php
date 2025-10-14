@@ -110,9 +110,8 @@ class ProductController extends Controller
                          ->with('success', 'Produit créé avec succès.');
     }
 
-    // ... reste du contrôleur (index, create, store, etc.)
     /**
-     * Afficher les produits supprimés (soft deleted)
+     * Afficher la liste des produits supprimés (soft deleted)
      */
     public function trashed(Request $request)
     {

@@ -1,426 +1,255 @@
 {{-- resources/views/orders-returns/index_all.blade.php --}}
 @extends('layouts.app')
+@section('title', 'Retours de Commandes')
+@push('styles')
+<style>
+    .stats-container {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
 
-@section('title', 'Tous les Retours de Commandes')
+    .stat-card {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 0.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        border-left: 4px solid #3B82F6;
+    }
 
+    .stat-card.warning { border-left-color: #F59E0B; }
+    .stat-card.danger { border-left-color: #EF4444; }
+    .stat-card.success { border-left-color: #10B981; }
+
+    .stat-label {
+        color: #6B7280;
+        font-size: 0.875rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1F2937;
+    }
+
+    .status-badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .status-pending { background-color: #FEF3C7; color: #92400E; }
+    .status-approved { background-color: #D1FAE5; color: #065F46; }
+    .status-rejected { background-color: #FEE2E2; color: #991B1B; }
+</style>
+@endpush
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid py-4">
+    <!-- En-tête -->
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0 text-gray-800">
-            <i class="fas fa-undo me-2"></i>Tous les Retours de Commandes
-        </h1>
         <div>
-            <a href="{{ route('orders-returns.create') }}" class="btn btn-primary">
-                <i class="fas fa-plus me-2"></i>Nouveau retour
-            </a>
-            <a href="{{ route('orders-returns.pending') }}" class="btn btn-warning ms-2">
-                <i class="fas fa-clock me-2"></i>En attente
-            </a>
+            <h1 class="h3 mb-1">📦 Retours de Commandes</h1>
+            <p class="text-muted mb-0">Gestion des retours de produits commandés</p>
         </div>
+        @can('gerer-retours')
+        <a href="{{ route('orders-returns.create-global') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>Nouveau Retour
+        </a>
+        @endcan
     </div>
+<!-- Messages Flash -->
+@if(session('success'))
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+@endif
 
-    {{-- Alertes de session --}}
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
+@if(session('error'))
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+@endif
 
-    @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-triangle me-2"></i>{{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
-
-    <!-- Statistiques rapides -->
-    <div class="row mb-4">
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                En attente
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $stats['total_pending'] ?? 0 }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-clock fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                Approuvés
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $stats['total_approved'] ?? 0 }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-check-circle fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-danger shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
-                                Rejetés
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $stats['total_rejected'] ?? 0 }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-times-circle fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                Articles retournés
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $stats['total_quantity'] ?? 0 }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-boxes fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+<!-- Statistiques -->
+<div class="stats-container">
+    <div class="stat-card warning">
+        <div class="stat-label">Retours en Attente</div>
+        <div class="stat-value">{{ $stats['total_pending'] ?? 0 }}</div>
     </div>
-
-    <!-- Filtres -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="GET" action="{{ route('orders-returns.index') }}" class="row g-3">
-                <div class="col-md-2">
-                    <label for="search" class="form-label">Recherche</label>
-                    <input type="text" class="form-control" id="search" name="search" 
-                           value="{{ request('search') }}" placeholder="Commande, Client...">
-                </div>
-                <div class="col-md-2">
-                    <label for="status" class="form-label">Statut</label>
-                    <select class="form-select" id="status" name="status">
-                        <option value="">Tous les statuts</option>
-                        <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>En attente</option>
-                        <option value="approved" {{ request('status') === 'approved' ? 'selected' : '' }}>Approuvé</option>
-                        <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>Rejeté</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label for="reason" class="form-label">Raison</label>
-                    <select class="form-select" id="reason" name="reason">
-                        <option value="">Toutes les raisons</option>
-                        <option value="defective" {{ request('reason') === 'defective' ? 'selected' : '' }}>Défectueux</option>
-                        <option value="wrong_item" {{ request('reason') === 'wrong_item' ? 'selected' : '' }}>Mauvais article</option>
-                        <option value="damaged" {{ request('reason') === 'damaged' ? 'selected' : '' }}>Endommagé</option>
-                        <option value="customer_change_mind" {{ request('reason') === 'customer_change_mind' ? 'selected' : '' }}>Changement d'avis</option>
-                        <option value="other" {{ request('reason') === 'other' ? 'selected' : '' }}>Autre</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label for="date_from" class="form-label">Du</label>
-                    <input type="date" class="form-control" id="date_from" name="date_from" 
-                           value="{{ request('date_from') }}">
-                </div>
-                <div class="col-md-2">
-                    <label for="date_to" class="form-label">Au</label>
-                    <input type="date" class="form-control" id="date_to" name="date_to" 
-                           value="{{ request('date_to') }}">
-                </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-outline-primary me-2">
-                        <i class="fas fa-filter me-1"></i>Filtrer
-                    </button>
-                    <a href="{{ route('orders-returns.index') }}" class="btn btn-outline-secondary">
-                        <i class="fas fa-times me-1"></i>Effacer
-                    </a>
-                </div>
-            </form>
-        </div>
+    <div class="stat-card success">
+        <div class="stat-label">Retours Approuvés</div>
+        <div class="stat-value">{{ $stats['total_approved'] ?? 0 }}</div>
     </div>
-
-    <div class="card shadow">
-        <div class="card-header py-3">
-            <div class="d-flex justify-content-between align-items-center">
-                <h6 class="m-0 font-weight-bold text-primary">
-                    <i class="fas fa-list me-2"></i>Liste des retours de commandes
-                </h6>
-                <div class="btn-group">
-                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown">
-                        <i class="fas fa-download me-1"></i>Exporter
-                    </button>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-excel me-2"></i>Excel</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-pdf me-2"></i>PDF</a></li>
-                        <li><a class="dropdown-item" href="#"><i class="fas fa-file-csv me-2"></i>CSV</a></li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-        <div class="card-body">
-            @if(isset($returns) && $returns->count() > 0)
-                <div class="table-responsive">
-                    <table class="table table-striped table-hover">
-                        <thead class="table-dark">
-                            <tr>
-                                <th width="8%">ID</th>
-                                <th width="10%">Date</th>
-                                <th width="8%">Commande #</th>
-                                <th width="15%">Client</th>
-                                <th width="20%">Produit</th>
-                                <th width="8%">Qté</th>
-                                <th width="12%">Raison</th>
-                                <th width="10%">Statut</th>
-                                <th width="9%">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($returns as $return)
-                                <tr>
-                                    <td>
-                                        <span class="badge bg-primary">#{{ $return->id }}</span>
-                                    </td>
-                                    <td>
-                                        <div class="text-sm">
-                                            {{ $return->created_at->format('d/m/Y') }}<br>
-                                            <small class="text-muted">{{ $return->created_at->format('H:i') }}</small>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <a href="{{ route('orders.show', $return->order) }}" 
-                                           class="text-decoration-none fw-bold">
-                                            #{{ $return->order->id }}
-                                        </a>
-                                    </td>
-                                    <td>
-                                        @if($return->order->customer)
-                                            <div>
-                                                <div class="fw-bold">{{ Str::limit($return->order->customer->name, 20) }}</div>
-                                                @if($return->order->customer->email)
-                                                    <small class="text-muted">{{ Str::limit($return->order->customer->email, 25) }}</small>
-                                                @endif
-                                            </div>
-                                        @else
-                                            <span class="text-muted">Client supprimé</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        @if($return->product)
-                                            <div class="d-flex align-items-center">
-                                                <div class="me-2">
-                                                    <i class="fas fa-box text-primary"></i>
-                                                </div>
-                                                <div>
-                                                    <div class="fw-bold">{{ Str::limit($return->product->name, 25) }}</div>
-                                                    @if($return->product->sku)
-                                                        <small class="text-muted">SKU: {{ $return->product->sku }}</small>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        @else
-                                            <span class="text-muted">Produit supprimé</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-info">{{ $return->quantity_returned }}</span>
-                                    </td>
-                                    <td>
-                                        @switch($return->reason)
-                                            @case('defective')
-                                                <span class="badge bg-warning text-dark" title="Défectueux">
-                                                    <i class="fas fa-exclamation-triangle me-1"></i>Défectueux
-                                                </span>
-                                                @break
-                                            @case('wrong_item')
-                                                <span class="badge bg-info" title="Mauvais article">
-                                                    <i class="fas fa-exchange-alt me-1"></i>Mauvais article
-                                                </span>
-                                                @break
-                                            @case('damaged')
-                                                <span class="badge bg-danger" title="Endommagé">
-                                                    <i class="fas fa-broken-image me-1"></i>Endommagé
-                                                </span>
-                                                @break
-                                            @case('customer_change_mind')
-                                                <span class="badge bg-primary" title="Changement d'avis">
-                                                    <i class="fas fa-user me-1"></i>Changement d'avis
-                                                </span>
-                                                @break
-                                            @default
-                                                <span class="badge bg-secondary" title="{{ $return->reason }}">
-                                                    <i class="fas fa-question me-1"></i>{{ Str::limit($return->reason, 15) }}
-                                                </span>
-                                        @endswitch
-                                    </td>
-                                    <td>
-                                        @switch($return->status)
-                                            @case('approved')
-                                                <span class="badge bg-success">Approuvé</span>
-                                                @break
-                                            @case('pending')
-                                                <span class="badge bg-warning">En attente</span>
-                                                @break
-                                            @case('rejected')
-                                                <span class="badge bg-danger">Rejeté</span>
-                                                @break
-                                            @default
-                                                <span class="badge bg-secondary">{{ ucfirst($return->status) }}</span>
-                                        @endswitch
-                                    </td>
-                                    <td>
-                                        <div class="btn-group" role="group">
-                                            <a href="{{ route('orders-returns.show', $return) }}" 
-                                               class="btn btn-outline-info btn-sm" title="Voir les détails">
-                                                <i class="fas fa-eye"></i>
-                                            </a>
-                                            @if($return->status === 'pending')
-                                                <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" 
-                                                            data-bs-toggle="dropdown" title="Changer le statut">
-                                                        <i class="fas fa-edit"></i>
-                                                    </button>
-                                                    <ul class="dropdown-menu">
-                                                        <li>
-                                                            <form method="POST" action="{{ route('orders-returns.updateStatus', $return) }}" class="d-inline">
-                                                                @csrf
-                                                                @method('PATCH')
-                                                                <input type="hidden" name="status" value="approved">
-                                                                <button type="submit" class="dropdown-item text-success" 
-                                                                        onclick="return confirm('Approuver ce retour ? Le stock sera mis à jour.')">
-                                                                    <i class="fas fa-check me-2"></i>Approuver
-                                                                </button>
-                                                            </form>
-                                                        </li>
-                                                        <li>
-                                                            <form method="POST" action="{{ route('orders-returns.updateStatus', $return) }}" class="d-inline">
-                                                                @csrf
-                                                                @method('PATCH')
-                                                                <input type="hidden" name="status" value="rejected">
-                                                                <button type="submit" class="dropdown-item text-danger" 
-                                                                        onclick="return confirm('Rejeter ce retour ?')">
-                                                                    <i class="fas fa-times me-2"></i>Rejeter
-                                                                </button>
-                                                            </form>
-                                                        </li>
-                                                    </ul>
-                                                </div>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                
-                <div class="d-flex justify-content-center mt-4">
-                    {{ $returns->withQueryString()->links() }}
-                </div>
-            @else
-                <div class="text-center py-5">
-                    <i class="fas fa-undo fa-3x text-muted mb-3"></i>
-                    <h5 class="text-muted">Aucun retour trouvé</h5>
-                    <p class="text-muted mb-4">
-                        @if(request()->hasAny(['search', 'status', 'reason', 'date_from', 'date_to']))
-                            Aucun retour ne correspond aux critères de recherche.
-                        @else
-                            Les retours de commande apparaîtront ici une fois créés.
-                        @endif
-                    </p>
-                    <div>
-                        @if(request()->hasAny(['search', 'status', 'reason', 'date_from', 'date_to']))
-                            <a href="{{ route('orders-returns.index') }}" class="btn btn-outline-secondary me-2">
-                                <i class="fas fa-times me-2"></i>Effacer les filtres
-                            </a>
-                        @endif
-                        <a href="{{ route('orders-returns.create') }}" class="btn btn-primary">
-                            <i class="fas fa-plus me-2"></i>Créer un retour
-                        </a>
-                    </div>
-                </div>
-            @endif
-        </div>
-        <x-pagination-links :paginator="$orders-returns" />
+    <div class="stat-card danger">
+        <div class="stat-label">Retours Rejetés</div>
+        <div class="stat-value">{{ $stats['total_rejected'] ?? 0 }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Quantité Totale</div>
+        <div class="stat-value">{{ $stats['total_quantity'] ?? 0 }}</div>
     </div>
 </div>
 
-@push('styles')
-<style>
-.border-left-primary {
-    border-left: 4px solid #4e73df !important;
-}
-.border-left-warning {
-    border-left: 4px solid #f6c23e !important;
-}
-.border-left-success {
-    border-left: 4px solid #1cc88a !important;
-}
-.border-left-info {
-    border-left: 4px solid #36b9cc !important;
-}
-.border-left-danger {
-    border-left: 4px solid #e74a3b !important;
-}
-.text-xs {
-    font-size: 0.75rem;
-}
-.card-hover {
-    transition: all 0.3s ease;
-}
-.card-hover:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-}
-</style>
-@endpush
+<!-- Barre de filtres -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ route('orders-returns.index') }}" class="row g-3">
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="text" name="search" class="form-control" 
+                           placeholder="Rechercher par N° commande, client..." 
+                           value="{{ request('search') }}">
+                </div>
+            </div>
 
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">Tous les statuts</option>
+                    <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>En Attente</option>
+                    <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approuvé</option>
+                    <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejeté</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <select name="reason" class="form-select">
+                    <option value="">Toutes les raisons</option>
+                    <option value="defective" {{ request('reason') == 'defective' ? 'selected' : '' }}>Défectueux</option>
+                    <option value="wrong_item" {{ request('reason') == 'wrong_item' ? 'selected' : '' }}>Mauvais produit</option>
+                    <option value="damaged" {{ request('reason') == 'damaged' ? 'selected' : '' }}>Endommagé</option>
+                    <option value="customer_change_mind" {{ request('reason') == 'customer_change_mind' ? 'selected' : '' }}>Changement d'avis</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <input type="date" name="date_from" class="form-control" 
+                       value="{{ request('date_from') }}" placeholder="Date début">
+            </div>
+
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter me-2"></i>Filtrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tableau des retours -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>N° Retour</th>
+                        <th>N° Commande</th>
+                        <th>Client</th>
+                        <th>Produit</th>
+                        <th>Quantité</th>
+                        <th>Date</th>
+                        <th>Raison</th>
+                        <th>Statut</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($returns as $return)
+                    <tr>
+                        <td><strong>#{{ $return->id }}</strong></td>
+                        <td>
+                            <a href="{{ route('orders.show', $return->order_id) }}" class="text-decoration-none">
+                                CMD-{{ str_pad($return->order_id, 4, '0', STR_PAD_LEFT) }}
+                            </a>
+                        </td>
+                        <td>{{ $return->order->customer->name ?? 'N/A' }}</td>
+                        <td>{{ $return->product->name ?? 'N/A' }}</td>
+                        <td><span class="badge bg-info">{{ $return->quantity_returned }}</span></td>
+                        <td>{{ $return->created_at->format('d/m/Y H:i') }}</td>
+                        <td>
+                            <span class="badge {{ $return->reason_badge_class ?? 'bg-secondary' }}">
+                                {{ $return->formatted_reason ?? 'N/A' }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="status-badge status-{{ $return->status }}">
+                                {{ ucfirst($return->status) }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                @can('voir-commandes')
+                                <a href="{{ route('orders-returns.show', $return->id) }}" 
+                                   class="btn btn-info" title="Voir">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                @endcan
+
+                                @if($return->status === 'pending')
+                                    @can('gerer-retours')
+                                    <form method="POST" action="{{ route('orders-returns.update-status', $return->id) }}" class="d-inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="status" value="approved">
+                                        <button type="submit" class="btn btn-success" title="Approuver"
+                                                onclick="return confirm('Approuver ce retour ? Le stock sera mis à jour.')">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{{ route('orders-returns.update-status', $return->id) }}" class="d-inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="status" value="rejected">
+                                        <button type="submit" class="btn btn-danger" title="Rejeter"
+                                                onclick="return confirm('Rejeter ce retour ?')">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </form>
+                                    @endcan
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="9" class="text-center py-4">
+                            <i class="fas fa-inbox fa-3x text-muted mb-3 d-block"></i>
+                            <p class="text-muted mb-0">Aucun retour de commande trouvé</p>
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        @if($returns->hasPages())
+        <div class="d-flex justify-content-center mt-4">
+            {{ $returns->links() }}
+        </div>
+        @endif
+    </div>
+</div>
+</div>
+@endsection
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Initialisation des tooltips
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
-    tooltipTriggerList.map(function(tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
+// Rafraîchir les stats via API toutes les 30 secondes
+function refreshStats() {
+    fetch('/api/v1/order-returns/statistics')
+        .then(response => response.json())
+        .then(data => {
+            console.log('Stats rafraîchies:', data);
+        })
+        .catch(error => console.error('Erreur:', error));
+}
 
-    // Auto-refresh pour les retours en attente (toutes les 2 minutes)
-    @if(request('status') === 'pending' || !request('status'))
-        setTimeout(() => {
-            if (document.visibilityState === 'visible') {
-                window.location.reload();
-            }
-        }, 120000);
-    @endif
-});
+setInterval(refreshStats, 30000);
 </script>
 @endpush
-@endsection

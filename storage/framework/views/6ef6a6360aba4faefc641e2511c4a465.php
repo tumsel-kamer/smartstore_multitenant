@@ -38,7 +38,11 @@
                                 <td><?php echo e($order->created_at->format('d/m/Y')); ?></td>
                                 <td class="text-end"><?php echo number_format((float)($order->total_amount), 0, '.', ' ') . ' FCFA'; ?></td>
                                 <td>
-                                    <span class="badge bg-secondary"><?php echo e(ucfirst($order->status)); ?></span>
+                                    
+                                    <span class="badge <?php echo e($order->status_badge_class); ?>">
+                                        <?php echo e($order->status_label); ?>
+
+                                    </span>
                                 </td>
                                 <td>
                                     <a href="#" class="btn btn-sm btn-info"><i class="fas fa-eye"></i></a>
@@ -61,5 +65,4 @@
     </div>
 </div>
 <?php $__env->stopSection(); ?>
-
 <?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\smartstore\resources\views/orders/index.blade.php ENDPATH**/ ?>

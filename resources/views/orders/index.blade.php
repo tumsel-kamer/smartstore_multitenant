@@ -40,7 +40,10 @@
                                 <td>{{ $order->created_at->format('d/m/Y') }}</td>
                                 <td class="text-end">@fcfa($order->total_amount)</td>
                                 <td>
-                                    <span class="badge bg-secondary">{{ ucfirst($order->status) }}</span>
+                                    {{-- CORRECTION : Utiliser l'accesseur status_label au lieu de ucfirst() --}}
+                                    <span class="badge {{ $order->status_badge_class }}">
+                                        {{ $order->status_label }}
+                                    </span>
                                 </td>
                                 <td>
                                     <a href="#" class="btn btn-sm btn-info"><i class="fas fa-eye"></i></a>

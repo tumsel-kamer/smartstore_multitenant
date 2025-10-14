@@ -41,10 +41,17 @@
                                     <div class="input-group">
                                         <select name="order_id" id="order_id" class="form-select" required>
                                             <option value="">-- Choisir une commande --</option>
-                                            @if($order)
+                                            @if(isset($order) && $order)
                                                 <option value="{{ $order->id }}" selected>
                                                     Commande #{{ $order->id }} - {{ $order->created_at->format('d/m/Y') }}
                                                 </option>
+                                            @elseif(isset($orders) && $orders->count() > 0)
+                                                @foreach($orders as $order)
+                                                    <option value="{{ $order->id }}">
+                                                        Commande #{{ $order->id }} - {{ $order->created_at->format('d/m/Y') }} 
+                                                        ({{ $order->customer->name ?? 'N/A' }})
+                                                    </option>
+                                                @endforeach
                                             @endif
                                         </select>
                                         <button type="button" class="btn btn-outline-secondary" id="loadOrderBtn">

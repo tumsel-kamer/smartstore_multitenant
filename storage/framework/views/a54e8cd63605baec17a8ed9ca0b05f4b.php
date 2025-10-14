@@ -208,8 +208,8 @@
                                         </strong>
                                     </td>
                                     <td>
-                                        <span class="text-muted" title="<?php echo e($return->reason); ?>">
-                                            <?php echo e(Str::limit($return->reason, 20)); ?>
+                                        <span class="text-muted" title="<?php echo e($return->reason?->label() ?? 'N/A'); ?>">
+                                            <?php echo e(Str::limit($return->reason?->label(), 20)); ?>
 
                                         </span>
                                     </td>

@@ -36,7 +36,6 @@ class OrderReturnController extends Controller
         }
         return view('orders-returns.create', compact('order'));
     }
-
     /**
      * Store a new return for a specific order.
      */

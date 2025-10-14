@@ -30,4 +30,14 @@ enum SaleReturnReason: string
             self::OTHER => 'bg-secondary text-white',
         };
     }
+
+    /**
+     * Obtenir toutes les options pour un select
+     */
+    public static function options(): array
+    {
+        return collect(self::cases())
+            ->mapWithKeys(fn($case) => [$case->value => $case->label()])
+            ->toArray();
+    }
 }

@@ -146,7 +146,7 @@
       // Commandes - ✅ CORRECTION DES ROUTES
       'new-order': '/orders/create',
       'orders-list': '/orders',
-      'orders-returns': '/orders/returns',
+      'orders-returns': '/orders-returns',
       
       // Produits
       'new-product': '/products/create',

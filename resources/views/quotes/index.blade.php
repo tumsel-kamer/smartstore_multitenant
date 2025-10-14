@@ -6,13 +6,40 @@
 <div class="container">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h2 mb-0">
-            <i class="fas fa-file-alt"></i> Devis
+            <i class="fas fa-file-alt"></i> 
+            <span id="page-title">Devis</span>
         </h1>
-        <div>
+        <div class="d-flex gap-3 align-items-center">
+            <!-- Toggle Devis/Proforma -->
+            <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" id="documentTypeFilter" role="switch" style="cursor: pointer; width: 50px; height: 24px;">
+                <label class="form-check-label ms-2" for="documentTypeFilter" id="filter-label" style="cursor: pointer; user-select: none; font-size: 0.95rem;">
+                    Afficher les Proformas
+                </label>
+            </div>
+            
             @can('creer-devis')
-            <a href="{{ route('quotes.create') }}" class="btn btn-primary">
-                <i class="fas fa-plus"></i> Nouveau devis
-            </a>
+            <!-- Bouton avec menu déroulant -->
+            <div class="btn-group">
+                <a href="{{ route('quotes.create') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Nouveau devis
+                </a>
+                <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="visually-hidden">Toggle Dropdown</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <a class="dropdown-item" href="{{ route('quotes.create') }}">
+                            <i class="fas fa-file-invoice me-2"></i> Créer un Devis
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('quotes.create') }}?type=proforma">
+                            <i class="fas fa-file-alt me-2"></i> Créer une Proforma
+                        </a>
+                    </li>
+                </ul>
+            </div>
             @endcan
         </div>
     </div>
@@ -25,7 +52,10 @@
             </h5>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('quotes.index') }}">
+            <form method="GET" action="{{ route('quotes.index') }}" id="filter-form">
+                <!-- Champ caché pour le type de document -->
+                <input type="hidden" name="document_type" id="document_type_input" value="{{ request('document_type', 'devis') }}">
+                
                 <div class="row">
                     <div class="col-md-3">
                         <label for="status" class="form-label">Statut</label>
@@ -123,6 +153,7 @@
                         <thead>
                             <tr>
                                 <th>Numéro</th>
+                                <th>Type</th>
                                 <th>Client</th>
                                 <th>Date</th>
                                 <th>Validité</th>
@@ -133,9 +164,16 @@
                         </thead>
                         <tbody>
                             @foreach($quotes as $quote)
-                            <tr>
+                            <tr class="quote-row" data-document-type="{{ $quote->document_type ?? 'devis' }}">
                                 <td>
                                     <strong>{{ $quote->quote_number }}</strong>
+                                </td>
+                                <td>
+                                    @if(isset($quote->document_type) && $quote->document_type === 'proforma')
+                                        <span class="badge bg-info">Proforma</span>
+                                    @else
+                                        <span class="badge bg-primary">Devis</span>
+                                    @endif
                                 </td>
                                 <td>
                                     @if($quote->customer)
@@ -257,7 +295,6 @@
                 <button type="button" class="btn btn-primary" id="confirmConvert">Convertir</button>
             </div>
         </div>
-        <x-pagination-links :paginator="$quotes" />
     </div>
 </div>
 @endsection
@@ -265,6 +302,40 @@
 @push('scripts')
 <script>
 let currentQuoteId = null;
+
+// Gestion du toggle Devis/Proforma
+document.addEventListener('DOMContentLoaded', function() {
+    const toggle = document.getElementById('documentTypeFilter');
+    const pageTitle = document.getElementById('page-title');
+    const filterLabel = document.getElementById('filter-label');
+    const documentTypeInput = document.getElementById('document_type_input');
+    
+    // Vérifier l'état initial depuis l'URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentType = urlParams.get('document_type') || 'devis';
+    
+    if (currentType === 'proforma') {
+        toggle.checked = true;
+        pageTitle.textContent = 'Factures Proforma';
+        filterLabel.textContent = 'Afficher les Devis';
+    }
+    
+    // Gestionnaire de changement du toggle
+    toggle.addEventListener('change', function() {
+        if (this.checked) {
+            pageTitle.textContent = 'Factures Proforma';
+            filterLabel.textContent = 'Afficher les Devis';
+            documentTypeInput.value = 'proforma';
+        } else {
+            pageTitle.textContent = 'Devis';
+            filterLabel.textContent = 'Afficher les Proformas';
+            documentTypeInput.value = 'devis';
+        }
+        
+        // Soumettre automatiquement le formulaire de filtrage
+        document.getElementById('filter-form').submit();
+    });
+});
 
 function convertToSale(quoteId) {
     currentQuoteId = quoteId;
@@ -304,4 +375,30 @@ document.getElementById('confirmConvert').addEventListener('click', function() {
     bootstrap.Modal.getInstance(document.getElementById('convertModal')).hide();
 });
 </script>
+@endpush
+
+@push('styles')
+<style>
+#documentTypeFilter {
+    width: 50px;
+    height: 24px;
+    cursor: pointer;
+}
+
+#documentTypeFilter:checked {
+    background-color: #0dcaf0 !important;
+    border-color: #0dcaf0 !important;
+}
+
+#filter-label {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.quote-row {
+    transition: all 0.3s ease;
+}
+</style>
 @endpush

@@ -7,6 +7,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\CustomerController;
 
 /*
 |--------------------------------------------------------------------------
@@ -29,6 +30,9 @@ Route::get('/', function () {
 // =========================================
 // 2. ROUTES DE DEBUG (TEMPORAIRES)
 // =========================================
+
+// ✅ AJOUTEZ CETTE ROUTE TEMPORAIRE ICI
+Route::post('customers/quick-store', [CustomerController::class, 'quickStore'])->name('customers.quick-store');
 
 Route::middleware(['auth'])->get('/api/v1/debug/check-permission/{permissionName}', function ($permissionName) {
     try {
