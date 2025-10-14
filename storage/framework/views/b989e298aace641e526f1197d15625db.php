@@ -57,12 +57,17 @@
     <script src="<?php echo e(asset('js/bootstrap.bundle.min.js')); ?>"></script>
 
     
-        <?php echo $__env->yieldPushContent('scripts'); ?>
+    <?php echo $__env->yieldPushContent('scripts'); ?>
+
+    
+    <?php if(auth()->guard()->check()): ?>
+        
+        <script src="<?php echo e(asset('js/export-handler.js')); ?>"></script>
 
         
-        <?php if(auth()->guard()->check()): ?>
-        <script src="<?php echo e(asset('js/menu-sync.js')); ?>" defer></script>
-        <script src="<?php echo e(asset('js/menu-handler.js')); ?>" defer></script>
+        <?php if(request()->header('User-Agent') && str_contains(request()->header('User-Agent'), 'Electron')): ?>
+            <script src="<?php echo e(asset('js/menu-handler.js')); ?>"></script>
         <?php endif; ?>
+    <?php endif; ?>
 </body>
 </html><?php /**PATH C:\xampp\htdocs\smartstore\resources\views/layouts/app.blade.php ENDPATH**/ ?>

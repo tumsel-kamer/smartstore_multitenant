@@ -57,16 +57,17 @@
     <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
 
     {{-- Scripts spécifiques à la page --}}
-        @stack('scripts')
-        {{-- Inclure le service d'export seulement dans Electron --}}
-        @if(request()->header('User-Agent') && str_contains(request()->header('User-Agent'), 'Electron'))
-            <script src="{{ asset('js/export-service.js') }}"></script>
-        @endif
+    @stack('scripts')
 
-        {{-- Menu Synchronization - Chargé pour tous les utilisateurs authentifiés --}}
-        @auth
-        <script src="{{ asset('js/menu-sync.js') }}" defer></script>
-        <script src="{{ asset('js/menu-handler.js') }}" defer></script>
-        @endauth
+    {{-- Scripts SmartStore (seulement pour utilisateurs authentifiés) --}}
+    @auth
+        {{-- Export Handler : gère tous les exports Excel/PDF --}}
+        <script src="{{ asset('js/export-handler.js') }}"></script>
+
+        {{-- Menu Handler : synchronise les permissions avec Electron --}}
+        @if(request()->header('User-Agent') && str_contains(request()->header('User-Agent'), 'Electron'))
+            <script src="{{ asset('js/menu-handler.js') }}"></script>
+        @endif
+    @endauth
 </body>
 </html>

@@ -2,7 +2,7 @@
 /**
  * Api route principale pour SmartStore
  * @author BANG NTEME Jean-Baptiste
- * @version 2.2.1 - Corrigée
+ * @version 2.2.2 - Corrigée (scope fix)
  */
 
 use Illuminate\Http\Request;
@@ -45,8 +45,8 @@ use App\Http\Controllers\{
  */
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
-    // Define Export routes once in a shared scope (closure to be called)
-    $exportRoutes = function () { // Define the closure here
+    // Define Export routes closure ONCE at the top level
+    $exportRoutes = function () {
         Route::get('/', [ExportController::class, 'index'])->name('index');
         Route::get('/{type}', [ExportController::class, 'export'])->name('export');
         Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
@@ -173,7 +173,6 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('expenses/stats', [ExpenseController::class, 'getStats'])->name('expenses.stats');
 
         // --- ORDERS ---
-
         Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])
             ->name('orders.details');
         Route::get('order-returns/statistics', [OrderReturnController::class, 'getReturnStatistics'])
@@ -201,15 +200,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // External API routes that require token authentication.
         Route::get('/user', fn(Request $request) => $request->user());
 
-        // Define Export routes closure for external scope
-        $externalExportRoutes = function () {
-            Route::get('/', [ExportController::class, 'index'])->name('index');
-            Route::get('/{type}', [ExportController::class, 'export'])->name('export');
-            Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
-        };
-
         // Routes API v1
-        Route::prefix('v1')->group(function () use ($externalExportRoutes) {
+        Route::prefix('v1')->group(function () use ($exportRoutes) {
             
             // Routes protégées par authentification
             Route::middleware(['auth:sanctum'])->group(function () {
@@ -222,8 +214,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('/menu/check-permission', [MenuPermissionController::class, 'check'])
                     ->name('api.menu.check-permission');
             });
-            // Apply Export routes for external/sanctum (using the newly defined closure)
-            Route::prefix('exports')->name('external.exports.')->group($externalExportRoutes);
+            
+            // Apply Export routes for external/sanctum (reusing the same closure)
+            Route::prefix('exports')->name('external.exports.')->group($exportRoutes);
         }); // End of external/v1 group
         
     });

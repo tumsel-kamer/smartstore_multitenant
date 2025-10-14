@@ -2,6 +2,9 @@
 // C'est la seule ligne nécessaire pour le JS de Bootstrap.
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 
+// Importe le gestionnaire de menu pour Electron
+import './menu-handler';
+
 // Import des autres dépendances
 import $ from 'jquery';
 window.$ = window.jQuery = $;

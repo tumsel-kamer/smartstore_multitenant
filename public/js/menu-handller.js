@@ -1,7 +1,7 @@
 /**
  * Menu Handler - SmartStore
  * Synchronise les permissions Laravel avec le menu Electron
- * @version 2.0.0
+ * @version 2.2.0 - FIX: Gestion améliorée des événements
  */
 
 (function() {
@@ -9,7 +9,7 @@
 
   // Vérifier si on est dans Electron
   if (!window.electron || !window.electron.isElectron) {
-    console.log('❌ Non exécuté dans Electron, menu-handler désactivé');
+    console.log('⛔ Non exécuté dans Electron, menu-handler désactivé');
     return;
   }
 
@@ -44,7 +44,7 @@
       };
 
     } catch (error) {
-      console.error('❌ Erreur récupération permissions:', error);
+      console.error('⛔ Erreur récupération permissions:', error);
       return { permissions: [], roles: [] };
     }
   }
@@ -64,7 +64,7 @@
       window.electron.updateMenuPermissions(permissions, roles);
       console.log('✅ Menu Electron mis à jour');
     } else {
-      console.error('❌ window.electron.updateMenuPermissions non disponible');
+      console.error('⛔ window.electron.updateMenuPermissions non disponible');
     }
   }
 
@@ -76,7 +76,8 @@
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', updateElectronMenu);
     } else {
-      updateElectronMenu();
+      // DOM déjà prêt, mettre à jour immédiatement
+      setTimeout(updateElectronMenu, 100);
     }
   }
 
@@ -128,28 +129,31 @@
 
   /**
    * Gère les actions du menu Electron
+   * ✅ FIX: Routes corrigées pour correspondre à Laravel
    */
   function handleMenuAction(action) {
+    console.log(`🎯 Traitement de l'action: ${action}`);
+    
     const routes = {
       // Dashboard
       'dashboard': '/dashboard',
       
-      // Ventes
+      // Ventes - ✅ CORRECTION DES ROUTES
       'new-sale': '/sales/create',
       'sales-list': '/sales',
       'sales-returns': '/sales/returns',
       
-      // Commandes
+      // Commandes - ✅ CORRECTION DES ROUTES
       'new-order': '/orders/create',
       'orders-list': '/orders',
-      'orders-returns': '/orders-returns',
+      'orders-returns': '/orders/returns',
       
       // Produits
       'new-product': '/products/create',
       'products-catalog': '/products',
       'categories': '/categories',
       'products-trashed': '/products/trashed',
-      'inventory-adjustments': '/inventory-adjustments',
+      'inventory-adjustments': '/inventory/adjustments',
       
       // Clients
       'new-customer': '/customers/create',
@@ -194,25 +198,44 @@
       
       // Actions
       'refresh-menu': () => updateElectronMenu(),
-      'save': () => document.querySelector('form')?.requestSubmit(),
+      'save': () => {
+        const form = document.querySelector('form');
+        if (form) {
+          form.requestSubmit();
+        } else {
+          console.warn('⚠️ Aucun formulaire trouvé pour sauvegarder');
+        }
+      },
       'clear-cache': '/settings/clear-cache',
     };
 
     const route = routes[action];
     
     if (typeof route === 'function') {
+      console.log(`🔧 Exécution de la fonction pour: ${action}`);
       route();
     } else if (route) {
+      console.log(`🔗 Navigation vers: ${route}`);
+      
       // Navigation Turbo (si disponible)
-      if (window.Turbo) {
+      if (window.Turbo && window.Turbo.visit) {
+        console.log('✅ Navigation via Turbo');
         window.Turbo.visit(route);
       } else {
+        console.log('⚠️ Turbo non disponible, navigation standard');
         window.location.href = route;
       }
     } else {
       console.warn(`⚠️ Action non gérée: ${action}`);
     }
   }
+
+  // ✅ CORRECTION: Vérifier que le script ne s'exécute pas plusieurs fois
+  if (window.SmartStoreMenuInitialized) {
+    console.warn('⚠️ Menu Handler déjà initialisé, arrêt');
+    return;
+  }
+  window.SmartStoreMenuInitialized = true;
 
   // Initialisation
   console.log('🚀 Démarrage du Menu Handler');
@@ -223,7 +246,9 @@
   // API publique
   window.SmartStoreMenu = {
     update: updateElectronMenu,
-    version: '1.0.0'
+    version: '2.1.0'
   };
+
+  console.log('✅ Menu Handler prêt');
 
 })();

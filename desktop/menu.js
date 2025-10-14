@@ -9,7 +9,7 @@ const { app, Menu, shell } = require('electron');
 function createMenu(mainWindow, debugLog, userPermissions = [], userRoles = []) {
   // ===== DÉBUT DE LA MODIFICATION POUR LE DÉBOGAGE =====
   // Pour forcer l'activation de tous les menus, mettre la variable suivante à `true`
-  const DEBUG_FORCE_ALL_PERMISSIONS = false;
+  const DEBUG_FORCE_ALL_PERMISSIONS = true;
   const isMac = process.platform === 'darwin';
   
   debugLog('\n=== CRÉATION/MISE À JOUR DU MENU ===');
@@ -59,33 +59,87 @@ function createMenu(mainWindow, debugLog, userPermissions = [], userRoles = []) 
         },
         { type: 'separator' },
         {
-          label: 'Importer des clients',
+          label: 'Importer',
           enabled: can('importer-donnees'),
-          click: () => mainWindow.webContents.send('menu-action', 'import-customers')
+          submenu: [
+            {
+              label: 'Importer clients',
+              enabled: can('importer-donnees'),
+              click: () => mainWindow.webContents.send('menu-action', 'import-customers')
+            },
+            {
+              label: 'Importer produits',
+              enabled: can('importer-donnees'),
+              click: () => mainWindow.webContents.send('menu-action', 'import-products')
+            }
+          ]
         },
         {
           label: 'Exporter',
-          enabled: can('exporter-donnees'), // ✅ Le parent doit aussi être enabled
+          enabled: can('exporter-donnees'),
           submenu: [
             {
-              label: 'Exporter rapports (PDF)',
+              label: 'Excel',
               enabled: can('exporter-donnees'),
-              click: () => mainWindow.webContents.send('menu-action', 'export-reports-pdf')
+              submenu: [
+                {
+                  label: 'Ventes',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-sales-excel')
+                },
+                {
+                  label: 'Clients',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-customers-excel')
+                },
+                {
+                  label: 'Produits',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-products-excel')
+                },
+                {
+                  label: 'Inventaire',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-inventory-excel')
+                },
+                {
+                  label: 'Dépenses',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-expenses-excel')
+                },
+                {
+                  label: 'Commandes',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-orders-excel')
+                },
+                {
+                  label: 'Devis',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-quotes-excel')
+                },
+                {
+                  label: 'Créances',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-receivables-excel')
+                }
+              ]
             },
+            { type: 'separator' },
             {
-              label: 'Exporter rapports (Excel)',
+              label: 'PDF',
               enabled: can('exporter-donnees'),
-              click: () => mainWindow.webContents.send('menu-action', 'export-reports-excel')
-            },
-            {
-              label: 'Exporter clients',
-              enabled: can('exporter-donnees'),
-              click: () => mainWindow.webContents.send('menu-action', 'export-customers')
-            },
-            {
-              label: 'Exporter dépenses (Excel)',
-              enabled: can('exporter-donnees'),
-              click: () => mainWindow.webContents.send('menu-action', 'export-expenses-excel')
+              submenu: [
+                {
+                  label: 'Rapport complet',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-reports-pdf')
+                },
+                {
+                  label: 'Ventes du mois',
+                  enabled: can('exporter-donnees'),
+                  click: () => mainWindow.webContents.send('menu-action', 'export-sales-pdf')
+                }
+              ]
             }
           ]
         },
