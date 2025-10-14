@@ -45,19 +45,19 @@ use App\Http\Controllers\{
  */
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
-
-    // Define Export routes once in a shared scope
-    $exportRoutes = function () {
+    // Define Export routes once in a shared scope (closure to be called)
+    $exportRoutes = function () { // Define the closure here
         Route::get('/', [ExportController::class, 'index'])->name('index');
         Route::get('/{type}', [ExportController::class, 'export'])->name('export');
         Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
     };
+
     
     // =========================================
     // ROUTES API INTERNES (same-domain)
     // Utilisent 'web' middleware pour partager les sessions
     // =========================================
-    Route::middleware(['web', 'auth'])->group(function () {
+    Route::middleware(['web', 'auth'])->group(function () use ($exportRoutes) {
         
         // Route pour obtenir l'utilisateur authentifié
         Route::get('/user', fn(Request $request) => $request->user())->name('user');
@@ -189,7 +189,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         });
 
         // Apply Export routes for web
-        Route::prefix('exports')->name('exports.')->group($GLOBALS['exportRoutes']);
+        Route::prefix('exports')->name('exports.')->group($exportRoutes);
         
     }); // Fin du groupe 'web' + 'auth'
 
@@ -197,12 +197,19 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // ROUTES API EXTERNES (mobile apps, third-party)
     // Utilisent 'auth:sanctum' pour l'authentification par token
     // =========================================
-    Route::middleware(['auth:sanctum'])->prefix('external')->name('external.')->group(function () {
+    Route::middleware(['auth:sanctum'])->prefix('external')->name('external.')->group(function () use ($exportRoutes) {
         // External API routes that require token authentication.
         Route::get('/user', fn(Request $request) => $request->user());
 
+        // Define Export routes closure for external scope
+        $externalExportRoutes = function () {
+            Route::get('/', [ExportController::class, 'index'])->name('index');
+            Route::get('/{type}', [ExportController::class, 'export'])->name('export');
+            Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
+        };
+
         // Routes API v1
-        Route::prefix('v1')->group(function () {
+        Route::prefix('v1')->group(function () use ($externalExportRoutes) {
             
             // Routes protégées par authentification
             Route::middleware(['auth:sanctum'])->group(function () {
@@ -215,9 +222,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('/menu/check-permission', [MenuPermissionController::class, 'check'])
                     ->name('api.menu.check-permission');
             });
-            // Apply Export routes for external/sanctum (using the previously defined closure)
-            Route::prefix('exports')->name('external.exports.')->group($GLOBALS['exportRoutes']);
-        });
+            // Apply Export routes for external/sanctum (using the newly defined closure)
+            Route::prefix('exports')->name('external.exports.')->group($externalExportRoutes);
+        }); // End of external/v1 group
         
     });
 
