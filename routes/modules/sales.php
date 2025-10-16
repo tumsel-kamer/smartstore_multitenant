@@ -10,26 +10,158 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 |
 | All routes related to sales management and returns
+| 
+| IMPORTANT: Routes are ordered to prevent conflicts:
+| 1. Specific routes FIRST (search, generate-quote, etc.)
+| 2. Nested resource routes (sales/returns)
+| 3. Main resource route LAST (sales)
 |
 */
 
-// Sales API Routes (BEFORE resource route)
-Route::get('sales/search/products', [SaleController::class, 'searchProducts'])->name('sales.searchProducts');
-Route::post('sales/generate-quote', [SaleController::class, 'generateQuote'])->name('sales.generateQuote');
-Route::get('sales/{sale}/receipt', [SaleController::class, 'generateReceipt'])->name('sales.receipt');
+// =========================================
+// SECTION 1: SALES API & SPECIFIC ROUTES
+// =========================================
+// These MUST come before resource routes to avoid parameter conflicts
 
-// Sales Returns Routes - IMPORTANT: Specific routes must come BEFORE resource routes
-Route::prefix('sales/returns')->name('sales.returns.')->group(function () {
-    Route::get('/reports', [SaleReturnController::class, 'reports'])->name('reports');
-    Route::get('/reports/export', [SaleReturnController::class, 'exportPdf'])->name('reports.export');
-    Route::get('/pending', [SaleReturnController::class, 'pending'])->name('pending');
-    Route::patch('/{return}/status', [SaleReturnController::class, 'updateStatus'])->name('updateStatus');
-    Route::post('/bulk-update', [SaleReturnController::class, 'bulkUpdate'])->name('bulkUpdate');
+Route::middleware('can:voir-ventes')->group(function () {
+    // Product search for sales creation
+    Route::get('sales/search/products', [SaleController::class, 'searchProducts'])
+        ->name('sales.searchProducts');
 });
 
-Route::resource('sales/returns', SaleReturnController::class)
-    ->names('sales.returns')
-    ->except(['edit', 'update']);
+Route::middleware('can:creer-ventes')->group(function () {
+    // Generate quote from sale draft
+    Route::post('sales/generate-quote', [SaleController::class, 'generateQuote'])
+        ->name('sales.generateQuote');
+});
 
-// SALES RESOURCE ROUTE - Must be AFTER all specific sales routes
-Route::resource('sales', SaleController::class);
+Route::middleware('can:voir-ventes')->group(function () {
+    // Generate receipt for a specific sale
+    // NOTE: This MUST be before resource route to avoid conflict with {sale} parameter
+    Route::get('sales/{sale}/receipt', [SaleController::class, 'generateReceipt'])
+        ->name('sales.receipt');
+});
+
+// =========================================
+// SECTION 2: SALES RETURNS - SPECIFIC ROUTES
+// =========================================
+// These routes handle specific actions on returns (reports, pending, status updates)
+// They MUST come BEFORE the resource route to avoid being matched as {return} parameter
+
+Route::middleware('can:gerer-retours')->group(function () {
+    
+    Route::prefix('sales/returns')->name('sales.returns.')->group(function () {
+        
+        // Reports routes
+        Route::get('reports', [SaleReturnController::class, 'reports'])
+            ->name('reports');
+        
+        Route::get('reports/export', [SaleReturnController::class, 'exportPdf'])
+            ->name('reports.export');
+        
+        // Pending returns list
+        Route::get('pending', [SaleReturnController::class, 'pending'])
+            ->name('pending');
+        
+        // Status update for a specific return
+        // NOTE: {return} here is a route parameter, not the resource parameter
+        Route::patch('{return}/status', [SaleReturnController::class, 'updateStatus'])
+            ->name('updateStatus');
+        
+        // Bulk update for multiple returns
+        Route::post('bulk-update', [SaleReturnController::class, 'bulkUpdate'])
+            ->name('bulkUpdate');
+    });
+    
+});
+
+// =========================================
+// SECTION 3: SALES RETURNS - RESOURCE ROUTES
+// =========================================
+// Standard CRUD operations for sales returns
+// This comes AFTER specific routes to avoid conflicts
+
+Route::middleware('can:gerer-retours')->group(function () {
+    
+    Route::resource('sales/returns', SaleReturnController::class)
+        ->names('sales.returns')
+        ->except(['edit', 'update']); // Excluded: use updateStatus instead
+        
+    /*
+     * Generated routes:
+     * GET    /sales/returns .................... sales.returns.index
+     * GET    /sales/returns/create ............. sales.returns.create
+     * POST   /sales/returns .................... sales.returns.store
+     * GET    /sales/returns/{return} ........... sales.returns.show
+     * DELETE /sales/returns/{return} ........... sales.returns.destroy
+     */
+});
+
+// =========================================
+// SECTION 4: SALES - MAIN RESOURCE ROUTES
+// =========================================
+// MUST BE LAST to avoid conflicts with other sales/* routes
+
+// Index & Show (Read operations)
+Route::middleware('can:voir-ventes')->group(function () {
+    Route::resource('sales', SaleController::class)
+        ->only(['index', 'show']);
+});
+
+// Create & Store (Write operations)
+Route::middleware('can:creer-ventes')->group(function () {
+    Route::resource('sales', SaleController::class)
+        ->only(['create', 'store']);
+});
+
+// Edit & Update (Modify operations)
+Route::middleware('can:modifier-ventes')->group(function () {
+    Route::resource('sales', SaleController::class)
+        ->only(['edit', 'update']);
+});
+
+// Destroy (Delete operations)
+Route::middleware('can:supprimer-ventes')->group(function () {
+    Route::resource('sales', SaleController::class)
+        ->only(['destroy']);
+});
+
+/*
+ * Generated routes for Sales:
+ * GET    /sales ........................... sales.index
+ * GET    /sales/create .................... sales.create
+ * POST   /sales ........................... sales.store
+ * GET    /sales/{sale} .................... sales.show
+ * GET    /sales/{sale}/edit ............... sales.edit
+ * PUT    /sales/{sale} .................... sales.update
+ * DELETE /sales/{sale} .................... sales.destroy
+ */
+
+// =========================================
+// ROUTE SUMMARY
+// =========================================
+/*
+ * Sales Routes:
+ * - GET    /sales/search/products ............ Sales product search
+ * - POST   /sales/generate-quote ............. Generate quote
+ * - GET    /sales/{sale}/receipt ............. Generate receipt
+ * - GET    /sales ............................ List all sales
+ * - GET    /sales/create ..................... Create new sale form
+ * - POST   /sales ............................ Store new sale
+ * - GET    /sales/{sale} ..................... Show sale details
+ * - GET    /sales/{sale}/edit ................ Edit sale form
+ * - PUT    /sales/{sale} ..................... Update sale
+ * - DELETE /sales/{sale} ..................... Delete sale
+ * 
+ * Sales Returns Routes:
+ * - GET    /sales/returns/reports ............ Returns reports
+ * - GET    /sales/returns/reports/export ..... Export reports as PDF
+ * - GET    /sales/returns/pending ............ List pending returns
+ * - PATCH  /sales/returns/{return}/status .... Update return status
+ * - POST   /sales/returns/bulk-update ........ Bulk update returns
+ * - GET    /sales/returns .................... List all returns
+ * - GET    /sales/returns/create ............. Create new return form
+ * - POST   /sales/returns .................... Store new return
+ * - GET    /sales/returns/{return} ........... Show return details
+ * - DELETE /sales/returns/{return} ........... Delete return
+ */

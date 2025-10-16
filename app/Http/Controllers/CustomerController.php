@@ -397,56 +397,79 @@ class CustomerController extends Controller
     public function export(Request $request)
     {
         try {
-            // Add your export logic here
-            // This is a basic example - you'll need to implement the actual export logic
-            
-            $customers = Customer::with(['group', 'assignedTo'])->get();
-            
-            // Return a basic CSV export as an example
+            // Récupérer les clients avec les relations
+            $query = Customer::with(['group', 'assignedTo']);
+
+            // Appliquer les filtres depuis les query parameters (GET)
+            if ($request->filled('search')) {
+                $query->where(function($q) use ($request) {
+                    $q->where('first_name', 'like', '%' . $request->search . '%')
+                    ->orWhere('last_name', 'like', '%' . $request->search . '%')
+                    ->orWhere('email', 'like', '%' . $request->search . '%');
+                });
+            }
+
+            if ($request->filled('type')) {
+                $query->where('type', $request->type);
+            }
+
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
+
+            $customers = $query->get();
+
+            // Générer le CSV
+            $filename = 'customers_export_' . date('Y-m-d_His') . '.csv';
+
             $headers = [
-                'Content-Type' => 'text/csv',
-                'Content-Disposition' => 'attachment; filename="customers_export.csv"'
+                'Content-Type' => 'text/csv; charset=utf-8',
+                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+                'Pragma' => 'no-cache',
+                'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+                'Expires' => '0'
             ];
 
             return response()->stream(function() use ($customers) {
                 $file = fopen('php://output', 'w');
-                
-                // CSV headers
+
+                // BOM UTF-8 pour Excel
+                fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
+
+                // En-têtes CSV
                 fputcsv($file, [
                     'Code Client',
                     'Type',
-                    'Nom',
-                    'Prénom', 
-                    'Nom de famille',
-                    'Entreprise',
+                    'Nom complet',
                     'Email',
                     'Téléphone',
+                    'Ville',
                     'Statut',
-                    'Groupe'
+                    'Groupe',
+                    'Créé le'
                 ]);
 
-                // Data rows
+                // Données
                 foreach ($customers as $customer) {
                     fputcsv($file, [
-                        $customer->customer_code,
-                        $customer->type,
-                        $customer->name,
-                        $customer->first_name,
-                        $customer->last_name,
-                        $customer->company_name,
-                        $customer->email,
-                        $customer->phone,
-                        $customer->status->value,
-                        $customer->group?->name
+                        $customer->customer_code ?? '',
+                        $customer->type === 'company' ? 'Entreprise' : 'Particulier',
+                        $customer->display_name ?? '',
+                        $customer->email ?? '',
+                        $customer->phone ?? '',
+                        $customer->city ?? '',
+                        $customer->status?->value ?? '',
+                        $customer->group?->name ?? '',
+                        $customer->created_at?->format('d/m/Y H:i') ?? ''
                     ]);
                 }
-                
+
                 fclose($file);
             }, 200, $headers);
-            
+
         } catch (\Exception $e) {
-            \Log::error('Erreur lors de l\'export des clients: ' . $e->getMessage());
-            return back()->with('error', 'Une erreur est survenue lors de l\'export.');
+            \Log::error('Erreur export clients: ' . $e->getMessage());
+            return back()->with('error', 'Erreur lors de l\'export : ' . $e->getMessage());
         }
     }
 

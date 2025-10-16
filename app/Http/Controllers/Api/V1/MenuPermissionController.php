@@ -5,19 +5,19 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class MenuPermissionController extends Controller
 {
     /**
      * Récupère les permissions et rôles de l'utilisateur connecté
      * pour synchroniser le menu Electron
-     * 
-     * @return \Illuminate\Http\JsonResponse
      */
     public function index(Request $request)
     {
         // Vérifier si l'utilisateur est authentifié
         if (!Auth::check()) {
+            Log::warning('Menu permissions: Utilisateur non authentifié');
             return response()->json([
                 'authenticated' => false,
                 'permissions' => [],
@@ -29,17 +29,21 @@ class MenuPermissionController extends Controller
         $user = Auth::user();
 
         // Récupérer les permissions
-        // Adapter selon votre package de permissions (Spatie, etc.)
         $permissions = $user->getAllPermissions()->pluck('name')->toArray();
         
         // Récupérer les rôles
         $roles = $user->getRoleNames()->toArray();
 
-        // Log pour debug
-        \Log::info('Menu permissions requested', [
+        // ✅ Log détaillé pour debug
+        Log::info('Menu permissions requested', [
             'user_id' => $user->id,
+            'user_name' => $user->name,
             'permissions_count' => count($permissions),
-            'roles_count' => count($roles)
+            'permissions' => $permissions,
+            'roles_count' => count($roles),
+            'roles' => $roles,
+            'ip' => $request->ip(),
+            'user_agent' => $request->userAgent()
         ]);
 
         return response()->json([
@@ -57,9 +61,6 @@ class MenuPermissionController extends Controller
 
     /**
      * Vérifier une permission spécifique
-     * 
-     * @param Request $request
-     * @return \Illuminate\Http\JsonResponse
      */
     public function check(Request $request)
     {
@@ -76,6 +77,12 @@ class MenuPermissionController extends Controller
         
         $hasPermission = $user->can($permission) || 
                         $user->hasRole('super-admin');
+
+        Log::info('Permission check', [
+            'user_id' => $user->id,
+            'permission' => $permission,
+            'result' => $hasPermission
+        ]);
 
         return response()->json([
             'permission' => $permission,

@@ -22,6 +22,7 @@
     try {
       console.log('📡 Récupération des permissions utilisateur...');
       
+      // ✅ Vérifier que la route correspond à celle définie dans api.php
       const response = await fetch('/api/v1/menu/permissions', {
         method: 'GET',
         credentials: 'include',
@@ -138,22 +139,22 @@
       // Dashboard
       'dashboard': '/dashboard',
       
-      // Ventes - ✅ CORRECTION DES ROUTES
+      // Ventes - ✅ ROUTES CORRIGÉES
       'new-sale': '/sales/create',
       'sales-list': '/sales',
-      'sales-returns': '/sales/returns',
+      'sales-returns': '/sales/returns', // ✅ Correspond à sales.returns.index
       
-      // Commandes - ✅ CORRECTION DES ROUTES
+      // Commandes - ✅ ROUTES CORRIGÉES
       'new-order': '/orders/create',
       'orders-list': '/orders',
-      'orders-returns': '/orders-returns',
+      'orders-returns': '/orders-returns', // ✅ Correspond à orders-returns.index
       
       // Produits
       'new-product': '/products/create',
       'products-catalog': '/products',
       'categories': '/categories',
       'products-trashed': '/products/trashed',
-      'inventory-adjustments': '/inventory/adjustments',
+      'inventory-adjustments': '/inventory-adjustments',
       
       // Clients
       'new-customer': '/customers/create',
@@ -180,7 +181,7 @@
       'sales-monthly': '/reports/sales/monthly',
       'products-bestsellers': '/reports/products/bestsellers',
       'customers-top': '/reports/customers/top',
-      'expenses-monthly': '/reports/expenses/monthly',
+      'expenses-monthly': '/reports/expenses/monthly', // ✅ Correspond à expenses.php
       'expenses-yearly': '/reports/expenses/yearly',
       'expenses-by-category': '/reports/expenses/category',
       
@@ -188,15 +189,17 @@
       'users-management': '/admin/users',
       'roles-management': '/admin/roles',
       'settings': '/settings',
+      'backup-restore': '/settings/backups',
       
       // Exports
       'export-reports-pdf': () => window.open('/reports/export/pdf', '_blank'),
       'export-reports-excel': () => window.open('/reports/export/excel', '_blank'),
-      'export-customers': () => window.open('/customers/export', '_blank'),
+      'export-customers': () => window.open('/customers/export', '_blank'), // ✅ Maintenant en GET
+      'export-customers-excel': '/customers/export', // Alias
       'export-expenses-excel': () => window.open('/expenses/export/excel', '_blank'),
       'import-customers': '/customers/import',
       
-      // Actions
+      // Actions spéciales
       'refresh-menu': () => updateElectronMenu(),
       'save': () => {
         const form = document.querySelector('form');

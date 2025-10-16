@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Route;
 // Customer Import/Export Routes (must be BEFORE resource routes)
 Route::get('customers/import', [CustomerController::class, 'import'])->name('customers.import');
 Route::post('customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
-Route::post('customers/export', [CustomerController::class, 'export'])->name('customers.export');
+Route::get('customers/export', [CustomerController::class, 'export'])->name('customers.export');
 
 // ✅ AJOUT DE LA ROUTE POUR LE TEMPLATE D'IMPORTATION
 Route::get('customers/download-template', [CustomerController::class, 'downloadTemplate'])->name('customers.download-template');

@@ -1,163 +1,500 @@
 @extends('layouts.app')
 
-@push('styles')
-    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
-    <style>
-        .ts-control .ts-input {
-            border-radius: 0.375rem !important;
-        }
-        .adjustment-row .form-control, .adjustment-row .form-select {
-            min-width: 120px;
-        }
-    </style>
-@endpush
+@section('title', 'Nouvel Ajustement d\'Inventaire')
 
 @section('content')
-<div class="container py-5">
+<div class="container-fluid py-4">
+    <!-- En-tête -->
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>Ajustement de Stock en Masse</h1>
-        <a href="{{ route('products.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Retour à la liste
+        <div>
+            <h1 class="h3 mb-1">
+                <i class="fas fa-clipboard-list text-primary"></i>
+                Nouvel Ajustement d'Inventaire
+            </h1>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Tableau de bord</a></li>
+                    <li class="breadcrumb-item"><a href="{{ route('inventory-adjustments.index') }}">Ajustements</a></li>
+                    <li class="breadcrumb-item active">Nouveau</li>
+                </ol>
+            </nav>
+        </div>
+        <a href="{{ route('inventory-adjustments.index') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Retour
         </a>
     </div>
 
-    <form action="{{ route('inventory-adjustments.store') }}" method="POST" id="adjustment-form">
+    <!-- Formulaire -->
+    <form action="{{ route('inventory-adjustments.store') }}" method="POST" id="adjustmentForm">
         @csrf
-        <div class="card shadow-sm">
-            <div class="card-header">
-                <h5 class="mb-0">1. Rechercher et Ajouter des Produits</h5>
-            </div>
-            <div class="card-body">
-                <div class="mb-3">
-                    <label for="product-search" class="form-label">Rechercher un produit par nom ou SKU</label>
-                    <select id="product-search" placeholder="Saisir pour rechercher..."></select>
-                </div>
-            </div>
-        </div>
-
-        <div class="card shadow-sm mt-4">
-            <div class="card-header">
-                <h5 class="mb-0">2. Définir les Ajustements</h5>
-            </div>
-            <div class="card-body">
-                @if ($errors->any())
-                    <div class="alert alert-danger">
-                        <p><strong>Veuillez corriger les erreurs ci-dessous :</strong></p>
-                        <ul>
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
+        
+        <div class="row">
+            <!-- Colonne principale -->
+            <div class="col-lg-8">
+                <!-- Informations générales -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-info-circle"></i>
+                            Informations Générales
+                        </h5>
                     </div>
-                @endif
+                    <div class="card-body">
+                        <div class="row">
+                            <!-- Type d'ajustement -->
+                            <div class="col-md-6 mb-3">
+                                <label for="type" class="form-label required">Type d'ajustement</label>
+                                <select name="type" id="type" class="form-select @error('type') is-invalid @enderror" required>
+                                    <option value="">-- Sélectionnez --</option>
+                                    @foreach($adjustmentTypes as $key => $label)
+                                        <option value="{{ $key }}" {{ old('type') == $key ? 'selected' : '' }}>
+                                            {{ $label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('type')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
 
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Produit</th>
-                                <th>Stock Actuel</th>
-                                <th>Variation (+/-)</th>
-                                <th>Type d'ajustement</th>
-                                <th>Raison (Optionnel)</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody id="adjustments-table-body">
-                            <tr id="no-products-row">
-                                <td colspan="6" class="text-center text-muted py-4">Aucun produit ajouté pour l'ajustement.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                            <!-- Raison -->
+                            <div class="col-md-6 mb-3">
+                                <label for="reason" class="form-label required">Raison</label>
+                                <input type="text" 
+                                       name="reason" 
+                                       id="reason" 
+                                       class="form-control @error('reason') is-invalid @enderror" 
+                                       value="{{ old('reason') }}"
+                                       placeholder="Ex: Inventaire physique"
+                                       required>
+                                @error('reason')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <!-- Notes -->
+                            <div class="col-12 mb-3">
+                                <label for="notes" class="form-label">Notes (optionnel)</label>
+                                <textarea name="notes" 
+                                          id="notes" 
+                                          rows="3" 
+                                          class="form-control @error('notes') is-invalid @enderror"
+                                          placeholder="Informations complémentaires...">{{ old('notes') }}</textarea>
+                                @error('notes')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Produits à ajuster -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-boxes"></i>
+                            Produits à Ajuster
+                            <span class="badge bg-light text-dark ms-2" id="itemsCount">0</span>
+                        </h5>
+                        <button type="button" class="btn btn-light btn-sm" id="addProductBtn">
+                            <i class="fas fa-plus"></i> Ajouter un produit
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        @error('adjustments')
+                            <div class="alert alert-danger">{{ $message }}</div>
+                        @enderror
+
+                        <!-- Container des produits -->
+                        <div id="productsContainer">
+                            <!-- Les lignes de produits seront ajoutées ici dynamiquement -->
+                        </div>
+
+                        <!-- Message si vide -->
+                        <div id="emptyMessage" class="text-center py-5 text-muted">
+                            <i class="fas fa-box-open fa-3x mb-3 opacity-50"></i>
+                            <p class="mb-0">Aucun produit ajouté. Cliquez sur "Ajouter un produit" pour commencer.</p>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="card-footer text-end">
-                <button type="submit" class="btn btn-primary btn-lg">
-                    <i class="fas fa-save me-2"></i>Enregistrer les Ajustements
-                </button>
+
+            <!-- Colonne latérale (résumé) -->
+            <div class="col-lg-4">
+                <!-- Résumé -->
+                <div class="card shadow-sm mb-4 sticky-top" style="top: 20px;">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-calculator"></i>
+                            Résumé
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Produits :</span>
+                            <strong id="summaryItemsCount">0</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Augmentations :</span>
+                            <strong class="text-success" id="summaryIncreases">0</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Diminutions :</span>
+                            <strong class="text-danger" id="summaryDecreases">0</strong>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between">
+                            <span><strong>Différence totale :</strong></span>
+                            <strong id="summaryTotal" class="text-primary">0</strong>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-transparent">
+                        <button type="submit" class="btn btn-primary w-100" id="submitBtn" disabled>
+                            <i class="fas fa-save"></i> Créer l'ajustement
+                        </button>
+                        <a href="{{ route('inventory-adjustments.index') }}" class="btn btn-outline-secondary w-100 mt-2">
+                            <i class="fas fa-times"></i> Annuler
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Aide -->
+                <div class="card shadow-sm border-warning">
+                    <div class="card-header bg-warning text-dark">
+                        <h6 class="mb-0">
+                            <i class="fas fa-lightbulb"></i>
+                            Aide
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <small>
+                            <p class="mb-2"><strong>Types d'ajustement :</strong></p>
+                            <ul class="ps-3 mb-2">
+                                <li><strong>Augmentation</strong> : Ajout de stock</li>
+                                <li><strong>Diminution</strong> : Retrait de stock</li>
+                                <li><strong>Correction</strong> : Mise à jour après inventaire</li>
+                                <li><strong>Perte/Vol</strong> : Stock manquant</li>
+                                <li><strong>Dommage</strong> : Produits endommagés</li>
+                            </ul>
+                            <p class="text-muted mb-0">
+                                <i class="fas fa-info-circle"></i>
+                                L'ajustement sera en attente d'approbation avant d'affecter les stocks.
+                            </p>
+                        </small>
+                    </div>
+                </div>
             </div>
         </div>
     </form>
 </div>
+
+<!-- Template pour ligne de produit (caché) -->
+<template id="productRowTemplate">
+    <div class="product-row card mb-3 border-start border-4 border-primary">
+        <div class="card-body">
+            <div class="row align-items-center">
+                <!-- Sélection produit -->
+                <div class="col-md-4 mb-3 mb-md-0">
+                    <label class="form-label required">Produit</label>
+                    <select name="adjustments[INDEX][product_id]" 
+                            class="form-select form-select-sm product-select" 
+                            required>
+                        <option value="">-- Rechercher un produit --</option>
+                    </select>
+                    <small class="text-muted">Stock actuel : <span class="current-stock">-</span></small>
+                </div>
+
+                <!-- Ancienne quantité -->
+                <div class="col-md-2 mb-3 mb-md-0">
+                    <label class="form-label required">Stock actuel</label>
+                    <input type="number" 
+                           name="adjustments[INDEX][old_quantity]" 
+                           class="form-control form-control-sm old-quantity" 
+                           min="0"
+                           readonly
+                           required>
+                </div>
+
+                <!-- Nouvelle quantité -->
+                <div class="col-md-2 mb-3 mb-md-0">
+                    <label class="form-label required">Nouveau stock</label>
+                    <input type="number" 
+                           name="adjustments[INDEX][new_quantity]" 
+                           class="form-control form-control-sm new-quantity" 
+                           min="0"
+                           required>
+                </div>
+
+                <!-- Différence -->
+                <div class="col-md-2 mb-3 mb-md-0">
+                    <label class="form-label">Différence</label>
+                    <input type="text" 
+                           class="form-control form-control-sm difference" 
+                           readonly>
+                </div>
+
+                <!-- Bouton supprimer -->
+                <div class="col-md-2 text-end">
+                    <label class="form-label d-none d-md-block">&nbsp;</label>
+                    <button type="button" class="btn btn-danger btn-sm remove-product">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+
+                <!-- Raison (optionnelle) -->
+                <div class="col-12 mt-2">
+                    <label class="form-label">Raison spécifique (optionnel)</label>
+                    <input type="text" 
+                           name="adjustments[INDEX][reason]" 
+                           class="form-control form-control-sm"
+                           placeholder="Raison spécifique pour ce produit">
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
 @endsection
 
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    let rowIndex = 0;
-    const tableBody = document.getElementById('adjustments-table-body');
-    const noProductsRow = document.getElementById('no-products-row');
+@push('styles')
+<style>
+    .required::after {
+        content: ' *';
+        color: red;
+    }
 
-    const tomSelect = new TomSelect('#product-search', {
-        valueField: 'id',
-        labelField: 'name',
-        searchField: ['name', 'sku'],
-        load: function(query, callback) {
-            if (!query.length) return callback();
-            fetch(`{{ route('api.v1.inventory.products.search') }}?q=${encodeURIComponent(query)}`)
-                .then(response => response.json())
-                .then(json => callback(json))
-                .catch(() => callback());
-        },
-        render: {
-            option: function(item, escape) {
-                return `<div>
-                            <span class="fw-bold">${escape(item.name)}</span>
-                            <small class="text-muted d-block">SKU: ${escape(item.sku)} | Stock: ${escape(item.quantity)}</small>
-                        </div>`;
-            },
-            item: function(item, escape) {
-                return `<div>${escape(item.name)}</div>`;
-            }
-        },
-        onItemAdd: function(value, $item) {
-            const product = this.options[value];
-            addProductRow(product);
-            this.clear();
-            this.blur();
-        }
+    .product-row {
+        transition: all 0.3s ease;
+    }
+
+    .product-row:hover {
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        transform: translateY(-2px);
+    }
+
+    .sticky-top {
+        z-index: 100;
+    }
+
+    #emptyMessage {
+        display: block;
+    }
+
+    .product-select {
+        max-width: 100%;
+    }
+
+    .difference {
+        font-weight: bold;
+        text-align: center;
+    }
+
+    .difference.positive {
+        color: #28a745;
+        background-color: #d4edda;
+    }
+
+    .difference.negative {
+        color: #dc3545;
+        background-color: #f8d7da;
+    }
+
+    .current-stock {
+        font-weight: bold;
+        color: #0d6efd;
+    }
+</style>
+@endpush
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let productIndex = 0;
+    const productsContainer = document.getElementById('productsContainer');
+    const emptyMessage = document.getElementById('emptyMessage');
+    const addProductBtn = document.getElementById('addProductBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const template = document.getElementById('productRowTemplate');
+
+    // Liste des produits (à charger via AJAX ou passer depuis le contrôleur)
+    let products = @json($products ?? []);
+
+    // Ajouter un produit
+    addProductBtn.addEventListener('click', function() {
+        addProductRow();
     });
 
-    function addProductRow(product) {
-        if (document.querySelector(`input[name="adjustments[${product.id}][product_id]"]`)) {
-            alert('Ce produit est déjà dans la liste.');
-            return;
+    function addProductRow() {
+        const clone = template.content.cloneNode(true);
+        const row = clone.querySelector('.product-row');
+        
+        // Remplacer INDEX par l'index actuel
+        row.innerHTML = row.innerHTML.replace(/INDEX/g, productIndex);
+        
+        // Remplir le select avec les produits
+        // Remplacer le select statique par un champ de recherche avec autocomplete
+        <input type="text" 
+            class="form-control form-control-sm product-search" 
+            placeholder="Rechercher un produit..."
+            autocomplete="off" />   
+
+        // Événements
+        setupRowEvents(row);
+
+        productsContainer.appendChild(row);
+        productIndex++;
+
+        // Cacher le message vide
+        emptyMessage.style.display = 'none';
+        
+        updateSummary();
+    }
+
+    function setupRowEvents(row) {
+        const select = row.querySelector('.product-select');
+        const oldQty = row.querySelector('.old-quantity');
+        const newQty = row.querySelector('.new-quantity');
+        const difference = row.querySelector('.difference');
+        const currentStock = row.querySelector('.current-stock');
+        const removeBtn = row.querySelector('.remove-product');
+
+        // Changement de produit
+        select.addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const stock = selectedOption.dataset.stock || 0;
+            
+            oldQty.value = stock;
+            currentStock.textContent = stock;
+            newQty.value = stock;
+            
+            calculateDifference();
+        });
+
+        // Changement de nouvelle quantité
+        newQty.addEventListener('input', calculateDifference);
+
+        // Calcul de la différence
+        function calculateDifference() {
+            const old = parseInt(oldQty.value) || 0;
+            const newVal = parseInt(newQty.value) || 0;
+            const diff = newVal - old;
+
+            difference.value = diff > 0 ? `+${diff}` : diff;
+            
+            // Couleur selon la différence
+            difference.classList.remove('positive', 'negative');
+            if (diff > 0) {
+                difference.classList.add('positive');
+            } else if (diff < 0) {
+                difference.classList.add('negative');
+            }
+
+            updateSummary();
         }
 
-        if (noProductsRow) {
-            noProductsRow.style.display = 'none';
-        }
-
-        const newRow = document.createElement('tr');
-        newRow.classList.add('adjustment-row');
-        newRow.innerHTML = `
-            <td>
-                <input type="hidden" name="adjustments[${rowIndex}][product_id]" value="${product.id}">
-                <strong>${product.name}</strong><br><small class="text-muted">SKU: ${product.sku}</small>
-            </td>
-            <td><span class="badge bg-info fs-6">${product.quantity}</span></td>
-            <td><input type="number" name="adjustments[${rowIndex}][quantity_change]" class="form-control" required></td>
-            <td>
-                <select name="adjustments[${rowIndex}][type]" class="form-select" required>
-                    @foreach($adjustmentTypes as $key => $label)
-                        <option value="{{ $key }}">{{ $label }}</option>
-                    @endforeach
-                </select>
-            </td>
-            <td><input type="text" name="adjustments[${rowIndex}][reason]" class="form-control" placeholder="Ex: Correction inventaire"></td>
-            <td><button type="button" class="btn btn-sm btn-danger remove-row-btn"><i class="fas fa-trash"></i></button></td>
-        `;
-        tableBody.appendChild(newRow);
-        rowIndex++;
-
-        newRow.querySelector('.remove-row-btn').addEventListener('click', () => {
-            newRow.remove();
-            if (tableBody.children.length === 1 && noProductsRow) { // Only noProductsRow left
-                noProductsRow.style.display = 'table-row';
+        // Supprimer la ligne
+        removeBtn.addEventListener('click', function() {
+            row.remove();
+            updateSummary();
+            
+            // Afficher le message si plus de produits
+            if (productsContainer.children.length === 0) {
+                emptyMessage.style.display = 'block';
             }
         });
     }
+
+    function updateSummary() {
+        const rows = productsContainer.querySelectorAll('.product-row');
+        let itemsCount = rows.length;
+        let increases = 0;
+        let decreases = 0;
+        let totalDiff = 0;
+
+        rows.forEach(row => {
+            const oldQty = parseInt(row.querySelector('.old-quantity').value) || 0;
+            const newQty = parseInt(row.querySelector('.new-quantity').value) || 0;
+            const diff = newQty - oldQty;
+
+            if (diff > 0) increases++;
+            if (diff < 0) decreases++;
+            totalDiff += diff;
+        });
+
+        // Mettre à jour le résumé
+        document.getElementById('itemsCount').textContent = itemsCount;
+        document.getElementById('summaryItemsCount').textContent = itemsCount;
+        document.getElementById('summaryIncreases').textContent = increases;
+        document.getElementById('summaryDecreases').textContent = decreases;
+        
+        const totalElement = document.getElementById('summaryTotal');
+        totalElement.textContent = totalDiff > 0 ? `+${totalDiff}` : totalDiff;
+        totalElement.className = totalDiff > 0 ? 'text-success' : (totalDiff < 0 ? 'text-danger' : 'text-muted');
+
+        // Activer/désactiver le bouton submit
+        submitBtn.disabled = itemsCount === 0;
+    }
+
+    // Validation du formulaire
+    document.getElementById('adjustmentForm').addEventListener('submit', function(e) {
+        const rows = productsContainer.querySelectorAll('.product-row');
+        
+        if (rows.length === 0) {
+            e.preventDefault();
+            alert('Veuillez ajouter au moins un produit.');
+            return false;
+        }
+
+        // Vérifier que tous les produits ont une différence non nulle
+        let hasChanges = false;
+        rows.forEach(row => {
+            const oldQty = parseInt(row.querySelector('.old-quantity').value) || 0;
+            const newQty = parseInt(row.querySelector('.new-quantity').value) || 0;
+            if (oldQty !== newQty) {
+                hasChanges = true;
+            }
+        });
+
+        if (!hasChanges) {
+            e.preventDefault();
+            alert('Aucun changement de stock détecté. Veuillez modifier au moins une quantité.');
+            return false;
+        }
+    });
+
+    const searchInput = row.querySelector('.product-search');
+    let searchTimeout;
+
+    searchInput.addEventListener('input', function() {
+        clearTimeout(searchTimeout);
+        const query = this.value.trim();
+        
+        if (query.length < 2) {
+            return;
+        }
+        
+        searchTimeout = setTimeout(() => searchProducts(query), 300);
+    });
+
+    async function searchProducts(query) {
+        try {
+            const response = await fetch(`/api/inventory/products/search?q=${encodeURIComponent(query)}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'include'
+            });
+            
+            const data = await response.json();
+            displaySearchResults(data.data || []);
+        } catch (error) {
+            console.error('Erreur recherche produits:', error);
+        }
+    }
+
+    // Ajouter automatiquement une ligne au chargement
+    addProductRow();
 });
 </script>
 @endpush

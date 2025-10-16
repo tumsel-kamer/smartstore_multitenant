@@ -82,7 +82,13 @@ class InventoryAdjustmentController extends Controller
     {
         $adjustmentTypes = $this->getAdjustmentTypes();
         
-        return view('inventory-adjustments.create', compact('adjustmentTypes'));
+        // ✅ Charger les produits avec les bonnes colonnes
+        $products = \App\Models\Product::select('id', 'name', 'code', 'stock_quantity')
+            ->whereNull('deleted_at') // Exclure les produits supprimés
+            ->orderBy('name')
+            ->get();
+        
+        return view('inventory-adjustments.create', compact('adjustmentTypes', 'products'));
     }
 
     /**
@@ -97,76 +103,70 @@ class InventoryAdjustmentController extends Controller
                 ->withInput();
         }
 
-        // Validation des données
+        // Validation
         $validated = $request->validate([
+            'type' => 'required|in:increase,decrease,correction,loss,damage,theft,return,transfer',
+            'reason' => 'required|string|max:255',
+            'notes' => 'nullable|string',
             'adjustments' => 'required|array|min:1',
             'adjustments.*.product_id' => 'required|exists:products,id',
-            'adjustments.*.quantity_change' => 'required|integer|not_in:0',
-            'adjustments.*.type' => 'required|in:increase,decrease,correction,loss,damage,theft,return,transfer',
-            'adjustments.*.reason' => 'nullable|string|max:255'
-        ], [
-            'adjustments.required' => 'Veuillez ajouter au moins un produit pour l\'ajustement.',
-            'adjustments.min' => 'Veuillez ajouter au moins un produit pour l\'ajustement.',
-            'adjustments.*.product_id.required' => 'Le produit est requis.',
-            'adjustments.*.product_id.exists' => 'Le produit sélectionné n\'existe pas.',
-            'adjustments.*.quantity_change.required' => 'La variation de quantité est requise.',
-            'adjustments.*.quantity_change.integer' => 'La variation doit être un nombre entier.',
-            'adjustments.*.quantity_change.not_in' => 'La variation ne peut pas être zéro.',
-            'adjustments.*.type.required' => 'Le type d\'ajustement est requis.',
-            'adjustments.*.type.in' => 'Type d\'ajustement invalide.',
-            'adjustments.*.reason.max' => 'La raison ne peut pas dépasser 255 caractères.'
+            'adjustments.*.old_quantity' => 'required|integer|min:0',
+            'adjustments.*.new_quantity' => 'required|integer|min:0',
+            'adjustments.*.reason' => 'nullable|string|max:255',
         ]);
 
+        // ✅ AJOUT : Vérifier que les quantités actuelles correspondent
+        foreach ($validated['adjustments'] as $index => $item) {
+            $product = Product::findOrFail($item['product_id']);
+            
+            if ($product->stock_quantity != $item['old_quantity']) {
+                return redirect()->back()
+                    ->withErrors([
+                        "adjustments.{$index}.old_quantity" => "Le stock actuel de {$product->name} a changé. Actuellement : {$product->stock_quantity}"
+                    ])
+                    ->withInput();
+            }
+        }
+
+        DB::beginTransaction();
+        
         try {
-            $processedCount = 0;
+            // Créer l'ajustement principal
+            $adjustment = InventoryAdjustment::create([
+                'reference' => InventoryAdjustment::generateReference(),
+                'type' => $validated['type'],
+                'reason' => $validated['reason'],
+                'notes' => $validated['notes'] ?? null,
+                'status' => InventoryAdjustment::STATUS_PENDING,
+                'user_id' => Auth::id(),
+                'total_items' => count($validated['adjustments']),
+            ]);
 
-            // Traiter chaque ajustement
-            foreach ($validated['adjustments'] as $adjustment) {
-                // Créer l'enregistrement d'ajustement
-                InventoryAdjustment::create([
-                    'product_id' => $adjustment['product_id'],
-                    'quantity_change' => $adjustment['quantity_change'],
-                    'type' => $adjustment['type'],
-                    'reason' => $adjustment['reason'] ?? null,
-                    'user_id' => auth()->id(), // Si vous avez un système d'authentification
-                    'created_at' => now(),
-                    'updated_at' => now()
+            // Créer les items d'ajustement
+            foreach ($validated['adjustments'] as $item) {
+                $quantityDifference = $item['new_quantity'] - $item['old_quantity'];
+                
+                InventoryAdjustmentItem::create([
+                    'adjustment_id' => $adjustment->id,
+                    'product_id' => $item['product_id'],
+                    'old_quantity' => $item['old_quantity'],
+                    'new_quantity' => $item['new_quantity'],
+                    'quantity_difference' => $quantityDifference,
+                    'reason' => $item['reason'] ?? null,
                 ]);
-
-                // Mettre à jour le stock du produit
-                $product = Product::find($adjustment['product_id']);
-                if ($product) {
-                    $quantityChange = $adjustment['quantity_change'];
-                    
-                    // Si c'est une diminution ou perte, le changement est négatif
-                    if (in_array($adjustment['type'], ['decrease', 'loss', 'damage', 'theft'])) {
-                        $quantityChange = -abs($quantityChange);
-                    } else {
-                        $quantityChange = abs($quantityChange);
-                    }
-                    
-                    $newQuantity = $product->quantity + $quantityChange;
-                    
-                    // S'assurer que la quantité ne devient pas négative
-                    if ($newQuantity < 0) {
-                        return redirect()->back()
-                            ->withErrors(['error' => "La quantité du produit '{$product->name}' ne peut pas être négative."])
-                            ->withInput();
-                    }
-                    
-                    $product->update(['quantity' => $newQuantity]);
-                    $processedCount++;
-                }
             }
 
-            return redirect()->route('products.index')
-                ->with('success', "Ajustements de stock enregistrés avec succès. {$processedCount} produit(s) mis à jour.");
+            DB::commit();
+
+            return redirect()->route('inventory-adjustments.show', $adjustment)
+                ->with('success', 'Ajustement créé avec succès. En attente d\'approbation.');
                 
         } catch (\Exception $e) {
-            \Log::error('Erreur lors de l\'ajustement de stock: ' . $e->getMessage());
+            DB::rollback();
+            \Log::error('Erreur création ajustement: ' . $e->getMessage());
             
             return redirect()->back()
-                ->withErrors(['error' => 'Une erreur est survenue lors de l\'enregistrement des ajustements. Veuillez réessayer.'])
+                ->withErrors(['error' => 'Erreur lors de la création de l\'ajustement.'])
                 ->withInput();
         }
     }
@@ -313,22 +313,217 @@ class InventoryAdjustmentController extends Controller
     }
 
     /**
-     * Search products for AJAX requests.
+     * Search products for AJAX requests with enhanced filtering and pagination.
+     * 
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
      */
     public function searchProducts(Request $request)
     {
-        $query = $request->get('q', '');
-        
-        $products = Product::where(function($q) use ($query) {
-            $q->where('name', 'like', "%{$query}%")
-              ->orWhere('sku', 'like', "%{$query}%");
-        })
-        ->select('id', 'name', 'sku', 'stock_quantity', 'price')
-        ->orderBy('name')
-        ->limit(10)
-        ->get();
-        
-        return response()->json($products);
+        try {
+            $query = $request->get('q', '');
+            $limit = $request->get('limit', 20);
+            $page = $request->get('page', 1);
+            $categoryId = $request->get('category_id');
+            $inStock = $request->get('in_stock', false);
+            
+            // Validation
+            if (strlen($query) < 2 && empty($categoryId)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Veuillez entrer au moins 2 caractères',
+                    'data' => []
+                ], 400);
+            }
+
+            // Construction de la requête
+            $productsQuery = Product::query()
+                ->select([
+                    'id',
+                    'name',
+                    'code',
+                    'stock_quantity',
+                    'price',
+                    'category_id',
+                    'image',
+                    'unit'
+                ])
+                ->with('category:id,name');
+
+            // Recherche par texte
+            if (!empty($query)) {
+                $productsQuery->where(function($q) use ($query) {
+                    $q->where('name', 'like', "%{$query}%")
+                    ->orWhere('code', 'like', "%{$query}%")
+                    ->orWhere('barcode', 'like', "%{$query}%");
+                });
+            }
+
+            // Filtre par catégorie
+            if (!empty($categoryId)) {
+                $productsQuery->where('category_id', $categoryId);
+            }
+
+            // Filtre produits en stock uniquement
+            if ($inStock) {
+                $productsQuery->where('stock_quantity', '>', 0);
+            }
+
+            // Exclure les produits archivés
+            $productsQuery->whereNull('deleted_at');
+
+            // Tri
+            $productsQuery->orderBy('name', 'asc');
+
+            // Pagination
+            $products = $productsQuery
+                ->limit($limit)
+                ->offset(($page - 1) * $limit)
+                ->get();
+
+            // Compter le total (pour la pagination)
+            $total = $productsQuery->count();
+
+            // Formater les résultats
+            $formattedProducts = $products->map(function($product) {
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'code' => $product->code,
+                    'stock_quantity' => $product->stock_quantity,
+                    'price' => $product->price,
+                    'category' => $product->category ? $product->category->name : null,
+                    'unit' => $product->unit ?? 'unité',
+                    'image' => $product->image,
+                    'label' => sprintf(
+                        '%s (%s) - Stock: %d %s - %s FCFA',
+                        $product->name,
+                        $product->code,
+                        $product->stock_quantity,
+                        $product->unit ?? 'unité',
+                        number_format($product->price, 0, ',', ' ')
+                    ),
+                    'stock_status' => $this->getStockStatus($product->stock_quantity),
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'data' => $formattedProducts,
+                'pagination' => [
+                    'total' => $total,
+                    'per_page' => $limit,
+                    'current_page' => $page,
+                    'last_page' => ceil($total / $limit),
+                    'has_more' => ($page * $limit) < $total
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('Erreur recherche produits: ' . $e->getMessage());
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la recherche',
+                'error' => config('app.debug') ? $e->getMessage() : null
+            ], 500);
+        }
+    }
+
+    /**
+     * Get stock status with color indicator.
+     * 
+     * @param int $quantity
+     * @return array
+     */
+    private function getStockStatus($quantity)
+    {
+        if ($quantity <= 0) {
+            return [
+                'label' => 'Rupture de stock',
+                'color' => 'danger',
+                'icon' => 'fas fa-times-circle'
+            ];
+        } elseif ($quantity <= 10) {
+            return [
+                'label' => 'Stock faible',
+                'color' => 'warning',
+                'icon' => 'fas fa-exclamation-triangle'
+            ];
+        } elseif ($quantity <= 50) {
+            return [
+                'label' => 'Stock moyen',
+                'color' => 'info',
+                'icon' => 'fas fa-info-circle'
+            ];
+        } else {
+            return [
+                'label' => 'Stock suffisant',
+                'color' => 'success',
+                'icon' => 'fas fa-check-circle'
+            ];
+        }
+    }
+
+    /**
+     * Get product details by ID for AJAX.
+     * 
+     * @param Request $request
+     * @param Product $product
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function getProductDetails(Request $request, Product $product)
+    {
+        try {
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'code' => $product->code,
+                    'barcode' => $product->barcode,
+                    'stock_quantity' => $product->stock_quantity,
+                    'price' => $product->price,
+                    'cost' => $product->cost,
+                    'category' => $product->category,
+                    'unit' => $product->unit ?? 'unité',
+                    'image' => $product->image,
+                    'description' => $product->description,
+                    'stock_status' => $this->getStockStatus($product->stock_quantity),
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Produit introuvable'
+            ], 404);
+        }
+    }
+
+    /**
+     * Get categories for filtering.
+     * 
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function getCategories()
+    {
+        try {
+            $categories = \App\Models\Category::select('id', 'name')
+                ->orderBy('name')
+                ->get();
+
+            return response()->json([
+                'success' => true,
+                'data' => $categories
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors du chargement des catégories'
+            ], 500);
+        }
     }
 
     /**
@@ -367,19 +562,52 @@ class InventoryAdjustmentController extends Controller
     /**
      * Cancel an adjustment.
      */
+    
+
+
+    /**
+     * Cancel an adjustment.
+     *
+     * @param InventoryAdjustment $adjustment
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cancel(InventoryAdjustment $adjustment)
     {
+        // Vérifier les permissions
+        if (!auth()->user() || !auth()->user()->can('modifier-ajustements-inventaire')) {
+            abort(403, 'Vous n\'avez pas la permission d\'annuler cet ajustement.');
+        }
+
+        // Vérifier si l'ajustement peut être annulé
         if (!$adjustment->canBeCancelled()) {
             return redirect()->route('inventory-adjustments.show', $adjustment)
                 ->with('error', 'Cet ajustement ne peut plus être annulé.');
         }
         
-        $adjustment->update([
-            'status' => InventoryAdjustment::STATUS_CANCELLED,
-        ]);
-        
-        return redirect()->route('inventory-adjustments.show', $adjustment)
-            ->with('success', 'Ajustement annulé avec succès.');
+        try {
+            $adjustment->update([
+                'status' => InventoryAdjustment::STATUS_CANCELLED,
+            ]);
+            
+            // Log de l'activité
+            activity()
+                ->performedOn($adjustment)
+                ->causedBy(auth()->user())
+                ->withProperties([
+                    'reference' => $adjustment->reference,
+                    'type' => $adjustment->type,
+                ])
+                ->log('Ajustement d\'inventaire annulé');
+            
+            return redirect()->route('inventory-adjustments.show', $adjustment)
+                ->with('success', 'Ajustement annulé avec succès.');
+                
+        } catch (\Exception $e) {
+            \Log::error('Erreur annulation ajustement: ' . $e->getMessage());
+            
+            return redirect()->route('inventory-adjustments.show', $adjustment)
+                ->with('error', 'Erreur lors de l\'annulation de l\'ajustement.');
+        }
     }
 
     /**
@@ -438,7 +666,7 @@ class InventoryAdjustmentController extends Controller
             foreach ($adjustments as $adjustment) {
                 // Appliquer les ajustements aux stocks
                 foreach ($adjustment->items as $item) {
-                    $product = $item->product;
+                    $product = Product::findOrFail($item->product_id);
                     $product->update([
                         'stock_quantity' => $item->new_quantity
                     ]);
@@ -477,11 +705,14 @@ class InventoryAdjustmentController extends Controller
         }
         
         if ($request->filled('type')) {
-            $query->byType($request->type);
+            $query->where('type', $request->type);
         }
         
         if ($request->filled('date_from') && $request->filled('date_to')) {
-            $query->dateRange($request->date_from, $request->date_to);
+            $query->whereBetween('created_at', [
+                $request->date_from . ' 00:00:00',
+                $request->date_to . ' 23:59:59'
+            ]);
         }
         
         $adjustments = $query->get();
@@ -489,12 +720,18 @@ class InventoryAdjustmentController extends Controller
         $filename = 'ajustements_inventaire_' . now()->format('Y-m-d_H-i-s') . '.csv';
         
         $headers = [
-            'Content-Type' => 'text/csv',
+            'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => "attachment; filename=\"$filename\"",
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0'
         ];
         
         $callback = function() use ($adjustments) {
             $file = fopen('php://output', 'w');
+            
+            // BOM UTF-8 pour Excel
+            fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
             
             // Headers CSV
             fputcsv($file, [
@@ -508,21 +745,23 @@ class InventoryAdjustmentController extends Controller
                 'Date d\'approbation',
                 'Nombre d\'items',
                 'Différence totale',
-            ]);
+            ], ';'); // Utiliser ; comme séparateur pour Excel français
             
             foreach ($adjustments as $adjustment) {
+                $totalDifference = $adjustment->items->sum('quantity_difference');
+                
                 fputcsv($file, [
                     $adjustment->reference,
-                    $adjustment->type_label,
+                    ucfirst($adjustment->type),
                     $adjustment->reason,
-                    $adjustment->status_label,
-                    $adjustment->user->name ?? '',
+                    ucfirst($adjustment->status),
+                    $adjustment->user->name ?? 'N/A',
                     $adjustment->created_at->format('d/m/Y H:i'),
-                    $adjustment->approvedBy->name ?? '',
-                    $adjustment->approved_at?->format('d/m/Y H:i') ?? '',
-                    $adjustment->product_count,
-                    $adjustment->total_quantity_difference,
-                ]);
+                    $adjustment->approvedBy->name ?? 'N/A',
+                    $adjustment->approved_at?->format('d/m/Y H:i') ?? 'N/A',
+                    $adjustment->items->count(),
+                    $totalDifference,
+                ], ';');
             }
             
             fclose($file);

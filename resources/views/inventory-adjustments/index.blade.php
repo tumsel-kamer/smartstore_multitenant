@@ -1,402 +1,348 @@
 @extends('layouts.app')
 
-@push('styles')
-<style>
-    .adjustment-row .form-control, .adjustment-row .form-select {
-        min-width: 120px;
-    }
-    .product-search-container {
-        position: relative;
-    }
-    .search-dropdown {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        background: white;
-        border: 1px solid #dee2e6;
-        border-top: none;
-        border-radius: 0 0 0.375rem 0.375rem;
-        max-height: 250px;
-        overflow-y: auto;
-        z-index: 1000;
-        display: none;
-        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-    }
-    .search-option {
-        padding: 0.75rem;
-        cursor: pointer;
-        border-bottom: 1px solid #f8f9fa;
-        transition: background-color 0.15s ease-in-out;
-    }
-    .search-option:hover {
-        background-color: #f8f9fa;
-    }
-    .search-option:last-child {
-        border-bottom: none;
-    }
-    .search-option.no-results {
-        cursor: default;
-        color: #6c757d;
-        font-style: italic;
-    }
-    .loading-spinner {
-        display: none;
-        position: absolute;
-        right: 0.75rem;
-        top: 50%;
-        transform: translateY(-50%);
-    }
-</style>
-@endpush
+@section('title', 'Ajustements d\'inventaire')
 
 @section('content')
-<div class="container py-5">
+<div class="container-fluid py-4">
+    {{-- Header avec actions --}}
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>Ajustement de Stock en Masse</h1>
-        <a href="{{ route('products.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Retour à la liste
-        </a>
+        <div>
+            <h2 class="mb-1">
+                <i class="fas fa-boxes text-primary"></i> 
+                Ajustements d'inventaire
+            </h2>
+            <p class="text-muted mb-0">
+                Gérez les ajustements de stock de vos produits
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ route('inventory-adjustments.reports') }}" class="btn btn-outline-info">
+                <i class="fas fa-chart-bar"></i> Rapports
+            </a>
+            @can('creer-ajustements-inventaire')
+            <a href="{{ route('inventory-adjustments.create') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Nouvel ajustement
+            </a>
+            @endcan
+        </div>
     </div>
 
-    <form action="{{ route('inventory-adjustments.store') }}" method="POST" id="adjustment-form">
-        @csrf
-        <div class="card shadow-sm">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0"><i class="fas fa-search me-2"></i>1. Rechercher et Ajouter des Produits</h5>
-            </div>
-            <div class="card-body">
-                <div class="mb-3">
-                    <label for="product-search" class="form-label fw-bold">Rechercher un produit par nom ou SKU</label>
-                    <div class="product-search-container">
-                        <input type="text" id="product-search" class="form-control" placeholder="Commencez à taper pour rechercher..." autocomplete="off">
-                        <div class="loading-spinner">
-                            <div class="spinner-border spinner-border-sm text-primary" role="status">
-                                <span class="visually-hidden">Recherche en cours...</span>
-                            </div>
-                        </div>
-                        <div id="search-dropdown" class="search-dropdown"></div>
+    {{-- Alertes --}}
+    @if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fas fa-check-circle"></i> {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
+
+    @if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fas fa-exclamation-circle"></i> {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
+
+    {{-- Filtres et recherche --}}
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form action="{{ route('inventory-adjustments.index') }}" method="GET" id="filterForm">
+                <div class="row g-3">
+                    {{-- Recherche --}}
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-search text-muted"></i> Recherche
+                        </label>
+                        <input type="text" name="search" class="form-control" 
+                               placeholder="Référence, raison, notes..." 
+                               value="{{ request('search') }}">
                     </div>
-                    <small class="form-text text-muted">Tapez au moins 2 caractères pour rechercher</small>
+
+                    {{-- Filtre statut --}}
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-flag text-muted"></i> Statut
+                        </label>
+                        <select name="status" class="form-select">
+                            <option value="">Tous</option>
+                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>
+                                En attente
+                            </option>
+                            <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>
+                                Approuvé
+                            </option>
+                            <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>
+                                Annulé
+                            </option>
+                        </select>
+                    </div>
+
+                    {{-- Filtre type --}}
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-tags text-muted"></i> Type
+                        </label>
+                        <select name="type" class="form-select">
+                            <option value="">Tous</option>
+                            <option value="increase" {{ request('type') == 'increase' ? 'selected' : '' }}>
+                                Augmentation
+                            </option>
+                            <option value="decrease" {{ request('type') == 'decrease' ? 'selected' : '' }}>
+                                Diminution
+                            </option>
+                            <option value="correction" {{ request('type') == 'correction' ? 'selected' : '' }}>
+                                Correction
+                            </option>
+                            <option value="loss" {{ request('type') == 'loss' ? 'selected' : '' }}>
+                                Perte
+                            </option>
+                            <option value="damage" {{ request('type') == 'damage' ? 'selected' : '' }}>
+                                Dommage
+                            </option>
+                            <option value="theft" {{ request('type') == 'theft' ? 'selected' : '' }}>
+                                Vol
+                            </option>
+                            <option value="return" {{ request('type') == 'return' ? 'selected' : '' }}>
+                                Retour
+                            </option>
+                            <option value="transfer" {{ request('type') == 'transfer' ? 'selected' : '' }}>
+                                Transfert
+                            </option>
+                        </select>
+                    </div>
+
+                    {{-- Date de début --}}
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-calendar-alt text-muted"></i> Du
+                        </label>
+                        <input type="date" name="date_from" class="form-control" 
+                               value="{{ request('date_from') }}">
+                    </div>
+
+                    {{-- Date de fin --}}
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-calendar-check text-muted"></i> Au
+                        </label>
+                        <input type="date" name="date_to" class="form-control" 
+                               value="{{ request('date_to') }}">
+                    </div>
                 </div>
-            </div>
-        </div>
 
-        <div class="card shadow-sm mt-4">
-            <div class="card-header bg-success text-white">
-                <h5 class="mb-0"><i class="fas fa-edit me-2"></i>2. Définir les Ajustements</h5>
-            </div>
-            <div class="card-body">
-                @if ($errors->any())
-                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                        <h6 class="alert-heading"><i class="fas fa-exclamation-triangle me-2"></i>Erreurs de validation</h6>
-                        <ul class="mb-0">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                {{-- Boutons d'action --}}
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                    <div class="text-muted small">
+                        <i class="fas fa-info-circle"></i>
+                        {{ $adjustments->total() }} résultat(s) trouvé(s)
                     </div>
-                @endif
+                    <div class="d-flex gap-2">
+                        <a href="{{ route('inventory-adjustments.index') }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-redo"></i> Réinitialiser
+                        </a>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="fas fa-filter"></i> Filtrer
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
 
+    {{-- Tableau des ajustements --}}
+    <div class="card shadow-sm">
+        <div class="card-body">
+            @if($adjustments->isEmpty())
+                <div class="text-center py-5">
+                    <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                    <h5 class="text-muted">Aucun ajustement d'inventaire trouvé</h5>
+                    <p class="text-muted mb-4">
+                        Créez votre premier ajustement pour commencer à gérer votre stock
+                    </p>
+                    @can('creer-ajustements-inventaire')
+                    <a href="{{ route('inventory-adjustments.create') }}" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Créer un ajustement
+                    </a>
+                    @endcan
+                </div>
+            @else
                 <div class="table-responsive">
-                    <table class="table table-striped table-hover">
-                        <thead class="table-dark">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
                             <tr>
-                                <th>Produit</th>
-                                <th>Stock Actuel</th>
-                                <th>Variation (+/-)</th>
-                                <th>Type d'ajustement</th>
-                                <th>Raison (Optionnel)</th>
-                                <th width="80">Action</th>
+                                <th>
+                                    <a href="{{ route('inventory-adjustments.index', array_merge(request()->all(), ['sort_by' => 'reference', 'sort_order' => request('sort_order') == 'asc' ? 'desc' : 'asc'])) }}" 
+                                       class="text-decoration-none text-dark">
+                                        Référence 
+                                        @if(request('sort_by') == 'reference')
+                                            <i class="fas fa-sort-{{ request('sort_order') == 'asc' ? 'up' : 'down' }}"></i>
+                                        @endif
+                                    </a>
+                                </th>
+                                <th>Type</th>
+                                <th>Raison</th>
+                                <th>Statut</th>
+                                <th>
+                                    <a href="{{ route('inventory-adjustments.index', array_merge(request()->all(), ['sort_by' => 'created_at', 'sort_order' => request('sort_order') == 'asc' ? 'desc' : 'asc'])) }}" 
+                                       class="text-decoration-none text-dark">
+                                        Date 
+                                        @if(request('sort_by') == 'created_at' || !request('sort_by'))
+                                            <i class="fas fa-sort-{{ request('sort_order') == 'desc' || !request('sort_order') ? 'down' : 'up' }}"></i>
+                                        @endif
+                                    </a>
+                                </th>
+                                <th>Créé par</th>
+                                <th class="text-center">Produits</th>
+                                <th class="text-end">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="adjustments-table-body">
-                            <tr id="no-products-row">
-                                <td colspan="6" class="text-center text-muted py-5">
-                                    <i class="fas fa-inbox fa-3x mb-3 d-block"></i>
-                                    <strong>Aucun produit ajouté pour l'ajustement</strong>
-                                    <br><small>Utilisez la recherche ci-dessus pour ajouter des produits</small>
+                        <tbody>
+                            @foreach($adjustments as $adjustment)
+                            <tr>
+                                <td>
+                                    <strong class="text-primary">{{ $adjustment->reference }}</strong>
+                                </td>
+                                <td>
+                                    @php
+                                        $typeIcons = [
+                                            'increase' => ['icon' => 'arrow-up', 'color' => 'success'],
+                                            'decrease' => ['icon' => 'arrow-down', 'color' => 'danger'],
+                                            'correction' => ['icon' => 'edit', 'color' => 'warning'],
+                                            'loss' => ['icon' => 'minus-circle', 'color' => 'danger'],
+                                            'damage' => ['icon' => 'exclamation-triangle', 'color' => 'warning'],
+                                            'theft' => ['icon' => 'user-secret', 'color' => 'danger'],
+                                            'return' => ['icon' => 'undo', 'color' => 'info'],
+                                            'transfer' => ['icon' => 'exchange-alt', 'color' => 'primary'],
+                                        ];
+                                        $type = $typeIcons[$adjustment->type] ?? ['icon' => 'question', 'color' => 'secondary'];
+                                    @endphp
+                                    <span class="badge bg-{{ $type['color'] }}">
+                                        <i class="fas fa-{{ $type['icon'] }}"></i>
+                                        {{ $adjustment->type_label }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="text-truncate" style="max-width: 200px;" title="{{ $adjustment->reason }}">
+                                        {{ $adjustment->reason }}
+                                    </div>
+                                </td>
+                                <td>
+                                    @php
+                                        $statusColors = [
+                                            'pending' => 'warning',
+                                            'approved' => 'success',
+                                            'cancelled' => 'danger'
+                                        ];
+                                        $color = $statusColors[$adjustment->status] ?? 'secondary';
+                                    @endphp
+                                    <span class="badge bg-{{ $color }}">
+                                        {{ $adjustment->status_label }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        {{ $adjustment->created_at->format('d/m/Y') }}
+                                        <br>
+                                        {{ $adjustment->created_at->format('H:i') }}
+                                    </small>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="avatar-sm bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center me-2">
+                                            <i class="fas fa-user text-primary"></i>
+                                        </div>
+                                        <div>
+                                            <small class="fw-semibold d-block">
+                                                {{ $adjustment->user->name ?? 'N/A' }}
+                                            </small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-info">
+                                        {{ $adjustment->items->count() }}
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="btn-group" role="group">
+                                        @can('voir-ajustements-inventaire')
+                                        <a href="{{ route('inventory-adjustments.show', $adjustment) }}" 
+                                           class="btn btn-sm btn-outline-primary" 
+                                           title="Voir les détails">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        @endcan
+
+                                        @if($adjustment->status === 'pending')
+                                            @can('modifier-ajustements-inventaire')
+                                            <a href="{{ route('inventory-adjustments.edit', $adjustment) }}" 
+                                               class="btn btn-sm btn-outline-warning" 
+                                               title="Modifier">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            @endcan
+
+                                            @can('approuver-ajustements-inventaire')
+                                            <form action="{{ route('inventory-adjustments.approve', $adjustment) }}" 
+                                                  method="POST" 
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Confirmer l\'approbation de cet ajustement ?')">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-success" title="Approuver">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </form>
+                                            @endcan
+
+                                            @can('supprimer-ajustements-inventaire')
+                                            <form action="{{ route('inventory-adjustments.destroy', $adjustment) }}" 
+                                                  method="POST" 
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet ajustement ?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                            @endcan
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
-            </div>
-            <div class="card-footer bg-light text-end">
-                <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
-                    <i class="fas fa-save me-2"></i>Enregistrer les Ajustements
-                </button>
-            </div>
-        </div>
-    </form>
-</div>
-@endsection
 
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    let rowIndex = 0;
-    let searchTimeout;
-    const tableBody = document.getElementById('adjustments-table-body');
-    const noProductsRow = document.getElementById('no-products-row');
-    const form = document.getElementById('adjustment-form');
-    const searchInput = document.getElementById('product-search');
-    const searchDropdown = document.getElementById('search-dropdown');
-    const loadingSpinner = document.querySelector('.loading-spinner');
-
-    // Search functionality
-    searchInput.addEventListener('input', function() {
-        const query = this.value.trim();
-        
-        clearTimeout(searchTimeout);
-        
-        if (query.length < 2) {
-            hideDropdown();
-            hideLoading();
-            return;
-        }
-
-        showLoading();
-        
-        searchTimeout = setTimeout(() => {
-            searchProducts(query);
-        }, 300);
-    });
-
-    // Hide dropdown when clicking outside
-    document.addEventListener('click', function(e) {
-        if (!e.target.closest('.product-search-container')) {
-            hideDropdown();
-        }
-    });
-
-    // Hide dropdown on escape key
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            hideDropdown();
-            searchInput.blur();
-        }
-    });
-
-    function showLoading() {
-        loadingSpinner.style.display = 'block';
-    }
-
-    function hideLoading() {
-        loadingSpinner.style.display = 'none';
-    }
-
-    function searchProducts(query) {
-        fetch(`{{ route('api.v1.inventory.products.search') }}?q=${encodeURIComponent(query)}`)
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Erreur réseau');
-                }
-                return response.json();
-            })
-            .then(products => {
-                hideLoading();
-                displaySearchResults(products);
-            })
-            .catch(error => {
-                console.error('Erreur de recherche:', error);
-                hideLoading();
-                showErrorMessage();
-            });
-    }
-
-    function displaySearchResults(products) {
-        searchDropdown.innerHTML = '';
-        
-        if (products.length === 0) {
-            const noResult = document.createElement('div');
-            noResult.className = 'search-option no-results';
-            noResult.innerHTML = '<i class="fas fa-search me-2"></i>Aucun produit trouvé';
-            searchDropdown.appendChild(noResult);
-        } else {
-            products.forEach(product => {
-                const option = document.createElement('div');
-                option.className = 'search-option';
-                option.innerHTML = `
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                            <div class="fw-bold text-primary">${escapeHtml(product.name)}</div>
-                            <small class="text-muted">
-                                <i class="fas fa-barcode me-1"></i>SKU: ${escapeHtml(product.sku)} | 
-                                <i class="fas fa-boxes me-1"></i>Stock: ${escapeHtml(product.quantity)}
-                            </small>
-                        </div>
-                        <i class="fas fa-plus-circle text-success"></i>
+                {{-- Pagination --}}
+                <div class="d-flex justify-content-between align-items-center mt-4">
+                    <div class="text-muted small">
+                        Affichage de {{ $adjustments->firstItem() }} à {{ $adjustments->lastItem() }} 
+                        sur {{ $adjustments->total() }} résultats
                     </div>
-                `;
-                option.addEventListener('click', () => {
-                    addProductRow(product);
-                    searchInput.value = '';
-                    hideDropdown();
-                });
-                searchDropdown.appendChild(option);
-            });
-        }
-        
-        showDropdown();
-    }
+                    <div>
+                        {{ $adjustments->links() }}
+                    </div>
+                </div>
+            @endif
+        </div>
+    </div>
+</div>
 
-    function showErrorMessage() {
-        searchDropdown.innerHTML = '';
-        const errorOption = document.createElement('div');
-        errorOption.className = 'search-option no-results';
-        errorOption.innerHTML = '<i class="fas fa-exclamation-triangle text-danger me-2"></i>Erreur lors de la recherche';
-        searchDropdown.appendChild(errorOption);
-        showDropdown();
-    }
+<style>
+.avatar-sm {
+    width: 32px;
+    height: 32px;
+}
 
-    function showDropdown() {
-        searchDropdown.style.display = 'block';
-    }
+.table-hover tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.05);
+    cursor: pointer;
+}
 
-    function hideDropdown() {
-        searchDropdown.style.display = 'none';
-    }
-
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
-
-    // Form validation
-    form.addEventListener('submit', function(e) {
-        const adjustmentRows = document.querySelectorAll('.adjustment-row');
-        if (adjustmentRows.length === 0) {
-            e.preventDefault();
-            showAlert('Veuillez ajouter au moins un produit pour l\'ajustement.', 'warning');
-            return false;
-        }
-
-        let hasValidChanges = false;
-        let hasEmptyFields = false;
-
-        adjustmentRows.forEach(row => {
-            const quantityInput = row.querySelector('input[name$="[quantity_change]"]');
-            const typeSelect = row.querySelector('select[name$="[type]"]');
-            
-            if (!quantityInput.value || !typeSelect.value) {
-                hasEmptyFields = true;
-            } else if (parseInt(quantityInput.value) !== 0) {
-                hasValidChanges = true;
-            }
-        });
-
-        if (hasEmptyFields) {
-            e.preventDefault();
-            showAlert('Veuillez remplir tous les champs obligatoires.', 'warning');
-            return false;
-        }
-
-        if (!hasValidChanges) {
-            e.preventDefault();
-            showAlert('Au moins un ajustement doit avoir une variation différente de zéro.', 'warning');
-            return false;
-        }
-
-        // Show loading state on submit
-        const submitBtn = document.getElementById('submit-btn');
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Enregistrement en cours...';
-    });
-
-    function showAlert(message, type = 'info') {
-        // Remove existing alerts
-        const existingAlerts = document.querySelectorAll('.dynamic-alert');
-        existingAlerts.forEach(alert => alert.remove());
-
-        const alertDiv = document.createElement('div');
-        alertDiv.className = `alert alert-${type} alert-dismissible fade show dynamic-alert`;
-        alertDiv.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-        
-        const cardBody = document.querySelector('.card-body');
-        cardBody.insertBefore(alertDiv, cardBody.firstChild);
-    }
-
-    function addProductRow(product) {
-        // Check if product already exists
-        const existingInputs = document.querySelectorAll('input[name$="[product_id]"]');
-        for (let input of existingInputs) {
-            if (input.value == product.id) {
-                showAlert('Ce produit est déjà dans la liste.', 'warning');
-                return;
-            }
-        }
-
-        if (noProductsRow) {
-            noProductsRow.style.display = 'none';
-        }
-
-        const newRow = document.createElement('tr');
-        newRow.classList.add('adjustment-row');
-        newRow.innerHTML = `
-            <td>
-                <input type="hidden" name="adjustments[${rowIndex}][product_id]" value="${product.id}">
-                <div class="fw-bold text-dark">${escapeHtml(product.name)}</div>
-                <small class="text-muted"><i class="fas fa-barcode me-1"></i>SKU: ${escapeHtml(product.sku)}</small>
-            </td>
-            <td>
-                <span class="badge bg-info fs-6">
-                    <i class="fas fa-boxes me-1"></i>${escapeHtml(product.quantity)}
-                </span>
-            </td>
-            <td>
-                <input type="number" name="adjustments[${rowIndex}][quantity_change]" class="form-control" required min="-9999" max="9999" step="1">
-            </td>
-            <td>
-                <select name="adjustments[${rowIndex}][type]" class="form-select" required>
-                    <option value="">Sélectionner...</option>
-                    @foreach($adjustmentTypes as $key => $label)
-                        <option value="{{ $key }}">{{ $label }}</option>
-                    @endforeach
-                </select>
-            </td>
-            <td>
-                <input type="text" name="adjustments[${rowIndex}][reason]" class="form-control" placeholder="Ex: Correction inventaire" maxlength="255">
-            </td>
-            <td>
-                <button type="button" class="btn btn-sm btn-danger remove-row-btn" title="Supprimer">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </td>
-        `;
-        
-        tableBody.appendChild(newRow);
-        rowIndex++;
-
-        // Add remove functionality
-        newRow.querySelector('.remove-row-btn').addEventListener('click', () => {
-            if (confirm('Êtes-vous sûr de vouloir supprimer cette ligne ?')) {
-                newRow.remove();
-                if (tableBody.children.length === 1 && noProductsRow) {
-                    noProductsRow.style.display = 'table-row';
-                }
-            }
-        });
-
-        // Focus on quantity input
-        newRow.querySelector('input[name$="[quantity_change]"]').focus();
-        
-        // Show success message
-        showAlert(`Produit "${product.name}" ajouté avec succès.`, 'success');
-        
-        // Auto-hide success message after 3 seconds
-        setTimeout(() => {
-            const successAlert = document.querySelector('.alert-success.dynamic-alert');
-            if (successAlert) {
-                successAlert.remove();
-            }
-        }, 3000);
-    }
-});
-</script>
-@endpush
+.badge {
+    padding: 0.35rem 0.65rem;
+    font-weight: 500;
+}
+</style>
+@endsection

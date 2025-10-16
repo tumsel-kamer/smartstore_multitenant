@@ -6,11 +6,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 use App\Enums\OrderStatusEnum;
 
 class Order extends Model
 {
     use HasFactory;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
         'order_number',
@@ -65,6 +69,21 @@ class Order extends Model
     }
 
     /**
+     * Relation avec les produits via les orderItems
+     */
+    public function products(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            Product::class,
+            OrderItem::class,
+            'order_id', // Clé étrangère dans OrderItem
+            'id', // Clé primaire dans Product
+            'id', // Clé primaire dans Order
+            'product_id' // Clé étrangère dans OrderItem
+        );
+    }
+
+    /**
      * Accessor pour le statut formaté
      */
     public function getStatusLabelAttribute(): string
@@ -103,4 +122,4 @@ class Order extends Model
     {
         return $query->where('status', $status);
     }
-};
+}

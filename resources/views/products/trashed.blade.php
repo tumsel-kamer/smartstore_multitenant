@@ -30,7 +30,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($products as $product)
+                        @forelse ($trashedProducts as $product)
                             <tr>
                                 <th scope="row">{{ $product->id }}</th>
                                 <td>{{ $product->name }}</td>
@@ -63,10 +63,10 @@
                 </table>
             </div>
         </div>
-        @if($products->hasPages())
+        @if($trashedProducts->hasPages())
             <div class="card-footer">
                 <div class="d-flex justify-content-center">
-                    {{ $products->links('pagination::bootstrap-4') }}
+                    {{ $trashedProducts->links('pagination::bootstrap-4') }}
                 </div>
             </div>
         @endif

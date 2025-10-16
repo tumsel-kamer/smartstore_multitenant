@@ -65,9 +65,7 @@
         <script src="<?php echo e(asset('js/export-handler.js')); ?>"></script>
 
         
-        <?php if(request()->header('User-Agent') && str_contains(request()->header('User-Agent'), 'Electron')): ?>
-            <script src="<?php echo e(asset('js/menu-handler.js')); ?>"></script>
-        <?php endif; ?>
+        <script src="<?php echo e(asset('js/menu-handler.js')); ?>"></script>
     <?php endif; ?>
 </body>
 </html><?php /**PATH C:\xampp\htdocs\smartstore\resources\views/layouts/app.blade.php ENDPATH**/ ?>

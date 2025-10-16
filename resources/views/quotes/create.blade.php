@@ -182,7 +182,7 @@
                                 </a>
                                 <button type="submit" class="btn btn-primary">
                                     <i class="fas fa-save me-2"></i>
-                                    <span id="submit-text">Créer le Devis</span>
+                                    <span id="submit-text">Créer</span>
                                 </button>
                             </div>
                         </div>

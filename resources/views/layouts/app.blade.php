@@ -64,10 +64,8 @@
         {{-- Export Handler : gère tous les exports Excel/PDF --}}
         <script src="{{ asset('js/export-handler.js') }}"></script>
 
-        {{-- Menu Handler : synchronise les permissions avec Electron --}}
-        @if(request()->header('User-Agent') && str_contains(request()->header('User-Agent'), 'Electron'))
-            <script src="{{ asset('js/menu-handler.js') }}"></script>
-        @endif
+        {{-- ✅ Menu Handler : TOUJOURS chargé (se désactive automatiquement si pas Electron) --}}
+        <script src="{{ asset('js/menu-handler.js') }}"></script>
     @endauth
 </body>
 </html>
