@@ -18,9 +18,9 @@ class InventoryAdjustmentController extends Controller
     public function index(Request $request)
     {
         $query = InventoryAdjustment::with(['user', 'items.product']);
-        
+
         // Recherche
-        if ($request->has('search') && !empty($request->search)) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('reference', 'like', "%{$search}%")
@@ -28,7 +28,7 @@ class InventoryAdjustmentController extends Controller
                   ->orWhere('notes', 'like', "%{$search}%");
             });
         }
-        
+
         // Filtrage par statut
         if ($request->has('status') && !empty($request->status)) {
             $query->where('status', $request->status);
@@ -38,16 +38,15 @@ class InventoryAdjustmentController extends Controller
         if ($request->has('type') && !empty($request->type)) {
             $query->where('type', $request->type);
         }
-        
+
         // Filtrage par date
-        if ($request->has('date_from') && !empty($request->date_from)) {
-            $query->whereDate('created_at', '>=', $request->date_from);
+        if ($request->filled('date_from') && $request->filled('date_to')) {
+            $query->whereBetween('created_at', [
+                $request->date_from . ' 00:00:00',
+                $request->date_to . ' 23:59:59'
+            ]);
         }
-        
-        if ($request->has('date_to') && !empty($request->date_to)) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
-        
+
         // Tri
         $sortBy = $request->get('sort_by', 'created_at');
         $sortOrder = $request->get('sort_order', 'desc');
@@ -118,7 +117,7 @@ class InventoryAdjustmentController extends Controller
         // ✅ AJOUT : Vérifier que les quantités actuelles correspondent
         foreach ($validated['adjustments'] as $index => $item) {
             $product = Product::findOrFail($item['product_id']);
-            
+
             if ($product->stock_quantity != $item['old_quantity']) {
                 return redirect()->back()
                     ->withErrors([
@@ -129,7 +128,7 @@ class InventoryAdjustmentController extends Controller
         }
 
         DB::beginTransaction();
-        
+
         try {
             // Créer l'ajustement principal
             $adjustment = InventoryAdjustment::create([
@@ -145,7 +144,7 @@ class InventoryAdjustmentController extends Controller
             // Créer les items d'ajustement
             foreach ($validated['adjustments'] as $item) {
                 $quantityDifference = $item['new_quantity'] - $item['old_quantity'];
-                
+
                 InventoryAdjustmentItem::create([
                     'adjustment_id' => $adjustment->id,
                     'product_id' => $item['product_id'],
@@ -160,11 +159,11 @@ class InventoryAdjustmentController extends Controller
 
             return redirect()->route('inventory-adjustments.show', $adjustment)
                 ->with('success', 'Ajustement créé avec succès. En attente d\'approbation.');
-                
+
         } catch (\Exception $e) {
             DB::rollback();
             \Log::error('Erreur création ajustement: ' . $e->getMessage());
-            
+
             return redirect()->back()
                 ->withErrors(['error' => 'Erreur lors de la création de l\'ajustement.'])
                 ->withInput();
@@ -716,7 +715,7 @@ class InventoryAdjustmentController extends Controller
      */
     public function export(Request $request)
     {
-        $query = InventoryAdjustment::with(['user', 'items.product']);
+        $query = InventoryAdjustment::with(['user', 'approvedBy', 'items']);
         
         // Appliquer les filtres de la requête
         if ($request->filled('status')) {
@@ -724,7 +723,7 @@ class InventoryAdjustmentController extends Controller
         }
         
         if ($request->filled('type')) {
-            $query->where('type', $request->type);
+            $query->byType($request->type); // Assuming byType scope exists
         }
         
         if ($request->filled('date_from') && $request->filled('date_to')) {
@@ -739,7 +738,7 @@ class InventoryAdjustmentController extends Controller
         $filename = 'ajustements_inventaire_' . now()->format('Y-m-d_H-i-s') . '.csv';
         
         $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Type' => 'text/csv; charset=utf-8',
             'Content-Disposition' => "attachment; filename=\"$filename\"",
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
@@ -749,7 +748,7 @@ class InventoryAdjustmentController extends Controller
         $callback = function() use ($adjustments) {
             $file = fopen('php://output', 'w');
             
-            // BOM UTF-8 pour Excel
+            // Add BOM to fix UTF-8 in Excel
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
             
             // Headers CSV
@@ -763,21 +762,21 @@ class InventoryAdjustmentController extends Controller
                 'Approuvé par',
                 'Date d\'approbation',
                 'Nombre d\'items',
-                'Différence totale',
-            ], ';'); // Utiliser ; comme séparateur pour Excel français
+                'Différence totale de quantité',
+            ], ';'); // Using semicolon for French Excel compatibility
             
             foreach ($adjustments as $adjustment) {
                 $totalDifference = $adjustment->items->sum('quantity_difference');
                 
                 fputcsv($file, [
                     $adjustment->reference,
-                    ucfirst($adjustment->type),
+                    ucfirst($adjustment->type_label ?? $adjustment->type), // Use accessor if available
                     $adjustment->reason,
-                    ucfirst($adjustment->status),
+                    ucfirst($adjustment->status_label ?? $adjustment->status), // Use accessor if available
                     $adjustment->user->name ?? 'N/A',
                     $adjustment->created_at->format('d/m/Y H:i'),
                     $adjustment->approvedBy->name ?? 'N/A',
-                    $adjustment->approved_at?->format('d/m/Y H:i') ?? 'N/A',
+                    optional($adjustment->approved_at)->format('d/m/Y H:i') ?? 'N/A',
                     $adjustment->items->count(),
                     $totalDifference,
                 ], ';');
