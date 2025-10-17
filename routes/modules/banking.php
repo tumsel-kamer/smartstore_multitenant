@@ -8,6 +8,9 @@ use App\Http\Controllers\BankReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('banking')->name('banking.')->group(function () {
+    // ✅ AJOUTER CETTE ROUTE
+    Route::get('dashboard', [BankReportController::class, 'dashboard'])->name('dashboard');
+    
     // Bank Accounts
     Route::resource('accounts', BankAccountController::class);
     Route::patch('accounts/{bankAccount}/toggle-status', [BankAccountController::class, 'toggleStatus'])->name('accounts.toggleStatus');

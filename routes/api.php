@@ -110,14 +110,6 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             // Statistiques des ajustements
             Route::get('adjustments/stats', [InventoryAdjustmentController::class, 'getStats'])
                 ->name('adjustments.stats');
-            
-            // Export des ajustements
-            Route::get('adjustments/export', [InventoryAdjustmentController::class, 'export'])
-                ->name('adjustments.export');
-            
-            // Approbation en masse
-            Route::post('adjustments/bulk-approve', [InventoryAdjustmentController::class, 'bulkApprove'])
-                ->name('adjustments.bulk-approve');
         });
 
         // ===== SALES & RETURNS =====

@@ -110,6 +110,30 @@ class ProductController extends Controller
                          ->with('success', 'Produit créé avec succès.');
     }
 
+    public function show(Product $product): View
+    {
+        return view('products.show', compact('product'));
+    }
+
+    public function edit(Product $product): View
+    {
+        $categories = Category::active()->orderBy('name')->get();
+        return view('products.edit', compact('product', 'categories'));
+    }   
+
+    public function update(StoreProductRequest $request, Product $product): RedirectResponse
+    {
+        // The incoming request is already validated by StoreProductRequest.
+        $validatedData = $request->validated();
+
+        // Update the product
+        $product->update($validatedData);
+
+        // Redirect to the product's detail page with a success message.
+        return redirect()->route('products.show', $product->id)
+                         ->with('success', 'Produit mis à jour avec succès.');
+    }
+
     /**
      * Afficher la liste des produits supprimés (soft deleted)
      */

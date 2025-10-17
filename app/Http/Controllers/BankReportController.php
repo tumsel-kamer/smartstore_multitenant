@@ -12,6 +12,41 @@ use Carbon\Carbon;
 
 class BankReportController extends Controller
 {
+
+    /**
+     * Dashboard financier général
+     */
+    public function dashboard()
+    {
+        $totalBalance = BankAccount::where('is_active', true)->sum('balance');
+        
+        $recentDeposits = BankDeposit::with(['bankAccount', 'sale'])
+            ->latest()
+            ->take(10)
+            ->get();
+        
+        $monthlyStats = BankDeposit::selectRaw('
+                DATE_FORMAT(deposit_date, "%Y-%m") as month,
+                SUM(amount) as total_amount,
+                COUNT(*) as total_deposits
+            ')
+            ->where('deposit_date', '>=', now()->subMonths(6))
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get();
+        
+        $accountsOverview = BankAccount::withCount('deposits')
+            ->withSum('deposits', 'amount')
+            ->get();
+        
+        return view('banking.dashboard', compact(
+            'totalBalance',
+            'recentDeposits',
+            'monthlyStats',
+            'accountsOverview'
+        ));
+    }
+    
     /**
      * Affiche la liste des réconciliations
      */

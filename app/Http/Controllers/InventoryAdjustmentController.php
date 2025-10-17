@@ -559,10 +559,29 @@ class InventoryAdjustmentController extends Controller
         return view('inventory-adjustments.reports', compact('stats', 'dateFrom', 'dateTo'));
     }
 
-    /**
-     * Cancel an adjustment.
-     */
-    
+    public function print(InventoryAdjustment $adjustment)
+    {
+        $adjustment->load(['user', 'approvedBy', 'items.product']);
+        
+        return view('inventory-adjustments.print', compact('adjustment'));
+    }
+
+    public function reject(InventoryAdjustment $adjustment)
+    {
+        if ($adjustment->status !== 'pending') {
+            return redirect()->route('inventory-adjustments.show', $adjustment)
+                ->with('error', 'Cet ajustement ne peut plus être rejeté.');
+        }
+        
+        $adjustment->update([
+            'status' => 'rejected',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+        ]);
+        
+        return redirect()->route('inventory-adjustments.show', $adjustment)
+            ->with('success', 'Ajustement rejeté avec succès.');
+    }
 
 
     /**
