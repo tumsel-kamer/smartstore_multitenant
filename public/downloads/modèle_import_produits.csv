@@ -1,0 +1,11 @@
+code,name,description,category,price,quantity,min_stock_level,unit
+PRD-001,Ordinateur portable HP,"HP Pavilion 15.6"" Core i5, 8GB RAM, 256GB SSD",Ordinateurs,450000,10,5,pièce
+PRD-002,Souris sans fil Logitech,Souris optique sans fil 2.4GHz avec récepteur USB,Accessoires,15000,50,10,pièce
+PRD-003,Clavier mécanique Gaming,Clavier gaming RGB avec switches mécaniques,Accessoires,35000,20,5,pièce
+PRD-004,Écran Dell 24 pouces,Moniteur Full HD 1920x1080 IPS,Moniteurs,180000,15,3,pièce
+PRD-005,Casque Audio Bluetooth,Casque sans fil avec réduction de bruit active,Audio,45000,30,8,pièce
+PRD-006,Disque dur externe 1TB,Disque dur portable USB 3.0,Stockage,55000,25,5,pièce
+PRD-007,Webcam HD 1080p,Caméra web Full HD avec microphone intégré,Accessoires,28000,40,10,pièce
+PRD-008,Adaptateur HDMI vers VGA,Convertisseur de signal numérique vers analogique,Câbles,8000,100,20,pièce
+PRD-009,Batterie PC portable,Batterie de remplacement pour HP et Dell,Pièces détachées,35000,12,3,pièce
+PRD-010,Hub USB 3.0 4 ports,Multiplicateur de ports USB haute vitesse,Accessoires,12000,60,15,pièce

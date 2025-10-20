@@ -9,7 +9,7 @@ class BladeServiceProvider extends ServiceProvider
 {
     /**
      * Mapping des permissions génériques vers permissions détaillées
-     *
+     * 
      * Permet de vérifier 'gerer-inventaire' qui validera SI l'utilisateur a
      * AU MOINS UNE des permissions détaillées associées
      */
@@ -24,7 +24,40 @@ class BladeServiceProvider extends ServiceProvider
             'supprimer-ajustements-inventaire',
             'approuver-ajustements-inventaire',
         ],
-        // ... other permission groups ...
+        'gerer-creances' => [
+            'voir-creances',
+            'creer-creances',
+            'modifier-creances',
+            'supprimer-creances',
+            'voir-paiements-creances',
+            'creer-paiements-creances',
+            'voir-rapports-creances',
+        ],
+        'gerer-banque' => [
+            'voir-comptes-bancaires',
+            'creer-comptes-bancaires',
+            'modifier-comptes-bancaires',
+            'voir-reconciliation',
+            'creer-reconciliation',
+        ],
+        'gerer-depenses' => [
+            'voir-depenses',
+            'creer-depenses',
+            'modifier-depenses',
+            'supprimer-depenses',
+        ],
+        'gerer-categories' => [
+            'voir-categories',
+            'creer-categories',
+            'modifier-categories',
+            'supprimer-categories',
+        ],
+        'gerer-devis' => [
+            'voir-devis',
+            'creer-devis',
+            'modifier-devis',
+            'supprimer-devis',
+        ],
     ];
 
     /**
@@ -85,15 +118,6 @@ class BladeServiceProvider extends ServiceProvider
                 || $this->checkPermissionWithGroups('vider-cache-systeme');
         });
 
-        // Custom Blade directive for menu item visibility
-        Blade::directive('menuitem', function ($expression) {
-            return "<?php if(Gate::check({$expression})): ?>";
-        });
-
-        Blade::directive('endmenuitem', function () {
-            return "<?php endif; ?>";
-        });
-
         // Directive to check if section should be visible
         Blade::if('showSection', function ($section) {
             if (!auth()->check()) {
@@ -137,10 +161,10 @@ class BladeServiceProvider extends ServiceProvider
 
     /**
      * Vérifie une permission en tenant compte des groupes
-     *
+     * 
      * Si la permission est "générique" (ex: gerer-inventaire),
      * vérifie si l'utilisateur a AU MOINS UNE des permissions détaillées.
-     *
+     * 
      * Si la permission est "détaillée" (ex: voir-ventes),
      * vérifie directement cette permission.
      */
@@ -152,7 +176,7 @@ class BladeServiceProvider extends ServiceProvider
             return false;
         }
 
-        // Vérification directe de la permission en utilisant la méthode `can` de l'utilisateur
+        // Vérification directe de la permission
         if ($user->can($permission)) {
             return true;
         }
@@ -168,4 +192,4 @@ class BladeServiceProvider extends ServiceProvider
 
         return false;
     }
-}
+};

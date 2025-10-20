@@ -4,11 +4,12 @@
 use App\Http\Controllers\InventoryAdjustmentController;
 use Illuminate\Support\Facades\Route;
 
-// ✅ AJOUT : Log pour vérifier que le fichier est bien chargé
+// ✅ Log pour vérifier que le fichier est bien chargé
 \Log::info('✅ Fichier inventory.php chargé');
 
-Route::prefix('inventory/adjustments')->name('inventory.adjustments.')->middleware('can:gerer-inventaire')->group(function () {
-    // CRUD Resourceful Routes (manually defined for clarity)
+// ✅ IMPORTANT : Utiliser 'inventory-adjustments.' (avec tirets) pour correspondre aux vues
+Route::prefix('inventory/adjustments')->name('inventory-adjustments.')->middleware('can:gerer-inventaire')->group(function () {
+    // CRUD Resourceful Routes
     Route::get('/', [InventoryAdjustmentController::class, 'index'])->name('index');
     Route::get('/create', [InventoryAdjustmentController::class, 'create'])->name('create');
     Route::post('/', [InventoryAdjustmentController::class, 'store'])->name('store');

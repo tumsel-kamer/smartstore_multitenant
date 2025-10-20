@@ -1,7 +1,7 @@
 /**
  * Export Handler - SmartStore
  * Gère TOUS les exports (Excel + PDF) de manière unifiée
- * @version 1.0.0
+ * @version 1.0.1
  */
 
 (function() {
@@ -245,7 +245,7 @@
     download: downloadExport,
     handle: handleExportAction,
     cancelExport: cancelExport,
-    version: '1.0.0'
+    version: '1.0.1'
   };
 
   console.log('📦 Export Handler prêt');
