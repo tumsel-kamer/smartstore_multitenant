@@ -17,31 +17,22 @@ class CustomersTableSeeder extends Seeder
 
         try {
             // Supprimer les données existantes
-            DB::table('customers')->delete();
-            DB::table('customer_groups')->delete();
+            Customer::query()->delete();
 
             // Réinitialiser les séquences pour SQLite
             if (config('database.default') === 'sqlite') {
-                DB::statement('DELETE FROM sqlite_sequence WHERE name IN ("customers", "customer_groups")');
+                DB::statement('DELETE FROM sqlite_sequence WHERE name = "customers"');
             }
 
-            // Créer les groupes de clients
-            $groupePartenaire = CustomerGroup::create([
-                'name' => 'Partenaires',
-                'description' => 'Clients partenaires',
-            ]);
+            // Get existing groups
+            $partnerGroup = CustomerGroup::where('name', 'Partenaires')->first();
+            $retailGroup = CustomerGroup::where('name', 'Retail')->first();
+            $wholesaleGroup = CustomerGroup::where('name', 'Grossistes')->first();
 
-            $groupeRetail = CustomerGroup::create([
-                'name' => 'Retail',
-                'description' => 'Clients de vente au détail',
-            ]);
-
-            $groupeGrossiste = CustomerGroup::create([
-                'name' => 'Grossistes',
-                'description' => 'Clients grossistes',
-            ]);
-
-            $this->command->info('✓ Groupes de clients créés.');
+            if (!$retailGroup || !$wholesaleGroup) {
+                $this->command->error('Customer groups not found. Please run the CustomerGroupsTableSeeder first.');
+                return;
+            }
 
             // Créer des clients de test
             $clients = [
@@ -53,7 +44,7 @@ class CustomersTableSeeder extends Seeder
                     'address' => '123 Rue de la Paix, Yaoundé',
                     'city' => 'Yaoundé',
                     'country' => 'Cameroun',
-                    'customer_group_id' => $groupePartenaire->id,
+                    'customer_group_id' => $partnerGroup?->id,
                     'credit_limit' => 500000,
                 ],
                 [
@@ -64,7 +55,7 @@ class CustomersTableSeeder extends Seeder
                     'address' => '456 Avenue Clemenceau, Douala',
                     'city' => 'Douala',
                     'country' => 'Cameroun',
-                    'customer_group_id' => $groupeRetail->id,
+                    'customer_group_id' => $retailGroup->id,
                     'credit_limit' => 250000,
                 ],
                 [
@@ -75,7 +66,7 @@ class CustomersTableSeeder extends Seeder
                     'address' => '789 Boulevard de Libération, Douala',
                     'city' => 'Douala',
                     'country' => 'Cameroun',
-                    'customer_group_id' => $groupeGrossiste->id,
+                    'customer_group_id' => $wholesaleGroup?->id,
                     'credit_limit' => 1000000,
                 ],
                 [
@@ -86,7 +77,7 @@ class CustomersTableSeeder extends Seeder
                     'address' => '321 Rue du Commerce, Yaoundé',
                     'city' => 'Yaoundé',
                     'country' => 'Cameroun',
-                    'customer_group_id' => $groupeRetail->id,
+                    'customer_group_id' => $retailGroup->id,
                     'credit_limit' => 100000,
                 ],
                 [
@@ -97,7 +88,7 @@ class CustomersTableSeeder extends Seeder
                     'address' => '555 Avenue de la Gare, Douala',
                     'city' => 'Douala',
                     'country' => 'Cameroun',
-                    'customer_group_id' => $groupeRetail->id,
+                    'customer_group_id' => $retailGroup->id,
                     'credit_limit' => 300000,
                 ],
             ];

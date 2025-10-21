@@ -61,59 +61,53 @@ class OrdersTableSeeder extends Seeder
         for ($i = 0; $i < 15; $i++) {
             $customer = $customers->random();
             $user = $users->random();
+
+            // Prepare order items first to calculate totals
+            $orderItemsData = [];
             $subtotal = 0;
+            $selectedProducts = $products->random(rand(1, 4));
+
+            foreach ($selectedProducts as $product) {
+                $quantity = rand(1, 3);
+                $unitPrice = $product->price;
+                $totalPrice = $quantity * $unitPrice;
+                $subtotal += $totalPrice;
+
+                $orderItemsData[] = [
+                    'product_id' => $product->id,
+                    'quantity' => $quantity,
+                    'unit_price' => $unitPrice,
+                    'total_price' => $totalPrice,
+                ];
+            }
+
+            // Calculate order totals
+            $discount = $subtotal * (rand(0, 15) / 100);
+            $shipping = rand(5, 50) * 100;
+            $tax = ($subtotal - $discount) * 0.19; // Assuming 19% tax
+            $grandTotal = $subtotal - $discount + $shipping + $tax;
 
             // Créer la commande
             $order = Order::create([
                 'order_number' => 'CMD-' . date('Ym') . '-' . str_pad($i + 1, 4, '0', STR_PAD_LEFT),
                 'customer_id' => $customer->id,
                 'user_id' => $user->id,
+                'order_date' => now()->subDays(rand(1, 60)),
                 'status' => $orderStatuses[array_rand($orderStatuses)],
                 'payment_status' => $paymentStatuses[array_rand($paymentStatuses)],
                 'payment_method' => $paymentMethods[array_rand($paymentMethods)],
-                'order_date' => now()->subDays(rand(1, 60)),
-                'shipping_address' => $customer->address,
-                'billing_address' => $customer->address,
-                'notes' => 'Commande de test générée par le seeder.',
-                // Les totaux seront mis à jour après la création des articles
-                'total_amount' => 0,
-                'tax_amount' => 0,
-                'discount_amount' => 0,
-                'shipping_amount' => 0,
-                'grand_total' => 0,
-            ]);
-
-            // Créer les articles de la commande
-            $selectedProducts = $products->random(rand(1, 4));
-            foreach ($selectedProducts as $product) {
-                $quantity = rand(1, 3);
-                $unitPrice = $product->price;
-                $totalPrice = $quantity * $unitPrice;
-
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_id' => $product->id,
-                    'quantity' => $quantity,
-                    'unit_price' => $unitPrice,
-                    'total_price' => $totalPrice,
-                ]);
-
-                $subtotal += $totalPrice;
-            }
-
-            // Mettre à jour les totaux de la commande
-            $discount = $subtotal * (rand(0, 15) / 100);
-            $shipping = rand(5, 50) * 100;
-            $tax = ($subtotal - $discount) * 0.19;
-            $grandTotal = $subtotal - $discount + $shipping + $tax;
-
-            $order->update([
                 'total_amount' => $subtotal,
                 'discount_amount' => $discount,
                 'shipping_amount' => $shipping,
                 'tax_amount' => $tax,
                 'grand_total' => $grandTotal,
+                'shipping_address' => $customer->address,
+                'billing_address' => $customer->address,
+                'notes' => 'Commande de test générée par le seeder.',
             ]);
+
+            // Attach order items
+            $order->items()->createMany($orderItemsData);
         }
 
         $this->command->info('✅ 15 commandes avec leurs articles ont été créées avec succès.');

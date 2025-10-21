@@ -13,6 +13,9 @@ class DatabaseSeeder extends Seeder
             RolesTableSeeder::class,
             // 2. Utilisateurs (qui dépendent des rôles)
             UsersTableSeeder::class,
+            
+            // 3. Customer Groups before Customers
+            CustomerGroupsTableSeeder::class,
             // 3. Le reste des données de base
             CustomersTableSeeder::class,
             CategoriesTableSeeder::class,
@@ -47,6 +50,7 @@ class DatabaseSeeder extends Seeder
             // System tables
             ActivitiesTableSeeder::class,
             InventoryMovementsTableSeeder::class,
+            SuppliersTableSeeder::class,
             SystemNotificationsTableSeeder::class,
         ]);
     }

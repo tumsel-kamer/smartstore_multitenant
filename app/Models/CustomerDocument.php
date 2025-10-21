@@ -57,6 +57,6 @@ class CustomerDocument extends Model
 
     public function getDownloadUrlAttribute()
     {
-        return route('customers.documents.download', $this->id);
+        return url('/customers/documents/' . $this->id . '/download');
     }
 }

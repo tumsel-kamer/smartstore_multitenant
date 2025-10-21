@@ -13,6 +13,12 @@ class CustomerGroupsTableSeeder extends Seeder
      */
     public function run(): void
     {
+        // Clean the table first
+        CustomerGroup::query()->delete();
+        if (config('database.default') === 'sqlite') {
+            DB::statement('DELETE FROM sqlite_sequence WHERE name = "customer_groups"');
+        }
+
         // Using updateOrCreate to prevent duplicates if seeder is run multiple times.
         CustomerGroup::updateOrCreate(
             ['name' => 'Retail'], // The most basic group
@@ -37,6 +43,22 @@ class CustomerGroupsTableSeeder extends Seeder
             [
                 'description' => 'High-value customers with special perks and higher discounts.',
                 'discount_percentage' => 25.00,
+                'is_active' => true,
+            ]
+        );
+
+        CustomerGroup::updateOrCreate(
+            ['name' => 'Partenaires'],
+            [
+                'description' => 'Clients partenaires',
+                'is_active' => true,
+            ]
+        );
+
+        CustomerGroup::updateOrCreate(
+            ['name' => 'Grossistes'],
+            [
+                'description' => 'Clients grossistes',
                 'is_active' => true,
             ]
         );

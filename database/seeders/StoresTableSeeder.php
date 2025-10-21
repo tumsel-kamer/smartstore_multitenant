@@ -3,18 +3,22 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 use App\Models\Store;
 
-class StoreSeeder extends Seeder
+class StoresTableSeeder extends Seeder
 {
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
+        $defaultName = env('STORE_NAME', 'BestComputer');
+
         // Créer la boutique BestComputer par défaut
         Store::create([
-            'name' => env('STORE_NAME', 'BestComputer'),
+            'name' => $defaultName,
+            'slug' => Str::slug($defaultName),
             'logo' => 'logos/bestcomputer-logo.jpg', // ✅ Sans le "storage/" car il sera ajouté automatiquement
             'address' => env('STORE_ADDRESS', 'B15 MARCHE CENTRALE, YAOUNDE, CAMEROUN'),
             'phone' => env('STORE_PHONE', '+237 6 59 40 08 51'),
@@ -26,9 +30,12 @@ class StoreSeeder extends Seeder
             'is_active' => true,
         ]);
 
+        $secondStoreName = 'TechStore Douala';
+
         // Vous pouvez ajouter d'autres boutiques de test ici
         Store::create([
-            'name' => 'TechStore Douala',
+            'name' => $secondStoreName,
+            'slug' => Str::slug($secondStoreName),
             'logo' => null,
             'address' => 'Akwa, Douala, Cameroun',
             'phone' => '+237 6 XX XX XX XX',
