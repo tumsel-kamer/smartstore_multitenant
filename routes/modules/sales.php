@@ -23,10 +23,10 @@ use Illuminate\Support\Facades\Route;
 // =========================================
 // These MUST come before resource routes to avoid parameter conflicts
 
-Route::middleware('can:voir-ventes')->group(function () {
-    // Product search for sales creation
-    Route::get('sales/search/products', [SaleController::class, 'searchProducts'])
-        ->name('sales.searchProducts');
+// At the top, BEFORE any {sale} parameter routes
+Route::middleware('can:creer-ventes')->group(function () {
+    Route::get('sales/create', [SaleController::class, 'create'])->name('sales.create');
+    Route::post('sales', [SaleController::class, 'store'])->name('sales.store');
 });
 
 Route::middleware('can:creer-ventes')->group(function () {
@@ -40,6 +40,13 @@ Route::middleware('can:voir-ventes')->group(function () {
     // NOTE: This MUST be before resource route to avoid conflict with {sale} parameter
     Route::get('sales/{sale}/receipt', [SaleController::class, 'generateReceipt'])
         ->name('sales.receipt');
+});
+
+// At the bottom, AFTER any {sale} parameter routes
+Route::middleware('can:voir-ventes')->group(function () {
+    // Product search for sales creation
+    Route::get('sales/search/products', [SaleController::class, 'searchProducts'])
+        ->name('sales.searchProducts');
 });
 
 // =========================================

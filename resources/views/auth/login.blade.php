@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     
-    <title>{{ isset($title) ? $title . ' - ' : '' }}{{ $storeName ?? 'SmartStore' }}</title>
+    <title>{{ isset($title) ? $title . ' - ' : '' }}{{ $storeName ?? 'BestComputer' }}</title>
     
     <!-- Bootstrap CSS - Local avec fallback CDN -->
     <link href="{{ asset('assets/css/bootstrap.min.css') }}" rel="stylesheet" 
@@ -116,9 +116,9 @@
                 <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ route('dashboard') }}">
                     @if ($storeLogo ?? false)
                         <img src="{{ asset($storeLogo) }}" alt="{{ $storeName ?? 'Logo' }}" style="max-height: 50px;" class="me-2">
-                        <span>{{ $storeName ?? 'SmartStore' }}</span>
+                        <span>{{ $storeName ?? 'BestComputer' }}</span>
                     @else
-                        <i class="fas fa-store me-2"></i>{{ $storeName ?? 'SmartStore' }}
+                        <i class="fas fa-store me-2"></i>{{ $storeName ?? 'BestComputer' }}
                     @endif
                     <span class="text-white mx-3">-</span>
                     <span class="h5 mb-0 fw-normal">{{ __('Bienvenue sur votre gestionnaire de boutique !') }}</span>

@@ -10,7 +10,7 @@
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
                     <h1 class="h2 mb-0">
-                        <i class="bi bi-shop"></i> Point de Vente (POS)
+                        <i class="bi bi-shop"></i> Nouvelle Vente
                     </h1>
                     <small class="text-muted">Vente directe - Validation stock stricte</small>
                 </div>

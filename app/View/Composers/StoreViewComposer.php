@@ -11,12 +11,7 @@ class StoreViewComposer
      */
     public function compose(View $view): void
     {
-        $view->with([
-            'storeName' => config('app.store_name', 'SmartStore'),
-            'storeLogo' => config('app.store_logo'),
-            'storeAddress' => config('app.store_address'),
-            'storePhone' => config('app.store_phone'),
-            'storeEmail' => config('app.store_email'),
-        ]);
+        // ✅ SUPPRIMÉ: Les variables sont déjà partagées globalement via ViewServiceProvider
+        // Ne rien faire ici ou ajouter uniquement des données spécifiques non globales
     }
 }

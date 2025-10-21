@@ -8,9 +8,7 @@ class HeaderComposer
 {
     public function compose(View $view)
     {
-        $view->with([
-            'storeName' => config('app.store_name', 'BestComputer'),
-            'storeLogo' => config('app.store_logo', null),
-        ]);
+        // ✅ SUPPRIMÉ: Les variables sont déjà partagées globalement via ViewServiceProvider
+        // Ne rien faire ici ou ajouter uniquement des données spécifiques non globales
     }
 }

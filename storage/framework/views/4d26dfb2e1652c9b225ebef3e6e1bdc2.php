@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?php echo e(csrf_token()); ?>">
     
-    <title><?php echo e(isset($title) ? $title . ' - ' : ''); ?><?php echo e($storeName ?? 'SmartStore'); ?></title>
+    <title><?php echo e(isset($title) ? $title . ' - ' : ''); ?><?php echo e($storeName ?? 'BestComputer'); ?></title>
     
     <!-- Bootstrap CSS - Local avec fallback CDN -->
     <link href="<?php echo e(asset('assets/css/bootstrap.min.css')); ?>" rel="stylesheet" 
@@ -116,9 +116,9 @@
                 <a class="navbar-brand fw-bold d-flex align-items-center" href="<?php echo e(route('dashboard')); ?>">
                     <?php if($storeLogo ?? false): ?>
                         <img src="<?php echo e(asset($storeLogo)); ?>" alt="<?php echo e($storeName ?? 'Logo'); ?>" style="max-height: 50px;" class="me-2">
-                        <span><?php echo e($storeName ?? 'SmartStore'); ?></span>
+                        <span><?php echo e($storeName ?? 'BestComputer'); ?></span>
                     <?php else: ?>
-                        <i class="fas fa-store me-2"></i><?php echo e($storeName ?? 'SmartStore'); ?>
+                        <i class="fas fa-store me-2"></i><?php echo e($storeName ?? 'BestComputer'); ?>
 
                     <?php endif; ?>
                     <span class="text-white mx-3">-</span>

@@ -26,6 +26,7 @@ class CustomerDocumentsTableSeeder extends Seeder
             $customerDocuments[] = [
                 'customer_id' => $customerIds[0],
                 'user_id' => $userIds[0],
+                'uploaded_by' => $userIds[0],
                 'type' => 'ID',
                 'title' => 'National ID Card',
                 'file_path' => 'documents/customer_' . $customerIds[0] . '/id_card.pdf',
@@ -39,6 +40,7 @@ class CustomerDocumentsTableSeeder extends Seeder
             $customerDocuments[] = [
                 'customer_id' => $customerIds[0],
                 'user_id' => $userIds[0],
+                'uploaded_by' => $userIds[0],
                 'type' => 'contract',
                 'title' => 'Sales Agreement',
                 'file_path' => 'documents/customer_' . $customerIds[0] . '/contract.pdf',
@@ -52,6 +54,7 @@ class CustomerDocumentsTableSeeder extends Seeder
             $customerDocuments[] = [
                 'customer_id' => $customerIds[1],
                 'user_id' => $userIds[0],
+                'uploaded_by' => $userIds[0],
                 'type' => 'invoice',
                 'title' => 'Invoice 001',
                 'file_path' => 'documents/customer_' . $customerIds[1] . '/invoice_001.pdf',

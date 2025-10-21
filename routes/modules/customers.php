@@ -1,5 +1,6 @@
 <?php
 
+use App\Exports\SalesExport;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerGroupController;
 use App\Http\Controllers\CustomerDocumentController;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 // Customer Import/Export Routes (must be BEFORE resource routes)
 Route::get('customers/import', [CustomerController::class, 'import'])->name('customers.import');
 Route::post('customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
+Route::get('export/excel', [CustomerController::class, 'exportExcel'])->name('export.excel');
 Route::get('customers/export', [CustomerController::class, 'export'])->name('customers.export');
 
 // ✅ AJOUT DE LA ROUTE POUR LE TEMPLATE D'IMPORTATION

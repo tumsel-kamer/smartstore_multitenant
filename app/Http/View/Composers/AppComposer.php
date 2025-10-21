@@ -11,14 +11,9 @@ class AppComposer
      */
     public function compose(View $view): void
     {
-        // Data shared with header, footer, and main layout.
-        // These variable names now match what the Blade templates expect.
-        $storeName = config('app.name', 'BestComputer');
-    $storeLogo = asset('images/logo-bestcomputer.jpg', null);
-        $currentYear = date('Y');
-
-        $view->with('storeName', $storeName)
-             ->with('storeLogo', $storeLogo)
-             ->with('currentYear', $currentYear);
+        // Data shared with header, footer, and main layout
+        // Les variables sont déjà partagées globalement via ViewServiceProvider
+        // Ne rien faire ici ou ajouter uniquement des données spécifiques non globales
+        
     }
 }
