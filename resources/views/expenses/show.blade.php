@@ -23,7 +23,7 @@
                                 <dd class="col-sm-8">{{ $expense->expense_date->format('d/m/Y') }}</dd>
 
                                 <dt class="col-sm-4">{{ __('Catégorie') }}</dt>
-                                <dd class="col-sm-8">{{ $expense->expenseCategory->name }}</dd>
+                                <dd class="col-sm-8">{{ $expense->category_name }}</dd>
 
                                 <dt class="col-sm-4">{{ __('Montant') }}</dt>
                                 <dd class="col-sm-8">{{ number_format($expense->amount, 2) }}</dd>

@@ -71,49 +71,49 @@
                             </a>
                             <ul class="dropdown-menu">
                                 @can('voir-ventes')
-                                <li><a class="dropdown-item" href="{{ route('sales.index') }}?export=excel">
+                                <li><a class="dropdown-item" href="{{ route('sales.index', array_merge(request()->query(), ['export' => 'excel'])) }}">
                                     <i class="fas fa-shopping-cart me-2"></i>Ventes
                                 </a></li>
                                 @endcan
                                 
                                 @can('voir-clients')
-                                <li><a class="dropdown-item" href="{{ route('customers.export') }}">
+                                <li><a class="dropdown-item" href="{{ route('customers.export', request()->query()) }}">
                                     <i class="fas fa-users me-2"></i>Clients
                                 </a></li>
                                 @endcan
                                 
                                 @can('voir-produits')
-                                <li><a class="dropdown-item" href="{{ route('products.export') }}">
+                                <li><a class="dropdown-item" href="{{ route('products.export', request()->query()) }}">
                                     <i class="fas fa-box me-2"></i>Produits
                                 </a></li>
                                 @endcan
                                 
                                 @can('gerer-inventaire')
-                                <li><a class="dropdown-item" href="{{ route('inventory-adjustments.export') }}">
+                                <li><a class="dropdown-item" href="{{ route('inventory-adjustments.export', request()->query()) }}">
                                     <i class="fas fa-warehouse me-2"></i>Inventaire
                                 </a></li>
                                 @endcan
                                 
                                 @can('gerer-depenses')
-                                <li><a class="dropdown-item" href="{{ route('expenses.export.excel') }}">
+                                <li><a class="dropdown-item" href="{{ route('expenses.export.excel', request()->query()) }}">
                                     <i class="fas fa-wallet me-2"></i>Dépenses
                                 </a></li>
                                 @endcan
                                 
                                 @can('voir-commandes')
-                                <li><a class="dropdown-item" href="{{ route('orders.index') }}?export=excel">
+                                <li><a class="dropdown-item" href="{{ route('orders.index', array_merge(request()->query(), ['export' => 'excel'])) }}">
                                     <i class="fas fa-dolly me-2"></i>Commandes
                                 </a></li>
                                 @endcan
                                 
                                 @can('gerer-devis')
-                                <li><a class="dropdown-item" href="{{ route('quotes.index') }}?export=excel">
+                                <li><a class="dropdown-item" href="{{ route('quotes.index', array_merge(request()->query(), ['export' => 'excel'])) }}">
                                     <i class="fas fa-file-alt me-2"></i>Devis
                                 </a></li>
                                 @endcan
                                 
                                 @can('gerer-creances')
-                                <li><a class="dropdown-item" href="{{ route('receivables.index') }}?export=excel">
+                                <li><a class="dropdown-item" href="{{ route('receivables.index', array_merge(request()->query(), ['export' => 'excel'])) }}">
                                     <i class="fas fa-file-invoice-dollar me-2"></i>Créances
                                 </a></li>
                                 @endcan

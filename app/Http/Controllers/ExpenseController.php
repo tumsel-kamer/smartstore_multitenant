@@ -56,9 +56,10 @@ class ExpenseController extends Controller
         $expenses = $query->latest('expense_date')->paginate(15);
         $categories = ExpenseCategory::active()->orderBy('name')->get();
 
-        // Statistiques pour la période affichée
-        $totalAmount = $query->sum('amount');
-        $totalCount = $query->count();
+        // IMPROVEMENT: Clone the query before running aggregates to avoid modifying the original query instance.
+        $statsQuery = clone $query;
+        $totalAmount = $statsQuery->sum('amount');
+        $totalCount = $statsQuery->count();
 
         return view('expenses.index', compact('expenses', 'categories', 'totalAmount', 'totalCount'));
     }
@@ -297,7 +298,7 @@ class ExpenseController extends Controller
     /**
      * Export PDF
      */
-    public function exportPdf(Request $request): StreamedResponse
+    public function exportPdf(Request $request) : mixed
     {
         $year = $request->get('year', now()->year);
         $month = $request->get('month'); // Can be null
@@ -319,7 +320,7 @@ class ExpenseController extends Controller
         $summaryByCategory = $expenses->groupBy('expenseCategory.name')
             ->map(function ($group) {
                 return [
-                    'name' => optional($group->first()->expenseCategory)->name ?? 'Uncategorized',
+                    'name' => $group->first()->category_name,
                     'total' => $group->sum('amount'),
                     'count' => $group->count(),
                 ];
@@ -343,14 +344,84 @@ class ExpenseController extends Controller
     }
 
     /**
-     * Export Excel
+     * Export Excel - Version complète avec filtres
+     * 
+     * @param Request $request
+     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
      */
     public function exportExcel(Request $request)
     {
-        // Implementation pour l'export Excel
-        return response()->json(['message' => 'Export Excel en cours de développement']);
-    }
+        try {
+            \Log::info('🚀 Début export Excel dépenses', [
+                'user' => auth()->id(),
+                'filters' => $request->all()
+            ]);
+            
+            // Construire la requête avec les mêmes filtres que index()
+            $query = Expense::with(['expenseCategory'])
+                ->where('user_id', auth()->id());
 
+            // Appliquer les filtres
+            if ($request->filled('category')) {
+                $query->where('expense_category_id', $request->category);
+            }
+
+            if ($request->filled('date_from')) {
+                $query->whereDate('expense_date', '>=', $request->date_from);
+            }
+
+            if ($request->filled('date_to')) {
+                $query->whereDate('expense_date', '<=', $request->date_to);
+            }
+
+            if ($request->filled('search')) {
+                $query->where(function ($q) use ($request) {
+                    $q->where('description', 'like', '%' . $request->search . '%')
+                    ->orWhere('vendor_name', 'like', '%' . $request->search . '%')
+                    ->orWhere('receipt_number', 'like', '%' . $request->search . '%');
+                });
+            }
+
+            // Récupérer toutes les dépenses (sans pagination)
+            $expenses = $query->orderBy('expense_date', 'desc')->get();
+            
+            \Log::info('📊 Dépenses récupérées', [
+                'count' => $expenses->count(),
+                'total' => $expenses->sum('amount')
+            ]);
+            
+            // Préparer les données pour l'export
+            $data = [
+                'expenses' => $expenses,
+                'total' => $expenses->sum('amount'),
+                'count' => $expenses->count(),
+                'filters' => $request->all(),
+            ];
+            
+            // Générer le nom du fichier avec timestamp
+            $filename = 'depenses_' . now()->format('Y-m-d_His') . '.xls';
+            
+            \Log::info('✅ Export Excel en cours', ['filename' => $filename]);
+            
+            // Télécharger au format XLS (Excel 97-2003)
+            return Excel::download(
+                new ExpensesExport($data), 
+                $filename, 
+                \Maatwebsite\Excel\Excel::XLS
+            );
+            
+        } catch (\Exception $e) {
+            \Log::error('❌ Erreur export Excel dépenses', [
+                'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            // Retourner une redirection avec message d'erreur
+            return redirect()->back()->with('error', 'Erreur lors de l\'export Excel: ' . $e->getMessage());
+        }
+    }
     /**
      * API pour obtenir les statistiques
      */
@@ -384,7 +455,7 @@ class ExpenseController extends Controller
             'percentage_change' => round($percentageChange, 2),
             'recent_expenses' => Expense::with('expenseCategory')
                 ->where('user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
-                ->latest('expense_date')
+                ->latest()
                 ->take(5)
                 ->get()
         ]);

@@ -71,49 +71,49 @@
                             </a>
                             <ul class="dropdown-menu">
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('voir-ventes')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('sales.index')); ?>?export=excel">
+                                <li><a class="dropdown-item" href="<?php echo e(route('sales.index', array_merge(request()->query(), ['export' => 'excel']))); ?>">
                                     <i class="fas fa-shopping-cart me-2"></i>Ventes
                                 </a></li>
                                 <?php endif; ?>
                                 
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('voir-clients')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('customers.export')); ?>">
+                                <li><a class="dropdown-item" href="<?php echo e(route('customers.export', request()->query())); ?>">
                                     <i class="fas fa-users me-2"></i>Clients
                                 </a></li>
                                 <?php endif; ?>
                                 
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('voir-produits')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('products.export')); ?>">
+                                <li><a class="dropdown-item" href="<?php echo e(route('products.export', request()->query())); ?>">
                                     <i class="fas fa-box me-2"></i>Produits
                                 </a></li>
                                 <?php endif; ?>
                                 
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('gerer-inventaire')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('inventory-adjustments.export')); ?>">
+                                <li><a class="dropdown-item" href="<?php echo e(route('inventory-adjustments.export', request()->query())); ?>">
                                     <i class="fas fa-warehouse me-2"></i>Inventaire
                                 </a></li>
                                 <?php endif; ?>
                                 
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('gerer-depenses')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('expenses.export.excel')); ?>">
+                                <li><a class="dropdown-item" href="<?php echo e(route('expenses.export.excel', request()->query())); ?>">
                                     <i class="fas fa-wallet me-2"></i>Dépenses
                                 </a></li>
                                 <?php endif; ?>
                                 
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('voir-commandes')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('orders.index')); ?>?export=excel">
+                                <li><a class="dropdown-item" href="<?php echo e(route('orders.index', array_merge(request()->query(), ['export' => 'excel']))); ?>">
                                     <i class="fas fa-dolly me-2"></i>Commandes
                                 </a></li>
                                 <?php endif; ?>
                                 
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('gerer-devis')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('quotes.index')); ?>?export=excel">
+                                <li><a class="dropdown-item" href="<?php echo e(route('quotes.index', array_merge(request()->query(), ['export' => 'excel']))); ?>">
                                     <i class="fas fa-file-alt me-2"></i>Devis
                                 </a></li>
                                 <?php endif; ?>
                                 
                                 <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('gerer-creances')): ?>
-                                <li><a class="dropdown-item" href="<?php echo e(route('receivables.index')); ?>?export=excel">
+                                <li><a class="dropdown-item" href="<?php echo e(route('receivables.index', array_merge(request()->query(), ['export' => 'excel']))); ?>">
                                     <i class="fas fa-file-invoice-dollar me-2"></i>Créances
                                 </a></li>
                                 <?php endif; ?>

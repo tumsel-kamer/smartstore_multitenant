@@ -163,15 +163,28 @@
                         <i class="fas fa-download me-1"></i>Exporter
                     </button>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{{ route('expenses.export.excel') }}">
-                            <i class="fas fa-file-excel text-success me-1"></i>Excel
-                        </a></li>
-                        <li><a class="dropdown-item" href="{{ route('expenses.export.pdf') }}">
-                            <i class="fas fa-file-pdf text-danger me-1"></i>PDF
-                        </a></li>
+                        <li>
+                            <a class="dropdown-item" href="{{ route('expenses.export.excel', request()->query()) }}">
+                                <i class="fas fa-file-excel text-success me-1"></i>Excel (.xls)
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" href="{{ route('expenses.export.pdf', request()->query()) }}">
+                                <i class="fas fa-file-pdf text-danger me-1"></i>PDF
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li class="px-3">
+                            <small class="text-muted">
+                                @if(request()->hasAny(['category', 'date_from', 'date_to', 'search']))
+                                    <i class="fas fa-filter me-1"></i>Avec filtres appliqués
+                                @else
+                                    <i class="fas fa-database me-1"></i>Toutes les données
+                                @endif
+                            </small>
+                        </li>
                     </ul>
                 </div>
-            </div>
             <div class="card-body p-0">
                 @if ($expenses->isEmpty())
                     <div class="text-center py-5">
