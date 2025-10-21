@@ -23,7 +23,6 @@ class Kernel extends HttpKernel
         \App\Http\Middleware\EnsureSessionExists::class,
         \App\Http\Middleware\DetectElectronMode::class, // ADD THIS LINE
     ];
-    
 
     /**
      * The application's route middleware groups.
@@ -36,9 +35,10 @@ class Kernel extends HttpKernel
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-            \App\Http\Middleware\VerifyCsrfToken::class,
-            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\VerifyCsrfToken::class, // Fixed: Added missing namespace for SetActiveStore
+            \Illuminate\Routing\Middleware\SubstituteBindings::class, // Fixed: Added missing namespace for SetActiveStore
             \App\Http\Middleware\InjectTheme::class,
+            \App\Http\Middleware\SetActiveStore::class,
         ],
 
         'api' => [
@@ -72,7 +72,7 @@ class Kernel extends HttpKernel
         'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class, // Fixed: Middleware not Middlewares
         'role' => \Spatie\Permission\Middleware\RoleMiddleware::class, // Fixed: Middleware not Middlewares
         //'block.suspicious.ips' => \App\Http\Middleware\BlockSuspiciousIps::class,
-         // ADD THESE LINES - MAKE SURE THEY EXACTLY MATCH
+        // ADD THESE LINES - MAKE SURE THEY EXACTLY MATCH
         'audit.access' => \App\Http\Middleware\AuditAccess::class,
         'critical.action.monitor' => \App\Http\Middleware\CriticalActionMonitor::class,
         'role.rate.limit' => \App\Http\Middleware\RoleBasedRateLimit::class,
