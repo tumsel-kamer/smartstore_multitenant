@@ -2,7 +2,7 @@
 /**
  * Route principal pour SmartStore - Version Complète
  * @author BANG NTEME Jean-Baptiste
- * @version 2.0.0
+ * @version 2.0.1
  */
 
 use Illuminate\Support\Facades\Route;
@@ -42,6 +42,7 @@ Route::middleware(['auth'])->group(function () {
         $moduleFiles = [
             'profile.php',          // Profil utilisateur
             'settings.php',         // ✅ MISE À JOUR
+            'stores.php',           // ✅ NOUVEAU - Gestion des boutiques
             'admin.php',            // Administration
             'customers.php',        // Clients et groupes
             'products.php',         // ✅ MISE À JOUR - Produits et catégories
@@ -148,6 +149,8 @@ if (config('app.debug')) {
                 'email' => $user->email,
                 'roles' => $user->roles->pluck('name')->toArray(),
                 'permissions' => $user->getAllPermissions()->pluck('name')->toArray(),
+                'store_id' => $user->store_id,
+                'store' => $user->store ? $user->store->name : null,
             ];
             
             // Vérifier les routes
@@ -160,6 +163,7 @@ if (config('app.debug')) {
                 'receivables.index' => route('receivables.index', [], false),
                 'banking.dashboard' => route('banking.dashboard', [], false),
                 'reports.index' => route('reports.index', [], false),
+                'stores.index' => route('stores.index', [], false),
             ];
             
             return response()->json([
