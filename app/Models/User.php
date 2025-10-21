@@ -21,6 +21,7 @@ class User extends Authenticatable
         'gender',
         'email_verified_at',
         'last_login_at',
+        'store_id', // ✅ Déjà présent
     ];
 
     protected $hidden = [
@@ -35,6 +36,14 @@ class User extends Authenticatable
             'password' => 'hashed',
             'last_login_at' => 'datetime',
         ];
+    }
+
+    /**
+     * ✅ NOUVEAU - Relation avec la boutique
+     */
+    public function store()
+    {
+        return $this->belongsTo(Store::class);
     }
 
     /**
