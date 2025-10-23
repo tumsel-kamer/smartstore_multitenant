@@ -4,8 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
@@ -19,9 +19,9 @@ class Category extends Model
     protected $fillable = [
         'name',
         'description',
-        'status',
         'parent_id',
-        'level'
+        'level',
+        'status',
     ];
 
     /**
@@ -30,20 +30,32 @@ class Category extends Model
      * @var array<string, string>
      */
     protected $casts = [
-        'status' => 'string',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
-        'deleted_at' => 'datetime',
         'parent_id' => 'integer',
         'level' => 'integer',
+        'status' => 'string',
     ];
 
+
     /**
-     * Get the products for the category.
+     * The "booted" method of the model.
+     *
+     * @return void
      */
-    public function products(): HasMany
+    protected static function booted(): void
     {
-        return $this->hasMany(Product::class);
+        static::saving(function (Category $category) {
+            if (!empty($category->parent_id)) {
+                $parent = self::find($category->parent_id);
+                $category->level = $parent ? $parent->level + 1 : 0;
+            } else {
+                $category->level = 0;
+            }
+        });
+
+        // Cascade delete children when a category is deleted.
+        static::deleting(function (Category $category) {
+            $category->descendants()->delete();
+        });
     }
 
     /**
@@ -59,88 +71,38 @@ class Category extends Model
      */
     public function children(): HasMany
     {
-        return $this->hasMany(Category::class);
+        return $this->hasMany(Category::class, 'parent_id');
     }
 
     /**
-     * Get all descendants recursively.
+     * Get all children recursively.
      */
     public function descendants(): HasMany
     {
-        return $this->children()->descendants();
+        return $this->children()->with('descendants');
     }
 
     /**
-     * Check if category has children.
+     * Get the products for the category.
      */
-    public function hasChildren(): bool
+    public function products(): HasMany
     {
-        return $this->children()->count() > 0;
-    }
-
-    /**
-     * Get full category path (Ex: LAPTOP HP > HP ProBook50)
-     */
-    public function getFullCategoryPathAttribute(): string
-    {
-        $path = [$this->name];
-        $parent = $this->parent; // Access the parent relationship directly
-
-        // Loop through parents until no parent is found
-        // Use a temporary variable to avoid re-querying the relationship in each iteration
-        while ($parent) {
-            array_unshift($path, $parent->name);
-            $parent = $parent->parent; // Access the parent of the current parent
-        }
-
-        return implode(' > ', $path);
-    }
-
-    /**
-     * Count products including from subcategories.
-     */
-    public function getTotalProductsCountAttribute(): int
-    {
-        $count = $this->products()->count();
-
-        foreach($this->children() as $child) {
-            $count += $child->total_products_count;
-        }
-
-        return $count;
-    }
-
+        return $this->hasMany(Product::class);
+    }    
+    
     /**
      * Scope a query to only include active categories.
      */
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
-    }
-
+    }    
+    
     /**
-     * Scope a query to only include parent categories.
+     * Scope a query to only include parent categories (top-level).
      */
     public function scopeParents($query)
     {
         return $query->whereNull('parent_id');
-    }
-
-    /**
-     * Scope a query to only include children categories.
-     */
-    public function scopeChildren($query)
-    {
-        return $query->where('parent_id');
-    }
-
-    /**
-     * Scope a query to only include inactive categories.
-     */
-    public function scopeInactive($query)
-    {
-        return $query->where('status', 'inactive');
-    }
-
-    
+    }    
 }

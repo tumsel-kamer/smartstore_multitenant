@@ -26,9 +26,20 @@ class StoreCategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255|unique:categories,name',
-            'description' => 'nullable|string|max:1000',
-            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'status' => 'required|in:active,inactive',
+            'parent_id' => 'nullable|exists:categories,id',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Le nom de la catégorie est obligatoire.',
+            'name.string' => 'Le nom de la catégorie doit être une chaîne de caractères.',
+            'status.required' => 'Le statut est obligatoire.',
+            'parent_id.exists' => 'La catégorie parente sélectionnée n\'existe pas.',
         ];
     }
 }
