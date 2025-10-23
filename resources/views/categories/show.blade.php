@@ -4,41 +4,425 @@
 
 @section('content')
 <div class="container-fluid">
-    <div class="row">
-        <div class="col-md-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">{{ __('Détails de la Catégorie') }}: {{ $category->name }}</h3>
-                    <div class="card-tools">
-                        <a href="{{ route('categories.index') }}" class="btn btn-sm btn-primary">
-                            <i class="fas fa-arrow-left"></i> {{ __('Retour à la liste') }}
-                        </a>
-                    </div>
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item">
+                <a href="{{ route('categories.index') }}">
+                    <i class="fas fa-tags me-1"></i>Catégories
+                </a>
+            </li>
+            @if($category->parent)
+                <li class="breadcrumb-item">
+                    <a href="{{ route('categories.show', $category->parent) }}">
+                        {{ $category->parent->name }}
+                    </a>
+                </li>
+            @endif
+            <li class="breadcrumb-item active">{{ $category->name }}</li>
+        </ol>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h1 class="h3 mb-2">
+                @if($category->parent)
+                    <i class="fas fa-folder-open text-info me-2"></i>
+                @else
+                    <i class="fas fa-folder text-warning me-2"></i>
+                @endif
+                {{ $category->name }}
+                @if($category->status === 'active')
+                    <span class="badge bg-success ms-2">Actif</span>
+                @else
+                    <span class="badge bg-secondary ms-2">Inactif</span>
+                @endif
+            </h1>
+            <p class="text-muted mb-0">
+                @if($category->description)
+                    {{ $category->description }}
+                @else
+                    <em>Aucune description</em>
+                @endif
+            </p>
+            @if($category->parent)
+                <p class="text-muted mt-2 mb-0">
+                    <i class="fas fa-sitemap me-1"></i>
+                    <strong>Chemin complet :</strong> {{ $category->full_path }}
+                </p>
+            @endif
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ route('categories.index') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i>Retour
+            </a>
+            <a href="{{ route('categories.edit', $category) }}" class="btn btn-warning">
+                <i class="fas fa-edit me-1"></i>Modifier
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <!-- Sous-catégories -->
+        <div class="col-md-3">
+            <div class="card border-info">
+                <div class="card-body text-center">
+                    <i class="fas fa-folder-open text-info mb-2" style="font-size: 2rem;"></i>
+                    <h3 class="mb-0">{{ $category->children->count() }}</h3>
+                    <p class="text-muted mb-0">Sous-catégories</p>
                 </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <dl class="row">
-                                <dt class="col-sm-4">{{ __('Nom') }}</dt>
-                                <dd class="col-sm-8">{{ $category->name }}</dd>
+            </div>
+        </div>
 
-                                <dt class="col-sm-4">{{ __('Description') }}</dt>
-                                <dd class="col-sm-8">{{ $category->description ?? __('Aucune description') }}</dd>
-                            </dl>
-                        </div>
-                        <div class="col-md-6">
-                            <dl class="row">
-                                <dt class="col-sm-4">{{ __('Nombre de produits') }}</dt>
-                                <dd class="col-sm-8">{{ $category->products->count() }}</dd>
+        <!-- Produits directs -->
+        <div class="col-md-3">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <i class="fas fa-box text-primary mb-2" style="font-size: 2rem;"></i>
+                    <h3 class="mb-0">{{ $category->products->count() }}</h3>
+                    <p class="text-muted mb-0">Produits directs</p>
+                </div>
+            </div>
+        </div>
 
-                                <dt class="col-sm-4">{{ __('Créé le') }}</dt>
-                                <dd class="col-sm-8">{{ $category->created_at->format('d/m/Y H:i') }}</dd>
-                            </dl>
-                        </div>
-                    </div>
+        <!-- Total produits -->
+        <div class="col-md-3">
+            <div class="card border-dark">
+                <div class="card-body text-center">
+                    <i class="fas fa-boxes text-dark mb-2" style="font-size: 2rem;"></i>
+                    <h3 class="mb-0">{{ $category->total_products_count }}</h3>
+                    <p class="text-muted mb-0">Total produits</p>
+                    <small class="text-muted">(avec sous-catégories)</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Date de création -->
+        <div class="col-md-3">
+            <div class="card border-secondary">
+                <div class="card-body text-center">
+                    <i class="fas fa-calendar text-secondary mb-2" style="font-size: 2rem;"></i>
+                    <h6 class="mb-0">{{ $category->created_at->format('d/m/Y') }}</h6>
+                    <p class="text-muted mb-0">Date de création</p>
+                    <small class="text-muted">{{ $category->created_at->diffForHumans() }}</small>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Sous-catégories Section -->
+    @if($category->children->count() > 0)
+        <div class="card shadow mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-folder-open me-2"></i>
+                    Sous-catégories ({{ $category->children->count() }})
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    @foreach($category->children as $child)
+                        <div class="col-md-4 mb-3">
+                            <div class="card h-100 border-info hover-shadow">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <h6 class="card-title mb-0">
+                                            <i class="fas fa-folder-open text-info me-1"></i>
+                                            {{ $child->name }}
+                                        </h6>
+                                        @if($child->status === 'active')
+                                            <span class="badge bg-success">Actif</span>
+                                        @else
+                                            <span class="badge bg-secondary">Inactif</span>
+                                        @endif
+                                    </div>
+                                    <p class="card-text text-muted small mb-3">
+                                        {{ Str::limit($child->description, 60) ?: 'Aucune description' }}
+                                    </p>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="badge bg-primary">
+                                            {{ $child->products->count() }} 
+                                            {{ Str::plural('produit', $child->products->count()) }}
+                                        </span>
+                                        <a href="{{ route('categories.show', $child) }}" class="btn btn-sm btn-outline-info">
+                                            Voir <i class="fas fa-arrow-right ms-1"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Produits Section -->
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-box me-2"></i>
+                Produits dans cette catégorie ({{ $category->products->count() }})
+            </h5>
+            @if($category->products->count() > 0)
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-light" onclick="viewMode('grid')" id="gridViewBtn">
+                        <i class="fas fa-th"></i>
+                    </button>
+                    <button class="btn btn-outline-light" onclick="viewMode('list')" id="listViewBtn">
+                        <i class="fas fa-list"></i>
+                    </button>
+                </div>
+            @endif
+        </div>
+        <div class="card-body">
+            @if($category->products->count() > 0)
+                <!-- Grid View -->
+                <div id="gridView" class="row">
+                    @foreach($category->products as $product)
+                        <div class="col-md-4 col-lg-3 mb-4">
+                            <div class="card h-100 product-card">
+                                @if($product->image)
+                                    <img src="{{ asset('storage/' . $product->image) }}" 
+                                         class="card-img-top" 
+                                         alt="{{ $product->name }}"
+                                         style="height: 200px; object-fit: cover;">
+                                @else
+                                    <div class="card-img-top bg-light d-flex align-items-center justify-content-center" 
+                                         style="height: 200px;">
+                                        <i class="fas fa-image text-muted" style="font-size: 3rem;"></i>
+                                    </div>
+                                @endif
+                                <div class="card-body">
+                                    <h6 class="card-title">{{ $product->name }}</h6>
+                                    <p class="text-muted small mb-2">
+                                        Réf: {{ $product->reference ?? 'N/A' }}
+                                    </p>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="text-primary fw-bold">
+                                            {{ number_format($product->selling_price, 0, ',', ' ') }} FCFA
+                                        </span>
+                                        <span class="badge bg-{{ $product->stock > 0 ? 'success' : 'danger' }}">
+                                            Stock: {{ $product->stock }}
+                                        </span>
+                                    </div>
+                                    <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-outline-primary w-100">
+                                        <i class="fas fa-eye me-1"></i>Voir détails
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <!-- List View -->
+                <div id="listView" class="d-none">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Image</th>
+                                    <th>Nom</th>
+                                    <th>Référence</th>
+                                    <th class="text-end">Prix d'achat</th>
+                                    <th class="text-end">Prix de vente</th>
+                                    <th class="text-center">Stock</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($category->products as $product)
+                                    <tr>
+                                        <td>
+                                            @if($product->image)
+                                                <img src="{{ asset('storage/' . $product->image) }}" 
+                                                     alt="{{ $product->name }}"
+                                                     class="rounded"
+                                                     style="width: 50px; height: 50px; object-fit: cover;">
+                                            @else
+                                                <div class="bg-light rounded d-flex align-items-center justify-content-center" 
+                                                     style="width: 50px; height: 50px;">
+                                                    <i class="fas fa-image text-muted"></i>
+                                                </div>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <strong>{{ $product->name }}</strong>
+                                            @if($product->description)
+                                                <br><small class="text-muted">{{ Str::limit($product->description, 50) }}</small>
+                                            @endif
+                                        </td>
+                                        <td>{{ $product->reference ?? 'N/A' }}</td>
+                                        <td class="text-end">{{ number_format($product->purchase_price, 0, ',', ' ') }} FCFA</td>
+                                        <td class="text-end">
+                                            <strong class="text-primary">{{ number_format($product->selling_price, 0, ',', ' ') }} FCFA</strong>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-{{ $product->stock > 0 ? 'success' : 'danger' }}">
+                                                {{ $product->stock }}
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="{{ route('products.show', $product) }}" 
+                                                   class="btn btn-outline-info"
+                                                   title="Voir">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                                <a href="{{ route('products.edit', $product) }}" 
+                                                   class="btn btn-outline-warning"
+                                                   title="Modifier">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @else
+                <div class="text-center py-5">
+                    <i class="fas fa-box-open text-muted" style="font-size: 4rem;"></i>
+                    <p class="text-muted mt-3 mb-0">Aucun produit dans cette catégorie</p>
+                    @if(auth()->user()->can('create', App\Models\Product::class))
+                        <a href="{{ route('products.create', ['category' => $category->id]) }}" class="btn btn-primary mt-3">
+                            <i class="fas fa-plus me-1"></i>
+                            Ajouter un produit
+                        </a>
+                    @endif
+                </div>
+            @endif
+        </div>
+    </div>
+
+    <!-- Summary Section for Parent Categories -->
+    @if($category->children->count() > 0 && $category->total_products_count > $category->products->count())
+        <div class="card shadow mt-4 border-info">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-pie me-2"></i>
+                    Résumé par sous-catégorie
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Sous-catégorie</th>
+                                <th class="text-center">Nombre de produits</th>
+                                <th class="text-end">Valeur stock (achat)</th>
+                                <th class="text-end">Valeur stock (vente)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($category->children as $child)
+                                <tr>
+                                    <td>
+                                        <i class="fas fa-folder-open text-info me-1"></i>
+                                        <a href="{{ route('categories.show', $child) }}">{{ $child->name }}</a>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary">{{ $child->products->count() }}</span>
+                                    </td>
+                                    <td class="text-end">
+                                        {{ number_format($child->products->sum(function($p) { return $p->purchase_price * $p->stock; }), 0, ',', ' ') }} FCFA
+                                    </td>
+                                    <td class="text-end text-primary fw-bold">
+                                        {{ number_format($child->products->sum(function($p) { return $p->selling_price * $p->stock; }), 0, ',', ' ') }} FCFA
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th>Total</th>
+                                <th class="text-center">
+                                    <span class="badge bg-dark">{{ $category->total_products_count }}</span>
+                                </th>
+                                <th class="text-end">
+                                    {{ number_format($category->children->sum(function($c) { 
+                                        return $c->products->sum(function($p) { 
+                                            return $p->purchase_price * $p->stock; 
+                                        }); 
+                                    }), 0, ',', ' ') }} FCFA
+                                </th>
+                                <th class="text-end text-primary fw-bold">
+                                    {{ number_format($category->children->sum(function($c) { 
+                                        return $c->products->sum(function($p) { 
+                                            return $p->selling_price * $p->stock; 
+                                        }); 
+                                    }), 0, ',', ' ') }} FCFA
+                                </th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>
+
+<style>
+    .product-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: 1px solid #dee2e6;
+    }
+
+    .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .hover-shadow {
+        transition: box-shadow 0.3s;
+    }
+
+    .hover-shadow:hover {
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .breadcrumb {
+        background: transparent;
+        padding: 0;
+    }
+</style>
+
+<script>
+    function viewMode(mode) {
+        const gridView = document.getElementById('gridView');
+        const listView = document.getElementById('listView');
+        const gridBtn = document.getElementById('gridViewBtn');
+        const listBtn = document.getElementById('listViewBtn');
+
+        if (mode === 'grid') {
+            gridView.classList.remove('d-none');
+            listView.classList.add('d-none');
+            gridBtn.classList.remove('btn-outline-light');
+            gridBtn.classList.add('btn-light');
+            listBtn.classList.remove('btn-light');
+            listBtn.classList.add('btn-outline-light');
+        } else {
+            gridView.classList.add('d-none');
+            listView.classList.remove('d-none');
+            listBtn.classList.remove('btn-outline-light');
+            listBtn.classList.add('btn-light');
+            gridBtn.classList.remove('btn-light');
+            gridBtn.classList.add('btn-outline-light');
+        }
+
+        // Sauvegarder la préférence dans localStorage
+        localStorage.setItem('categoryViewMode', mode);
+    }
+
+    // Restaurer la préférence au chargement
+    document.addEventListener('DOMContentLoaded', function() {
+        const savedMode = localStorage.getItem('categoryViewMode') || 'grid';
+        viewMode(savedMode);
+    });
+</script>
 @endsection
