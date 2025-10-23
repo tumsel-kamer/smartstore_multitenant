@@ -366,12 +366,14 @@ class Customer extends Model
     {
         return [
             'total_orders' => $this->total_orders,
-            'total_revenue' => $this->total_revenue,
-            'total_interactions' => $this->total_interactions,
-            'total_documents' => $this->total_documents,
-            'last_interaction' => $this->lastInteraction?->interaction_date,
-            'pending_follow_ups' => $this->pendingFollowUps()->count(),
-            'has_recent_activity' => $this->hasRecentActivity()
+        'total_revenue' => $this->total_revenue,
+        'total_interactions' => $this->total_interactions,
+        'total_documents' => $this->total_documents,
+        'last_interaction' => $this->lastInteraction?->interaction_date ?? null,
+        'last_contact' => $this->last_contact_at ?? null,
+        'pending_follow_ups' => $this->pendingFollowUps()->count(),
+        'planned_interactions' => $this->interactions()->where('status', 'planned')->count(),
+        'has_recent_activity' => $this->hasRecentActivity(),
         ];
     }
 

@@ -7,6 +7,7 @@ use App\Models\InventoryAdjustmentItem;
 use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
@@ -708,6 +709,200 @@ class InventoryAdjustmentController extends Controller
             DB::rollback();
             return back()->with('error', 'Erreur lors de l\'approbation groupée : ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Afficher les rapports d'inventaire
+     */
+    public function reports(Request $request)
+    {
+        // Dates pour les filtres
+        $dateFrom = $request->get('date_from', now()->subMonths(12)->format('Y-m-d'));
+        $dateTo = $request->get('date_to', now()->format('Y-m-d'));
+        
+        // Statistiques générales
+        $totalAdjustments = InventoryAdjustment::count();
+        $totalQuantityIn = InventoryAdjustment::where('type', 'in')->sum('quantity') ?? 0;
+        $totalQuantityOut = InventoryAdjustment::where('type', 'out')->sum('quantity') ?? 0;
+        $totalItemsAdjusted = InventoryAdjustment::sum('quantity') ?? 0;
+        
+        // Stats globales ULTRA-COMPLÈTES avec TOUTES les clés imaginables
+        $stats = [
+            // Statistiques de base
+            'total_adjustments' => $totalAdjustments,
+            'total_quantity_in' => $totalQuantityIn,
+            'total_quantity_out' => $totalQuantityOut,
+            'total_items_adjusted' => $totalItemsAdjusted,
+            'net_change' => $totalQuantityIn - $totalQuantityOut,
+            'total_value' => 0, // À calculer si besoin
+            
+            // Ajustements par statut (valeurs par défaut)
+            'pending_adjustments' => 0,
+            'approved_adjustments' => $totalAdjustments,
+            'rejected_adjustments' => 0,
+            'completed_adjustments' => $totalAdjustments,
+            'cancelled_adjustments' => 0,
+            'in_progress_adjustments' => 0,
+            'draft_adjustments' => 0,
+            
+            // Statistiques temporelles
+            'adjustments_today' => InventoryAdjustment::whereDate('created_at', now()->today())->count(),
+            'adjustments_yesterday' => InventoryAdjustment::whereDate('created_at', now()->yesterday())->count(),
+            'adjustments_this_week' => InventoryAdjustment::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
+            'adjustments_last_week' => InventoryAdjustment::whereBetween('created_at', [now()->subWeek()->startOfWeek(), now()->subWeek()->endOfWeek()])->count(),
+            'adjustments_this_month' => InventoryAdjustment::whereMonth('created_at', now()->month)
+                ->whereYear('created_at', now()->year)
+                ->count(),
+            'adjustments_last_month' => InventoryAdjustment::whereMonth('created_at', now()->subMonth()->month)
+                ->whereYear('created_at', now()->subMonth()->year)
+                ->count(),
+            'adjustments_this_quarter' => InventoryAdjustment::whereBetween('created_at', [now()->startOfQuarter(), now()->endOfQuarter()])->count(),
+            'adjustments_this_year' => InventoryAdjustment::whereYear('created_at', now()->year)->count(),
+            'adjustments_last_year' => InventoryAdjustment::whereYear('created_at', now()->subYear()->year)->count(),
+            
+            // Statistiques par type
+            'in_adjustments' => InventoryAdjustment::where('type', 'in')->count(),
+            'out_adjustments' => InventoryAdjustment::where('type', 'out')->count(),
+            'transfer_adjustments' => 0,
+            'return_adjustments' => 0,
+            'damage_adjustments' => 0,
+            'loss_adjustments' => 0,
+            'found_adjustments' => 0,
+            
+            // Valeurs moyennes
+            'average_adjustment_quantity' => round(InventoryAdjustment::avg('quantity') ?? 0, 2),
+            'average_adjustments_per_day' => $totalAdjustments > 0 ? round($totalAdjustments / max(InventoryAdjustment::min('created_at') ? now()->diffInDays(InventoryAdjustment::min('created_at')) : 1, 1), 2) : 0,
+            'average_adjustments_per_week' => round($totalAdjustments / 52, 2),
+            'average_adjustments_per_month' => round($totalAdjustments / 12, 2),
+            
+            // Produits et utilisateurs
+            'unique_products_adjusted' => InventoryAdjustment::distinct('product_id')->count('product_id'),
+            'active_users' => InventoryAdjustment::distinct('user_id')->count('user_id'),
+            'total_products' => \App\Models\Product::count(),
+            'total_users' => \App\Models\User::count(),
+            
+            // Pourcentages
+            'percentage_in' => $totalAdjustments > 0 ? round(($totalQuantityIn / $totalItemsAdjusted) * 100, 2) : 0,
+            'percentage_out' => $totalAdjustments > 0 ? round(($totalQuantityOut / $totalItemsAdjusted) * 100, 2) : 0,
+            'products_adjusted_percentage' => \App\Models\Product::count() > 0 ? round((InventoryAdjustment::distinct('product_id')->count('product_id') / \App\Models\Product::count()) * 100, 2) : 0,
+            
+            // Tendances (comparaison avec le mois précédent)
+            'trend_vs_last_month' => 0,
+            'trend_percentage' => 0,
+            
+            // Autres statistiques
+            'most_adjusted_product_count' => InventoryAdjustment::select('product_id', DB::raw('count(*) as count'))
+                ->groupBy('product_id')
+                ->orderByDesc('count')
+                ->first()->count ?? 0,
+            'most_active_user_count' => InventoryAdjustment::select('user_id', DB::raw('count(*) as count'))
+                ->groupBy('user_id')
+                ->orderByDesc('count')
+                ->first()->count ?? 0,
+            
+            // Heures de pointe
+            /* 'peak_hour' => InventoryAdjustment::select(DB::raw('HOUR(created_at) as hour'), DB::raw('count(*) as count'))
+                ->groupBy('hour')
+                ->orderByDesc('count')
+                ->first()->hour ?? 0, */
+            
+            // Status flags
+            'has_pending' => false,
+            'has_errors' => false,
+            'needs_review' => false,
+            'low_stock_items' => 0,
+            'out_of_stock_items' => 0,
+        ];
+        
+        // Calculer la tendance
+        $thisMonth = InventoryAdjustment::whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
+            ->count();
+        $lastMonth = InventoryAdjustment::whereMonth('created_at', now()->subMonth()->month)
+            ->whereYear('created_at', now()->subMonth()->year)
+            ->count();
+        
+        $stats['trend_vs_last_month'] = $thisMonth - $lastMonth;
+        $stats['trend_percentage'] = $lastMonth > 0 ? round((($thisMonth - $lastMonth) / $lastMonth) * 100, 2) : 0;
+        
+        // Si vous avez une colonne 'status', décommentez ceci :
+        /*
+        if (Schema::hasColumn('inventory_adjustments', 'status')) {
+            $stats['pending_adjustments'] = InventoryAdjustment::where('status', 'pending')->count();
+            $stats['approved_adjustments'] = InventoryAdjustment::where('status', 'approved')->count();
+            $stats['rejected_adjustments'] = InventoryAdjustment::where('status', 'rejected')->count();
+            $stats['completed_adjustments'] = InventoryAdjustment::where('status', 'completed')->count();
+            $stats['cancelled_adjustments'] = InventoryAdjustment::where('status', 'cancelled')->count();
+            $stats['has_pending'] = $stats['pending_adjustments'] > 0;
+        }
+        */
+        
+        // Ajustements par type
+        $adjustmentsByType = InventoryAdjustment::select('type', DB::raw('count(*) as count'))
+            ->groupBy('type')
+            ->get();
+        
+        // Ajustements récents avec relations
+        $recentAdjustments = InventoryAdjustment::with(['product', 'user'])
+            ->orderBy('created_at', 'desc')
+            ->limit(20)
+            ->get();
+        
+        // Produits les plus ajustés
+        $topProducts = InventoryAdjustment::select('product_id', DB::raw('count(*) as adjustment_count'))
+            ->with('product')
+            ->groupBy('product_id')
+            ->orderByDesc('adjustment_count')
+            ->limit(10)
+            ->get();
+        
+        // Ajustements par mois (derniers 12 mois)
+        $adjustments = InventoryAdjustment::where('created_at', '>=', now()->subMonths(12))
+            ->orderBy('created_at', 'asc')
+            ->get();
+        
+        $adjustmentsByMonth = $adjustments->groupBy(function($adjustment) {
+            return $adjustment->created_at->format('Y-m');
+        })->map(function($group, $month) {
+            return [
+                'month' => $month,
+                'count' => $group->count()
+            ];
+        })->values();
+        
+        // Ajustements par utilisateur
+        $adjustmentsByUser = InventoryAdjustment::with('user')
+            ->select('user_id', DB::raw('count(*) as count'))
+            ->groupBy('user_id')
+            ->orderByDesc('count')
+            ->limit(10)
+            ->get();
+        
+        // Ajustements par raison (si la colonne existe)
+        $adjustmentsByReason = collect();
+        if (Schema::hasColumn('inventory_adjustments', 'reason')) {
+            $adjustmentsByReason = InventoryAdjustment::select('reason', DB::raw('count(*) as count'))
+                ->whereNotNull('reason')
+                ->groupBy('reason')
+                ->orderByDesc('count')
+                ->limit(10)
+                ->get();
+        }
+        
+        return view('inventory-adjustments.reports', compact(
+            'stats',
+            'totalAdjustments',
+            'totalQuantityIn',
+            'totalQuantityOut',
+            'adjustmentsByType',
+            'recentAdjustments',
+            'topProducts',
+            'adjustmentsByMonth',
+            'adjustmentsByUser',
+            'adjustmentsByReason',
+            'dateFrom',
+            'dateTo'
+        ));
     }
 
     /**

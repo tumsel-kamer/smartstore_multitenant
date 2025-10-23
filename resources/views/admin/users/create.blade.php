@@ -1,10 +1,9 @@
-```blade
 @extends('layouts.app')
 
 @section('title', 'Créer un utilisateur')
 
 @section('content')
-<div class="container-fluid py-4">
+<div class="container-fluid py-1">
     <header class="d-flex justify-content-between align-items-center mb-4">
         <div class="d-flex align-items-center">
             <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary me-3">
@@ -19,7 +18,7 @@
         </div>
     </header>
 
-    @include('partials.messages')
+    @include('partials.alerts')
 
     <div class="row">
         <div class="col-lg-8">

@@ -14,6 +14,8 @@ Route::prefix('inventory/adjustments')->name('inventory-adjustments.')->middlewa
     // Reports & Exports (AVANT les routes avec {adjustment})
     Route::get('/reports/summary', [InventoryAdjustmentController::class, 'reportsSummary'])->name('reports.summary');
     Route::get('/export', [InventoryAdjustmentController::class, 'export'])->name('export');
+    // ✅ ROUTE MANQUANTE - Ajoutez celle-ci
+    Route::get('/reports', [InventoryAdjustmentController::class, 'reports'])->name('reports');
     
     // ROUTES AVEC PARAMÈTRES EN DERNIER
     Route::get('/{adjustment}', [InventoryAdjustmentController::class, 'show'])->name('show');

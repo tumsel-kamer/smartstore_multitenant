@@ -16,7 +16,7 @@
         </a>
     </header>
 
-    @include('partials.messages')
+    @include('partials.alerts')
 
     <div class="row">
         <div class="col-lg-8 mx-auto">

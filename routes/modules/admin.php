@@ -20,12 +20,28 @@ Route::prefix('admin')
     ->middleware('can:gerer-utilisateurs-systeme')
     ->group(function () {
 
-    // User Management
+    // ===== ROUTES D'EXPORT (AVANT resource) =====
     Route::get('users/export', [AdminUserController::class, 'export'])->name('users.export');
-    Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggleStatus');
-    Route::post('users/{user}/toggle-email-verification', [AdminUserController::class, 'toggleEmailVerification'])->name('users.toggleEmailVerification');
+    Route::get('users/export/excel', function () {
+        return app(AdminUserController::class)->export(request()->merge(['format' => 'excel']));
+    })->name('users.export.excel');
+    
+    Route::get('users/export/pdf', function () {
+        return app(AdminUserController::class)->export(request()->merge(['format' => 'pdf']));
+    })->name('users.export.pdf');
+    
+    Route::get('users/export/csv', function () {
+        return app(AdminUserController::class)->export(request()->merge(['format' => 'csv']));
+    })->name('users.export.csv');
+
+    // ===== ROUTES DE TOGGLE STATUS =====
+    Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
+    Route::post('users/{user}/toggle-email-verification', [AdminUserController::class, 'toggleEmailVerification'])->name('users.toggle-email-verification');
+    
+    // ===== RESOURCE USERS =====
     Route::resource('users', AdminUserController::class);
 
+    // ===== ROLES & PERMISSIONS =====
     // Custom routes BEFORE resource routes
     Route::get('roles/integrity-check', [RoleController::class, 'integrityCheck'])->name('roles.integrity-check');
     

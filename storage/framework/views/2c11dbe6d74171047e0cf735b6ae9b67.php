@@ -1,66 +1,86 @@
 
 
+<?php $attributes ??= new \Illuminate\View\ComponentAttributeBag;
+
+$__newAttributes = [];
+$__propNames = \Illuminate\View\ComponentAttributeBag::extractPropNames(([
+    'user' => null,
+    'size' => 'md',
+    'classes' => ''
+]));
+
+foreach ($attributes->all() as $__key => $__value) {
+    if (in_array($__key, $__propNames)) {
+        $$__key = $$__key ?? $__value;
+    } else {
+        $__newAttributes[$__key] = $__value;
+    }
+}
+
+$attributes = new \Illuminate\View\ComponentAttributeBag($__newAttributes);
+
+unset($__propNames);
+unset($__newAttributes);
+
+foreach (array_filter(([
+    'user' => null,
+    'size' => 'md',
+    'classes' => ''
+]), 'is_string', ARRAY_FILTER_USE_KEY) as $__key => $__value) {
+    $$__key = $$__key ?? $__value;
+}
+
+$__defined_vars = get_defined_vars();
+
+foreach ($attributes->all() as $__key => $__value) {
+    if (array_key_exists($__key, $__defined_vars)) unset($$__key);
+}
+
+unset($__defined_vars, $__key, $__value); ?>
+
 <?php
     $sizes = [
-        'xs' => '24px',
-        'sm' => '32px',
-        'md' => '48px',
-        'lg' => '64px',
-        'xl' => '96px',
+        'sm' => 'width: 32px; height: 32px;',
+        'md' => 'width: 40px; height: 40px;',
+        'lg' => 'width: 56px; height: 56px;',
+        'xl' => 'width: 80px; height: 80px;',
     ];
     
-    $size = $size ?? 'md';
-    $dimension = $sizes[$size] ?? $sizes['md'];
-    $user = $user ?? auth()->user();
-    $showName = $showName ?? false;
-    $classes = $classes ?? '';
+    $style = $sizes[$size] ?? $sizes['md'];
     
-    // Générer les initiales à partir du nom
-    $nameParts = explode(' ', $user->name);
-    $initials = strtoupper(
-        (isset($nameParts[0]) ? substr($nameParts[0], 0, 1) : '') . 
-        (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : '')
-    );
-    if (strlen($initials) === 0) {
-        $initials = strtoupper(substr($user->name, 0, 2));
+    // Vérifier que $user existe
+    if (!$user) {
+        $initials = '??';
+        $bgColor = '#858796';
+    } else {
+        // Générer les initiales
+        $initials = collect(explode(' ', $user->name))
+            ->map(fn($word) => strtoupper(substr($word, 0, 1)))
+            ->take(2)
+            ->join('');
+        
+        // Couleur de fond basée sur l'ID de l'utilisateur
+        $colors = ['#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b', '#858796', '#5a5c69'];
+        $bgColor = $colors[$user->id % count($colors)];
     }
+    
+    $fontSize = match($size) {
+        'sm' => '12px',
+        'lg' => '20px',
+        'xl' => '28px',
+        default => '16px'
+    };
 ?>
 
-<div class="d-inline-flex align-items-center <?php echo e($classes); ?>">
-    <?php if($user->profile_photo_path && file_exists(public_path($user->profile_photo_path))): ?>
-        
-        <img src="<?php echo e(asset($user->profile_photo_path)); ?>" 
-             alt="<?php echo e($user->name); ?>" 
-             class="rounded-circle user-avatar"
-             style="width: <?php echo e($dimension); ?>; height: <?php echo e($dimension); ?>; object-fit: cover;"
-             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-        
-        <div class="rounded-circle bg-primary text-white align-items-center justify-content-center user-avatar-initials"
-             style="width: <?php echo e($dimension); ?>; height: <?php echo e($dimension); ?>; font-size: calc(<?php echo e($dimension); ?> / 2.5); display: none;">
-            <span><?php echo e($initials); ?></span>
-        </div>
+<div class="avatar <?php echo e($classes); ?>" 
+     style="<?php echo e($style); ?> border-radius: 50%; background-color: <?php echo e($bgColor); ?>; 
+            display: flex; align-items: center; justify-content: center; 
+            color: white; font-weight: bold; font-size: <?php echo e($fontSize); ?>;">
+    <?php if($user && ($user->avatar ?? false)): ?>
+        <img src="<?php echo e($user->avatar); ?>" alt="<?php echo e($user->name); ?>" 
+             style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">
     <?php else: ?>
-        
-        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center user-avatar-initials"
-             style="width: <?php echo e($dimension); ?>; height: <?php echo e($dimension); ?>; font-size: calc(<?php echo e($dimension); ?> / 2.5);">
-            <span><?php echo e($initials); ?></span>
-        </div>
-    <?php endif; ?>
-    
-    <?php if($showName): ?>
-        <span class="ms-2 fw-semibold"><?php echo e($user->name); ?></span>
-    <?php endif; ?>
-</div>
+        <?php echo e($initials); ?>
 
-<style>
-    .user-avatar {
-        border: 2px solid #fff;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-    
-    .user-avatar-initials {
-        font-weight: 600;
-        border: 2px solid #fff;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-</style><?php /**PATH C:\xampp\htdocs\smartstore\resources\views/components/avatar.blade.php ENDPATH**/ ?>
+    <?php endif; ?>
+</div><?php /**PATH C:\xampp\htdocs\smartstore\resources\views/components/avatar.blade.php ENDPATH**/ ?>

@@ -24,6 +24,60 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    <style>
+    /* Fix z-index pour les modals Bootstrap - VALEURS TRÈS ÉLEVÉES */
+    .modal {
+        z-index: 99999 !important;
+    }
+
+    .modal-backdrop {
+        z-index: 99998 !important;
+    }
+
+    /* Menu navbar avec z-index modéré */
+    .navbar,
+    #main-navbar {
+        z-index: 1050 !important;
+    }
+
+    /* Dropdowns du menu */
+    .navbar .dropdown-menu,
+    #main-navbar .dropdown-menu {
+        z-index: 1060 !important;
+    }
+
+    /* Sous-menus */
+    .dropdown-submenu > .dropdown-menu {
+        z-index: 1070 !important;
+    }
+
+    /* Sidebar et autres éléments de navigation */
+    .sidebar,
+    .topbar,
+    #accordionSidebar,
+    header,
+    nav:not(#main-navbar),
+    [class*="sidebar"],
+    [id*="sidebar"] {
+        z-index: 1040 !important;
+    }
+
+    /* Tooltips et popovers */
+    .tooltip {
+        z-index: 100000 !important;
+    }
+
+    .popover {
+        z-index: 99999 !important;
+    }
+
+    /* Force le body à ne pas créer de contexte de stacking */
+    body, #app {
+        position: relative;
+        z-index: auto !important;
+    }
+    </style>
+
     @stack('styles')
     
     <!-- Détection Electron -->
@@ -67,5 +121,46 @@
         {{-- ✅ Menu Handler : TOUJOURS chargé (se désactive automatiquement si pas Electron) --}}
         <script src="{{ asset('js/menu-handler.js') }}"></script>
     @endauth
-</body>
+
+    <!-- Script global pour améliorer le comportement des modals -->
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                console.log('🚀 Initialisation globale des modales');
+                
+                // S'assurer que TOUTES les modals ont le bon z-index
+                document.querySelectorAll('.modal').forEach(function(modal) {
+                    modal.addEventListener('show.bs.modal', function(e) {
+                        console.log('🔓 Ouverture modale:', this.id);
+                        
+                        // Forcer le z-index IMMÉDIATEMENT
+                        this.style.zIndex = 99999;
+                        this.style.position = 'fixed';
+                        
+                        // Double vérification avec délais multiples
+                        [10, 50, 100, 200].forEach(delay => {
+                            setTimeout(() => {
+                                this.style.zIndex = 99999;
+                                const backdrop = document.querySelector('.modal-backdrop');
+                                if (backdrop) {
+                                    backdrop.style.zIndex = 99998;
+                                    backdrop.style.position = 'fixed';
+                                }
+                            }, delay);
+                        });
+                    });
+                    
+                    modal.addEventListener('shown.bs.modal', function() {
+                        // Vérification finale
+                        const finalZIndex = window.getComputedStyle(this).zIndex;
+                        console.log('✅ Z-index final:', finalZIndex);
+                        
+                        if (parseInt(finalZIndex) < 99999) {
+                            console.warn('⚠️ Z-index trop bas, correction...');
+                            this.style.zIndex = 99999;
+                        }
+                    });
+                });
+            });
+        </script>
+    </body>
 </html>

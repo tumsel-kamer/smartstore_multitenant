@@ -1,73 +1,53 @@
-{{-- 
-    Composant Avatar réutilisable
-    
-    Usage:
-    @include('components.avatar', ['user' => $user, 'size' => 'md'])
-    
-    Tailles disponibles: xs, sm, md, lg, xl
---}}
+{{-- resources/views/components/avatar.blade.php --}}
+
+@props([
+    'user' => null,
+    'size' => 'md',
+    'classes' => ''
+])
 
 @php
     $sizes = [
-        'xs' => '24px',
-        'sm' => '32px',
-        'md' => '48px',
-        'lg' => '64px',
-        'xl' => '96px',
+        'sm' => 'width: 32px; height: 32px;',
+        'md' => 'width: 40px; height: 40px;',
+        'lg' => 'width: 56px; height: 56px;',
+        'xl' => 'width: 80px; height: 80px;',
     ];
     
-    $size = $size ?? 'md';
-    $dimension = $sizes[$size] ?? $sizes['md'];
-    $user = $user ?? auth()->user();
-    $showName = $showName ?? false;
-    $classes = $classes ?? '';
+    $style = $sizes[$size] ?? $sizes['md'];
     
-    // Générer les initiales à partir du nom
-    $nameParts = explode(' ', $user->name);
-    $initials = strtoupper(
-        (isset($nameParts[0]) ? substr($nameParts[0], 0, 1) : '') . 
-        (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : '')
-    );
-    if (strlen($initials) === 0) {
-        $initials = strtoupper(substr($user->name, 0, 2));
+    // Vérifier que $user existe
+    if (!$user) {
+        $initials = '??';
+        $bgColor = '#858796';
+    } else {
+        // Générer les initiales
+        $initials = collect(explode(' ', $user->name))
+            ->map(fn($word) => strtoupper(substr($word, 0, 1)))
+            ->take(2)
+            ->join('');
+        
+        // Couleur de fond basée sur l'ID de l'utilisateur
+        $colors = ['#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b', '#858796', '#5a5c69'];
+        $bgColor = $colors[$user->id % count($colors)];
     }
+    
+    $fontSize = match($size) {
+        'sm' => '12px',
+        'lg' => '20px',
+        'xl' => '28px',
+        default => '16px'
+    };
 @endphp
 
-<div class="d-inline-flex align-items-center {{ $classes }}">
-    @if($user->profile_photo_path && file_exists(public_path($user->profile_photo_path)))
-        {{-- Photo de profil personnalisée --}}
-        <img src="{{ asset($user->profile_photo_path) }}" 
-             alt="{{ $user->name }}" 
-             class="rounded-circle user-avatar"
-             style="width: {{ $dimension }}; height: {{ $dimension }}; object-fit: cover;"
-             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-        {{-- Fallback avec initiales si l'image ne charge pas --}}
-        <div class="rounded-circle bg-primary text-white align-items-center justify-content-center user-avatar-initials"
-             style="width: {{ $dimension }}; height: {{ $dimension }}; font-size: calc({{ $dimension }} / 2.5); display: none;">
-            <span>{{ $initials }}</span>
-        </div>
+<div class="avatar {{ $classes }}" 
+     style="{{ $style }} border-radius: 50%; background-color: {{ $bgColor }}; 
+            display: flex; align-items: center; justify-content: center; 
+            color: white; font-weight: bold; font-size: {{ $fontSize }};">
+    @if($user && ($user->avatar ?? false))
+        <img src="{{ $user->avatar }}" alt="{{ $user->name }}" 
+             style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">
     @else
-        {{-- Avatar avec initiales --}}
-        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center user-avatar-initials"
-             style="width: {{ $dimension }}; height: {{ $dimension }}; font-size: calc({{ $dimension }} / 2.5);">
-            <span>{{ $initials }}</span>
-        </div>
-    @endif
-    
-    @if($showName)
-        <span class="ms-2 fw-semibold">{{ $user->name }}</span>
+        {{ $initials }}
     @endif
 </div>
-
-<style>
-    .user-avatar {
-        border: 2px solid #fff;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-    
-    .user-avatar-initials {
-        font-weight: 600;
-        border: 2px solid #fff;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-</style>

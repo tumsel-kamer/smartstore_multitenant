@@ -19,7 +19,7 @@
         </a>
     </header>
 
-    @include('partials.messages')
+    @include('partials.alerts')
 
     <div class="row">
         <!-- Roles Management Column -->

@@ -113,7 +113,7 @@ class CustomerController extends Controller
             'group',
             'assignedTo',
             'contacts',
-            'documents.user', // S'assurer que la relation 'user' existe sur le modèle Document
+            'documents.uploadedBy', 
             'interactions' => fn($q) => $q->with('user')->latest('interaction_date')->limit(10)
         ]);
 
