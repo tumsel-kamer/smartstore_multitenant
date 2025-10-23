@@ -37,9 +37,40 @@ class StoreCategoryRequest extends FormRequest
     {
         return [
             'name.required' => 'Le nom de la catégorie est obligatoire.',
-            'name.string' => 'Le nom de la catégorie doit être une chaîne de caractères.',
+            'name.unique' => 'Ce nom de catégorie existe déjà.',
+            'name.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+            'description.max' => 'La description ne peut pas dépasser 1000 caractères.',
             'status.required' => 'Le statut est obligatoire.',
+            'status.in' => 'Le statut doit être soit "actif" soit "inactif".',
             'parent_id.exists' => 'La catégorie parente sélectionnée n\'existe pas.',
         ];
+    }
+
+    /**
+     * Get custom attributes for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'name' => 'nom',
+            'description' => 'description',
+            'status' => 'statut',
+            'parent_id' => 'catégorie parente',
+        ];
+    }
+
+    /**
+     * Prepare the data for validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        // Si parent_id est une chaîne vide, le convertir en null
+        if ($this->parent_id === '') {
+            $this->merge([
+                'parent_id' => null,
+            ]);
+        }
     }
 }
