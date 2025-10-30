@@ -98,21 +98,6 @@ class CategoryController extends Controller
     }
 
     /**
-     * 
-     */
-    public function update(UpdateCategoryRequest $request, Category $category): RedirectResponse
-    {
-        $data = $request->validated();
-        // The 'level' attribute is now automatically set by the Category model's 'saving' event.
-        $category->update($data);
-
-        return redirect()
-            ->route('categories.index')
-            ->with('success', 'Catégoires mise à jour avec succès!');
-    }
-
-
-    /**
      * Display the specified resource.
      */
     public function show(Category $category): View
@@ -122,21 +107,6 @@ class CategoryController extends Controller
         }, 'children.products', 'parent']);
         
         return view('categories.show', compact('category'));
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Category $category): View
-    {
-        // Get parent categories excluding the current category and its children
-        $parentCategories = Category::parents()
-            ->where('id', '!=', $category->id)
-            ->active()
-            ->orderBy('name')
-            ->get();
-        
-        return view('categories.edit', compact('category', 'parentCategories'));
     }
 
     /**
