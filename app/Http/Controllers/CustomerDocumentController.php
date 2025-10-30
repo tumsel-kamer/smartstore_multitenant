@@ -17,7 +17,7 @@ class CustomerDocumentController extends Controller
     public function index(Customer $customer)
     {
         $documents = $customer->documents()
-            ->with('user')
+            ->with('uploadedBy')
             ->orderBy('created_at', 'desc')
             ->paginate(15);
 

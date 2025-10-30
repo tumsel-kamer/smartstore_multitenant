@@ -34,7 +34,7 @@
         </div>
     </header>
 
-    @include('partials.messages')
+    @include('partials.alerts')
 
     <div class="row">
         <!-- Informations principales -->
@@ -341,11 +341,41 @@
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('DOMContentLoaded', function () {
     // Initialize Bootstrap tooltips
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
     var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+
+    // Forcer les z-index des modales à l'ouverture
+    document.querySelectorAll('.modal').forEach(function(modal) {
+        modal.addEventListener('show.bs.modal', function() {
+            console.log('📱 Ouverture de la modale');
+            
+            // Forcer le z-index de la modale
+            this.style.zIndex = 99999;
+            this.style.position = 'fixed';
+            
+            // Attendre que le backdrop soit créé
+            setTimeout(() => {
+                const backdrop = document.querySelector('.modal-backdrop');
+                if (backdrop) {
+                    backdrop.style.zIndex = 99998;
+                    console.log('✅ Backdrop z-index défini:', backdrop.style.zIndex);
+                }
+                console.log('✅ Modale z-index défini:', this.style.zIndex);
+            }, 50);
+        });
+        
+        // Vérifier après l'ouverture complète
+        modal.addEventListener('shown.bs.modal', function() {
+            console.log('📊 Z-index final de la modale:', window.getComputedStyle(this).zIndex);
+            const backdrop = document.querySelector('.modal-backdrop.show');
+            if (backdrop) {
+                console.log('📊 Z-index final du backdrop:', window.getComputedStyle(backdrop).zIndex);
+            }
+        });
     });
 });
 </script>

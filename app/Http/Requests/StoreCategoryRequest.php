@@ -12,23 +12,31 @@ class StoreCategoryRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        // For now, we'll allow anyone to create a category.
-        // You could add more specific authorization logic here if needed,
-        // for example: return $this->user()->can('create', \App\Models\Category::class);
         return true;
     }
 
     /**
      * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
      */
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255|unique:categories,name',
-            'description' => 'nullable|string|max:1000',
-            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'name' => ['required', 'string', 'max:255', 'unique:categories,name'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'parent_id' => ['nullable', 'exists:categories,id'],
+        ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Le nom de la catégorie est obligatoire.',
+            'name.unique' => 'Cette catégorie existe déjà.',
+            'name.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+            'parent_id.exists' => 'La catégorie parente sélectionnée n\'existe pas.',
         ];
     }
 }

@@ -57,12 +57,46 @@
     <style>
         html, body {
             height: 100%;
+            margin: 0;
+            padding: 0;
         }
         
         .main-wrapper {
             min-height: 100vh;
             display: flex;
             flex-direction: column;
+            position: relative;
+            /* Background image with overlay */
+            background-image: url('<?php echo e(asset("images/login-background.jpg")); ?>');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+        
+        /* Dark overlay for better readability */
+        .main-wrapper::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.7), rgba(13, 110, 253, 0.5));
+            z-index: 1;
+        }
+        
+        /* Ensure content appears above overlay */
+        .navbar,
+        .footer {
+            position: relative;
+            z-index: 2;
+        }
+        
+        .navbar {
+            background: rgba(33, 37, 41, 0.95) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
         }
         
         .content-area {
@@ -71,7 +105,41 @@
             align-items: center;
             justify-content: center;
             padding: 2rem 0;
-            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            background: transparent !important;
+            position: relative;
+        }
+        
+        /* Background images on left and right */
+        .content-area::before,
+        .content-area::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 30%;
+            background-image: url('<?php echo e(asset("images/login-background.png")); ?>');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            z-index: 1;
+        }
+        
+        .content-area::before {
+            left: 0;
+            border-radius: 0 50px 50px 0;
+            box-shadow: 5px 0 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .content-area::after {
+            right: 0;
+            border-radius: 50px 0 0 50px;
+            box-shadow: -5px 0 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* Container for login card */
+        .content-area > .container {
+            position: relative;
+            z-index: 2;
         }
         
         .auth-card {
@@ -79,32 +147,69 @@
             max-width: 500px;
             border: none;
             border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
             overflow: hidden;
+            background: white;
         }
         
         .card-header {
             border-radius: 0;
             padding: 1.5rem;
+            background: linear-gradient(135deg, #0d6efd, #0b5ed7) !important;
         }
         
         .footer {
             margin-top: auto;
+            background: rgba(255, 255, 255, 0.95) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
         }
         
         .btn-primary {
             border-radius: 8px;
             font-weight: 500;
+            background: linear-gradient(135deg, #0d6efd, #0b5ed7);
+            border: none;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(13, 110, 253, 0.4);
         }
         
         .form-control {
             border-radius: 8px;
-            border: 1px solid #dee2e6;
+            border: 2px solid #dee2e6;
             padding: 0.75rem 1rem;
+            transition: all 0.3s ease;
+            background: white;
         }
         
         .form-control:focus {
             box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+            border-color: #0d6efd;
+        }
+        
+        .alert {
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .card-footer {
+            background: rgba(248, 249, 250, 0.95) !important;
+        }
+        
+        @media (max-width: 768px) {
+            .navbar-brand .h5 {
+                display: none;
+            }
+            
+            /* Hide background images on mobile */
+            .content-area::before,
+            .content-area::after {
+                display: none;
+            }
         }
     </style>
 </head>

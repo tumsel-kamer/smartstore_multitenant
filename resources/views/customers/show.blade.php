@@ -81,7 +81,7 @@
                 color="primary" 
                 title="Documents"
                 icon="fa-file-alt" 
-                :value="$clientStats['documents_count']" 
+                :value="$clientStats['total_documents']" 
             />
         </div>
     </div>
@@ -436,7 +436,7 @@
                                             <td>
                                                 {{ $document->created_at->format('d/m/Y') }}
                                                 <br>
-                                                <small class="text-muted">par {{ $document->uploadedBy->name }}</small>
+                                                <small class="text-muted">par {{ $document->uploadedBy->name ?? 'Inconnu' }}</small>
                                             </td>
                                             <td>
                                                 <div class="btn-group btn-group-sm">
@@ -502,112 +502,119 @@
 
 @push('styles')
 <style>
-.info-item {
-    border-bottom: 1px solid #f0f0f0;
-    padding-bottom: 0.5rem;
-}
+    .info-item {
+        border-bottom: 1px solid #f0f0f0;
+        padding-bottom: 0.5rem;
+    }
 
-.info-item:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-}
+    .info-item:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+    }
 
-.info-label {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: #6c757d;
-    margin-bottom: 0.25rem;
-    display: block;
-}
+    .info-label {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #6c757d;
+        margin-bottom: 0.25rem;
+        display: block;
+    }
 
-.info-value {
-    font-size: 0.9rem;
-    color: #333;
-}
+    .info-value {
+        font-size: 0.9rem;
+        color: #333;
+    }
 
-.timeline {
-    position: relative;
-    padding-left: 2rem;
-}
+    /* ✅ Amélioration des cartes statistiques */
+    .stats-card {
+        background: white;
+        border-radius: 0.5rem;
+        padding: 2rem 1.5rem; /* ✅ Augmenté de 1.5rem à 2rem */
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        border-left: 4px solid #007bff;
+        min-height: 140px; /* ✅ Hauteur minimale */
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
 
-.timeline::before {
-    content: '';
-    position: absolute;
-    left: 1rem;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: #dee2e6;
-}
+    .stats-card.info { border-left-color: #17a2b8; }
+    .stats-card.success { border-left-color: #28a745; }
+    .stats-card.warning { border-left-color: #ffc107; }
+    .stats-card.primary { border-left-color: #007bff; }
 
-.timeline-item {
-    position: relative;
-    margin-bottom: 2rem;
-}
+    .stats-icon {
+        width: 3.5rem; /* ✅ Augmenté de 3rem à 3.5rem */
+        height: 3.5rem;
+        border-radius: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem; /* ✅ Augmenté de 1.25rem à 1.5rem */
+        color: white;
+        margin-bottom: 1rem;
+    }
 
-.timeline-marker {
-    position: absolute;
-    left: -2rem;
-    top: 0;
-    width: 2rem;
-    height: 2rem;
-    background: #007bff;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-size: 0.75rem;
-}
+    .stats-icon.info { background: #17a2b8; }
+    .stats-icon.success { background: #28a745; }
+    .stats-icon.warning { background: #ffc107; }
+    .stats-icon.primary { background: #007bff; }
 
-.timeline-content {
-    background: #f8f9fa;
-    padding: 1rem;
-    border-radius: 0.375rem;
-    border-left: 3px solid #007bff;
-}
+    .stats-number {
+        font-size: 2rem; /* ✅ Augmenté de 1.5rem à 2rem */
+        font-weight: 700;
+        color: #333;
+        margin-bottom: 0.5rem; /* ✅ Augmenté de 0.25rem à 0.5rem */
+        line-height: 1;
+    }
 
-.stats-card {
-    background: white;
-    border-radius: 0.5rem;
-    padding: 1.5rem;
-    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-    border-left: 4px solid #007bff;
-}
+    .stats-label {
+        color: #6c757d;
+        font-size: 0.95rem; /* ✅ Augmenté de 0.875rem à 0.95rem */
+        font-weight: 500;
+    }
 
-.stats-card.info { border-left-color: #17a2b8; }
-.stats-card.success { border-left-color: #28a745; }
-.stats-card.warning { border-left-color: #ffc107; }
-.stats-card.primary { border-left-color: #007bff; }
+    .timeline {
+        position: relative;
+        padding-left: 2rem;
+    }
 
-.stats-icon {
-    width: 3rem;
-    height: 3rem;
-    border-radius: 0.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.25rem;
-    color: white;
-    margin-bottom: 1rem;
-}
+    .timeline::before {
+        content: '';
+        position: absolute;
+        left: 1rem;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: #dee2e6;
+    }
 
-.stats-icon.info { background: #17a2b8; }
-.stats-icon.success { background: #28a745; }
-.stats-icon.warning { background: #ffc107; }
-.stats-icon.primary { background: #007bff; }
+    .timeline-item {
+        position: relative;
+        margin-bottom: 2rem;
+    }
 
-.stats-number {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: #333;
-    margin-bottom: 0.25rem;
-}
+    .timeline-marker {
+        position: absolute;
+        left: -2rem;
+        top: 0;
+        width: 2rem;
+        height: 2rem;
+        background: #007bff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 0.75rem;
+    }
 
-.stats-label {
-    color: #6c757d;
-    font-size: 0.875rem;
-}
+    .timeline-content {
+        background: #f8f9fa;
+        padding: 1rem;
+        border-radius: 0.375rem;
+        border-left: 3px solid #007bff;
+    }
 </style>
 @endpush
 

@@ -12,28 +12,47 @@ class UpdateCategoryRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        // For now, we'll allow anyone to update a category.
-        // You could add more specific authorization logic here if needed,
-        // for example: return $this->user()->can('update', $this->category);
         return true;
     }
 
     /**
      * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
      */
     public function rules(): array
     {
+        $categoryId = $this->route('category');
+        
         return [
             'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('categories')->ignore($this->category->id),
+                'required', 
+                'string', 
+                'max:255', 
+                Rule::unique('categories', 'name')->ignore($categoryId)
             ],
-            'description' => 'nullable|string|max:1000',
-            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'parent_id' => [
+                'nullable', 
+                'exists:categories,id',
+                // Empêcher qu'une catégorie soit son propre parent
+                function ($attribute, $value, $fail) use ($categoryId) {
+                    if ($value == $categoryId) {
+                        $fail('Une catégorie ne peut pas être son propre parent.');
+                    }
+                }
+            ],
+        ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Le nom de la catégorie est obligatoire.',
+            'name.unique' => 'Cette catégorie existe déjà.',
+            'name.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+            'parent_id.exists' => 'La catégorie parente sélectionnée n\'existe pas.',
         ];
     }
 }

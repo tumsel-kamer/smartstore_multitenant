@@ -23,6 +23,12 @@ Route::delete('products/{id}/force-delete', [ProductController::class, 'forceDel
 // Quick product creation from quotes
 Route::post('products/quick-store', [ProductController::class, 'quickStore'])->name('products.quick-store');
 
+// ==================== CATEGORIES API ====================
+// API routes for hierarchical categories (must be before resource routes)
+Route::get('categories/api/parents', [CategoryController::class, 'getParentCategories'])->name('categories.api.parents');
+Route::get('categories/api/children/{parent}', [CategoryController::class, 'getChildCategories'])->name('categories.api.children');
+Route::get('categories/api/hierarchy', [CategoryController::class, 'getCategoryHierarchy'])->name('categories.api.hierarchy');
+
 // ==================== RESOURCE ROUTES ====================
 Route::resource('products', ProductController::class);
 Route::resource('categories', CategoryController::class);

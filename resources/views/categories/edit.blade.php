@@ -13,7 +13,15 @@
                         <i class="fas fa-edit text-warning me-2"></i>
                         Modifier la Catégorie
                     </h1>
-                    <p class="text-muted mb-0">Modifiez les informations de la catégorie "{{ $category->name }}"</p>
+                    <p class="text-muted mb-0">
+                        Modifiez les informations de 
+                        @if($category->isParent())
+                            la catégorie principale
+                        @else
+                            la sous-catégorie
+                        @endif
+                        "{{ $category->name }}"
+                    </p>
                 </div>
                 <div class="btn-group">
                     <a href="{{ route('categories.show', $category) }}" class="btn btn-outline-info">
@@ -35,18 +43,82 @@
                         @method('PUT')
 
                         <div class="row">
+                            <!-- Type de catégorie (Read-only si a des enfants) -->
+                            <div class="col-md-12 mb-4">
+                                <label class="form-label">
+                                    <i class="fas fa-layer-group me-1"></i>
+                                    Type de catégorie
+                                </label>
+                                <div class="btn-group w-100" role="group" id="categoryTypeGroup">
+                                    <input type="radio" 
+                                           class="btn-check" 
+                                           name="category_type" 
+                                           id="type_parent" 
+                                           value="parent" 
+                                           {{ $category->isParent() ? 'checked' : '' }}
+                                           {{ $category->hasChildren() ? 'disabled' : '' }}>
+                                    <label class="btn btn-outline-primary" for="type_parent">
+                                        <i class="fas fa-folder me-1"></i>
+                                        Catégorie Principale
+                                    </label>
+
+                                    <input type="radio" 
+                                           class="btn-check" 
+                                           name="category_type" 
+                                           id="type_child" 
+                                           value="child" 
+                                           {{ $category->isChild() ? 'checked' : '' }}
+                                           {{ $category->hasChildren() ? 'disabled' : '' }}>
+                                    <label class="btn btn-outline-primary" for="type_child">
+                                        <i class="fas fa-folder-open me-1"></i>
+                                        Sous-catégorie
+                                    </label>
+                                </div>
+                                @if($category->hasChildren())
+                                    <div class="form-text text-warning">
+                                        <i class="fas fa-exclamation-triangle me-1"></i>
+                                        Cette catégorie contient des sous-catégories, vous ne pouvez pas modifier son type.
+                                    </div>
+                                @endif
+                            </div>
+
+                            <!-- Catégorie parente (visible uniquement pour sous-catégorie) -->
+                            <div class="col-md-12 mb-3 {{ $category->isParent() ? 'd-none' : '' }}" id="parentCategoryField">
+                                <label for="parent_id" class="form-label">
+                                    <i class="fas fa-folder me-1"></i>
+                                    Catégorie Parente <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select @error('parent_id') is-invalid @enderror" 
+                                        id="parent_id" 
+                                        name="parent_id"
+                                        {{ $category->hasChildren() ? 'disabled' : '' }}>
+                                    <option value="">-- Sélectionnez une catégorie parente --</option>
+                                    @foreach($parentCategories as $parent)
+                                        <option value="{{ $parent->id }}" 
+                                                {{ old('parent_id', $category->parent_id) == $parent->id ? 'selected' : '' }}>
+                                            {{ $parent->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('parent_id')
+                                    <div class="invalid-feedback">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+
                             <!-- Nom de la catégorie -->
                             <div class="col-md-6 mb-3">
                                 <label for="name" class="form-label">
                                     <i class="fas fa-tag me-1"></i>
-                                    Nom de la catégorie <span class="text-danger">*</span>
+                                    Nom <span class="text-danger">*</span>
                                 </label>
                                 <input type="text" 
                                        class="form-control @error('name') is-invalid @enderror" 
                                        id="name" 
                                        name="name" 
                                        value="{{ old('name', $category->name) }}"
-                                       placeholder="Ex: Électronique, Vêtements, etc."
+                                       placeholder="Ex: LAPTOP HP ou HP PROBOOK"
                                        required>
                                 @error('name')
                                     <div class="invalid-feedback">
@@ -126,18 +198,27 @@
                     </h6>
                     <div class="row text-sm">
                         <div class="col-md-6">
-                            <p class="mb-1"><strong>Date de création:</strong> {{ $category->created_at->format('d/m/Y à H:i') }}</p>
-                            <p class="mb-1"><strong>Dernière modification:</strong> {{ $category->updated_at->format('d/m/Y à H:i') }}</p>
-                        </div>
-                        <div class="col-md-6">
-                            <p class="mb-1"><strong>Nombre de produits:</strong> {{ $category->products()->count() }}</p>
-                            <p class="mb-1"><strong>Statut actuel:</strong> 
-                                @if($category->status === 'active')
-                                    <span class="badge bg-success ms-1">Actif</span>
+                            <p class="mb-1"><strong>Type:</strong> 
+                                @if($category->isParent())
+                                    <span class="badge bg-primary">Catégorie Principale</span>
                                 @else
-                                    <span class="badge bg-secondary ms-1">Inactif</span>
+                                    <span class="badge bg-info">Sous-catégorie</span>
                                 @endif
                             </p>
+                            @if($category->parent)
+                                <p class="mb-1"><strong>Catégorie parente:</strong> {{ $category->parent->name }}</p>
+                            @endif
+                            @if($category->children->count() > 0)
+                                <p class="mb-1"><strong>Sous-catégories:</strong> {{ $category->children->count() }}</p>
+                            @endif
+                        </div>
+                        <div class="col-md-6">
+                            <p class="mb-1"><strong>Date de création:</strong> {{ $category->created_at->format('d/m/Y à H:i') }}</p>
+                            <p class="mb-1"><strong>Dernière modification:</strong> {{ $category->updated_at->format('d/m/Y à H:i') }}</p>
+                            <p class="mb-1"><strong>Produits directs:</strong> {{ $category->products()->count() }}</p>
+                            @if($category->isParent())
+                                <p class="mb-1"><strong>Total produits (avec sous-cat.):</strong> {{ $category->total_products_count }}</p>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -145,4 +226,39 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const typeParentRadio = document.getElementById('type_parent');
+    const typeChildRadio = document.getElementById('type_child');
+    const parentCategoryField = document.getElementById('parentCategoryField');
+    const parentIdSelect = document.getElementById('parent_id');
+    const hasChildren = {{ $category->hasChildren() ? 'true' : 'false' }};
+    
+    // Function to toggle parent category field
+    function toggleParentField() {
+        if (hasChildren) {
+            // Don't allow changing type if has children
+            return;
+        }
+        
+        if (typeChildRadio.checked) {
+            parentCategoryField.classList.remove('d-none');
+            parentIdSelect.required = true;
+        } else {
+            parentCategoryField.classList.add('d-none');
+            parentIdSelect.required = false;
+            parentIdSelect.value = '';
+        }
+    }
+    
+    // Listen for radio button changes
+    if (!hasChildren) {
+        typeParentRadio.addEventListener('change', toggleParentField);
+        typeChildRadio.addEventListener('change', toggleParentField);
+    }
+});
+</script>
+@endpush
 @endsection

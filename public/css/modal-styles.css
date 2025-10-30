@@ -1,0 +1,23 @@
+/* Correction des z-index pour éviter les conflits modal/menu */
+    .modal {
+        z-index: 10000 !important;
+    }
+    
+    .modal-backdrop {
+        z-index: 9999 !important;
+    }
+    
+    /* Menu et sidebar */
+    .navbar,
+    .sidebar,
+    .topbar,
+    [id*="sidebar"],
+    [class*="sidebar"],
+    .fixed-top {
+        z-index: 1000 !important;
+    }
+    
+    /* Dropdowns dans le menu */
+    .dropdown-menu {
+        z-index: 1001 !important;
+    }
