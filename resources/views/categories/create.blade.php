@@ -6,7 +6,6 @@
 <div class="container-fluid">
     <div class="row justify-content-center">
         <div class="col-md-8">
-            <!-- Page Header -->
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
                     <h1 class="h3 mb-0">
@@ -21,7 +20,6 @@
                 </a>
             </div>
 
-            <!-- Form Card -->
             <div class="card shadow">
                 <div class="card-body">
                     <form action="{{ route('categories.store') }}" method="POST">
@@ -91,9 +89,7 @@
                                        required
                                        autofocus>
                                 @error('name')
-                                    <div class="invalid-feedback">
-                                        {{ $message }}
-                                    </div>
+                                    <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
@@ -115,9 +111,7 @@
                                     </option>
                                 </select>
                                 @error('status')
-                                    <div class="invalid-feedback">
-                                        {{ $message }}
-                                    </div>
+                                    <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                         </div>
@@ -132,16 +126,10 @@
                                       id="description" 
                                       name="description" 
                                       rows="4"
-                                      placeholder="Description de la catégorie (optionnel)">{{ old('description') }}</textarea>
+                                      placeholder="Description (optionnel)">{{ old('description') }}</textarea>
                             @error('description')
-                                <div class="invalid-feedback">
-                                    {{ $message }}
-                                </div>
+                                <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
-                            <div class="form-text">
-                                <i class="fas fa-info-circle me-1"></i>
-                                Décrivez brièvement cette catégorie pour aider à l'organisation de vos produits.
-                            </div>
                         </div>
 
                         <<!-- Action Buttons -->

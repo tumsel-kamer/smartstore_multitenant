@@ -4,8 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
@@ -30,9 +30,50 @@ class Category extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'parent_id' => 'integer',
+        'level' => 'integer',
         'status' => 'string',
         'level' => 'integer',
     ];
+
+
+    /**
+     * The "booted" method of the model.
+     *
+     * @return void
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Category $category) {
+            if (!empty($category->parent_id)) {
+                $parent = self::find($category->parent_id);
+                $category->level = $parent ? $parent->level + 1 : 0;
+            } else {
+                $category->level = 0;
+            }
+        });
+
+        // Cascade delete children when a category is deleted.
+        static::deleting(function (Category $category) {
+            $category->descendants()->delete();
+        });
+    }
+
+    /**
+     * Get the parent category.
+     */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'parent_id');
+    }
+
+    /**
+     * Get all children recursively.
+     */
+    public function descendants(): HasMany
+    {
+        return $this->children()->with('descendants');
+    }
 
     /**
      * Boot method to auto-set level based on parent
@@ -52,14 +93,6 @@ class Category extends Model
     }
 
     /**
-     * Get the parent category.
-     */
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(Category::class, 'parent_id');
-    }
-
-    /**
      * Get the child categories (subcategories).
      */
     public function children(): HasMany
@@ -68,21 +101,13 @@ class Category extends Model
     }
 
     /**
-     * Get all descendants (children and their children).
-     */
-    public function descendants(): HasMany
-    {
-        return $this->children()->with('descendants');
-    }
-
-    /**
      * Get the products for the category.
      */
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
-    }
-
+    }    
+    
     /**
      * Get total products count including subcategories.
      */
@@ -151,15 +176,7 @@ class Category extends Model
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
-    }
-
-    /**
-     * Scope a query to only include inactive categories.
-     */
-    public function scopeInactive($query)
-    {
-        return $query->where('status', 'inactive');
-    }
+    }    
 
     /**
      * Get breadcrumb path for the category.

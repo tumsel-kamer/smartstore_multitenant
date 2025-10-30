@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
+use App\Http\Requests\UpdateRoleRequest;
 use App\Models\Category;
+use GuzzleHttp\RedirectMiddleware;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
@@ -83,6 +85,34 @@ class CategoryController extends Controller
     }
 
     /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Category $category): View
+    {
+        $parentCategories = Category::whereNull('parent_id')
+            ->where('id','!=', $category->id)
+            ->orderBy('name')
+            ->get();
+
+        return view('categories.edit', compact('category', 'parentCategories'));
+    }
+
+    /**
+     * 
+     */
+    public function update(UpdateCategoryRequest $request, Category $category): RedirectResponse
+    {
+        $data = $request->validated();
+        // The 'level' attribute is now automatically set by the Category model's 'saving' event.
+        $category->update($data);
+
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Catégoires mise à jour avec succès!');
+    }
+
+
+    /**
      * Display the specified resource.
      */
     public function show(Category $category): View
@@ -155,7 +185,7 @@ class CategoryController extends Controller
         if ($category->products()->count() > 0) {
             return redirect()
                 ->route('categories.index')
-                ->with('error', 'Impossible de supprimer cette catégorie car elle contient des produits.');
+                ->with('error', 'Impossible de supprimer cette catégorie car elle est associée à des produits.');
         }
 
         $category->delete();

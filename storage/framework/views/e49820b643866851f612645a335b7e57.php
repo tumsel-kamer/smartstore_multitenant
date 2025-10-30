@@ -1,5 +1,4 @@
 <?php $__env->startSection('title', 'Gestion des Catégories'); ?>
-
 <?php $__env->startSection('content'); ?>
 <div class="container-fluid">
     <div class="row">

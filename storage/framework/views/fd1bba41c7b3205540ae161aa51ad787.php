@@ -43,7 +43,6 @@ endif;
 unset($__errorArgs, $__bag); ?>
     </div>
 </div>
-
 <div class="mb-3">
     <label for="description" class="form-label">Description</label>
     <textarea class="form-control <?php $__errorArgs = ['description'];
@@ -65,7 +64,6 @@ if (isset($__messageOriginal)) { $message = $__messageOriginal; }
 endif;
 unset($__errorArgs, $__bag); ?>
 </div>
-
 <div class="row">
     <div class="col-md-6 mb-3">
         <label for="price" class="form-label">Prix (FCFA)</label>
