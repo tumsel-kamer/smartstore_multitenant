@@ -42,21 +42,28 @@ class ReceivableReportController extends Controller
      */
     public function monthly(Request $request)
     {
-        $year = $request->input('year', now()->year);
-        $month = $request->input('month', now()->month);
+        $year = (int) $request->input('year', now()->year);
+
+        // Fetch all data for the year in one query
+        $monthlyData = Receivable::whereYear('issue_date', $year)
+            ->selectRaw('MONTH(issue_date) as month, 
+                         SUM(total_amount) as total, 
+                         SUM(paid_amount) as paid, 
+                         SUM(remaining_amount) as remaining, 
+                         COUNT(*) as count')
+            ->groupBy('month')
+            ->get()
+            ->keyBy('month');
 
         $data = [];
-
         for ($m = 1; $m <= 12; $m++) {
-            $startDate = Carbon::create($year, $m, 1)->startOfMonth();
-            $endDate = Carbon::create($year, $m, 1)->endOfMonth();
-
+            $monthData = $monthlyData->get($m);
             $data[$m] = [
-                'month' => $startDate->format('F Y'),
-                'total' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->sum('total_amount'),
-                'paid' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->sum('paid_amount'),
-                'remaining' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->sum('remaining_amount'),
-                'count' => Receivable::whereBetween('issue_date', [$startDate, $endDate])->count(),
+                'month' => Carbon::create($year, $m, 1)->format('F Y'),
+                'total' => $monthData->total ?? 0,
+                'paid' => $monthData->paid ?? 0,
+                'remaining' => $monthData->remaining ?? 0,
+                'count' => $monthData->count ?? 0,
             ];
         }
 
@@ -65,7 +72,7 @@ class ReceivableReportController extends Controller
             ->orderBy('year', 'desc')
             ->pluck('year');
 
-        return view('receivables.reports.monthly', compact('data', 'year', 'month', 'years'));
+        return view('receivables.reports.monthly', compact('data', 'year', 'years'));
     }
 
     /**
@@ -133,41 +140,32 @@ class ReceivableReportController extends Controller
     {
         $today = now();
 
+        // Fetch all unpaid receivables at once
+        $unpaidReceivables = Receivable::where('status', '!=', 'paid')
+            ->with('customer')
+            ->orderBy('due_date')
+            ->get();
+
         $buckets = [
             'current' => [
                 'label' => 'À jour',
-                'receivables' => Receivable::where('status', '!=', 'paid')
-                    ->where('due_date', '>=', $today)
-                    ->with('customer')
-                    ->get(),
+                'receivables' => $unpaidReceivables->where('due_date', '>=', $today),
             ],
             '1_30' => [
                 'label' => '1-30 jours',
-                'receivables' => Receivable::where('status', '!=', 'paid')
-                    ->whereBetween('due_date', [$today->copy()->subDays(30), $today->copy()->subDays(1)])
-                    ->with('customer')
-                    ->get(),
+                'receivables' => $unpaidReceivables->whereBetween('due_date', [$today->copy()->subDays(30), $today->copy()->subDays(1)]),
             ],
             '31_60' => [
                 'label' => '31-60 jours',
-                'receivables' => Receivable::where('status', '!=', 'paid')
-                    ->whereBetween('due_date', [$today->copy()->subDays(60), $today->copy()->subDays(31)])
-                    ->with('customer')
-                    ->get(),
+                'receivables' => $unpaidReceivables->whereBetween('due_date', [$today->copy()->subDays(60), $today->copy()->subDays(31)]),
             ],
             '61_90' => [
                 'label' => '61-90 jours',
-                'receivables' => Receivable::where('status', '!=', 'paid')
-                    ->whereBetween('due_date', [$today->copy()->subDays(90), $today->copy()->subDays(61)])
-                    ->with('customer')
-                    ->get(),
+                'receivables' => $unpaidReceivables->whereBetween('due_date', [$today->copy()->subDays(90), $today->copy()->subDays(61)]),
             ],
             '90_plus' => [
                 'label' => '+90 jours',
-                'receivables' => Receivable::where('status', '!=', 'paid')
-                    ->where('due_date', '<', $today->copy()->subDays(90))
-                    ->with('customer')
-                    ->get(),
+                'receivables' => $unpaidReceivables->where('due_date', '<', $today->copy()->subDays(90)),
             ],
         ];
 

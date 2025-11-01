@@ -16,11 +16,10 @@
                     <i class="fas fa-download me-1"></i>Exporter
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a class="dropdown-item" href="{{ route('reports.export.pdf', request()->query()) }}">
+                    <li><a class="dropdown-item" href="{{ route('reports.export.pdf', ['start_date' => $startDate->format('Y-m-d'), 'end_date' => $endDate->format('Y-m-d')]) }}">
                         <i class="fas fa-file-pdf me-2 text-danger"></i>PDF
                     </a></li>
-                    {{-- Assuming an excel export route exists --}}
-                    <li><a class="dropdown-item" href="{{ route('reports.export.excel', request()->query()) }}">
+                    <li><a class="dropdown-item" href="{{ route('reports.export.excel', ['start_date' => $startDate->format('Y-m-d'), 'end_date' => $endDate->format('Y-m-d')]) }}">
                         <i class="fas fa-file-excel me-2 text-success"></i>Excel
                     </a></li>
                 </ul>
@@ -50,17 +49,17 @@
                         <i class="fas fa-search me-1"></i>Appliquer la sélection
                     </button>
                     <div class="btn-group w-100 mt-2">
-                        <a href="{{ route('reports.index', ['start_date' => now()->subDays(6)->format('Y-m-d'), 'end_date' => now()->format('Y-m-d')]) }}" class="btn btn-outline-secondary">
+                        <a href="{{ route('reports.index', ['start_date' => now()->subDays(6)->format('Y-m-d'), 'end_date' => now()->format('Y-m-d')]) }}" class="btn btn-outline-secondary btn-sm">
                             7 jours
                         </a>
-                        <a href="{{ route('reports.index') }}" class="btn btn-secondary">
+                        <a href="{{ route('reports.index') }}" class="btn btn-secondary btn-sm">
                             30 jours
                         </a>
-                        <a href="{{ route('reports.index', ['start_date' => now()->startOfMonth()->format('Y-m-d'), 'end_date' => now()->endOfMonth()->format('Y-m-d')]) }}" class="btn btn-outline-secondary">
-                            Mois actuel
+                        <a href="{{ route('reports.index', ['start_date' => now()->startOfMonth()->format('Y-m-d'), 'end_date' => now()->endOfMonth()->format('Y-m-d')]) }}" class="btn btn-outline-secondary btn-sm">
+                            Mois
                         </a>
-                        <a href="{{ route('reports.index', ['start_date' => now()->startOfYear()->format('Y-m-d'), 'end_date' => now()->endOfYear()->format('Y-m-d')]) }}" class="btn btn-outline-secondary">
-                            Cette Année
+                        <a href="{{ route('reports.index', ['start_date' => now()->startOfYear()->format('Y-m-d'), 'end_date' => now()->endOfYear()->format('Y-m-d')]) }}" class="btn btn-outline-secondary btn-sm">
+                            Année
                         </a>
                     </div>
                 </div>
@@ -75,38 +74,53 @@
             color="primary"
             icon="fa-shopping-cart"
             :amount="$stats['sales']['total_amount'] ?? 0"
-            :count="$stats['sales']['total_count'] ?? 0"
+            :count="$stats['sales']['total_transactions'] ?? 0"
             countLabel="transactions"
-            :trend="$stats['sales']['trend'] ?? null"
-            :percentChange="$stats['sales']['percent_change'] ?? 0"
-            :trendIsPositive="true"
-        />
+        >
+            <small class="text-muted d-block mt-1">
+                Moyenne: {{ number_format($stats['sales']['average_sale'] ?? 0, 2) }} MAD/vente
+            </small>
+            <small class="text-info d-block">
+                Aujourd'hui: {{ number_format($stats['sales']['today_amount'] ?? 0, 2) }} MAD 
+                ({{ $stats['sales']['today_transactions'] }} ventes)
+            </small>
+        </x-report-stat-card>
 
         <x-report-stat-card
             title="Dépenses"
             color="danger"
             icon="fa-receipt"
-            :amount="$stats['expenses']['total_amount'] ?? 0"
-            :count="$stats['expenses']['total_count'] ?? 0"
+            :amount="$stats['expenses']['total_amount']"
+            :count="$stats['expenses']['total_transactions']"
             countLabel="dépenses"
-            :trend="$stats['expenses']['trend'] ?? null"
-            :percentChange="$stats['expenses']['percent_change'] ?? 0"
-            :trendIsPositive="false"
-        />
+        >
+            <small class="text-muted d-block mt-1">
+                Moyenne: {{ number_format($stats['expenses']['average_expense'] ?? 0, 2) }} MAD/dépense
+            </small>
+            <small class="text-danger d-block">
+                Aujourd'hui: {{ number_format($stats['expenses']['today_amount'] ?? 0, 2) }} MAD
+            </small>
+        </x-report-stat-card>
 
         <x-report-stat-card
             title="Retours"
             color="warning"
             icon="fa-undo"
-            :amount="$stats['returns']['total_amount'] ?? 0"
-            :count="$stats['returns']['total_count'] ?? 0"
+            :amount="$stats['returns']['total_returns_amount']"
+            :count="$stats['returns']['sale_returns_count'] + $stats['returns']['order_returns_count']"
             countLabel="retours"
         >
-            @if(isset($stats['sales']['total_amount']) && $stats['sales']['total_amount'] > 0)
+            <small class="text-muted d-block mt-1">
+                Ventes: {{ $stats['returns']['sale_returns_count'] }} retours
+            </small>
+            <small class="text-muted d-block">
+                Commandes: {{ $stats['returns']['order_returns_count'] }} retours
+            </small>
+            @if($stats['sales']['total_amount'] > 0)
                 @php
-                    $returnRate = (($stats['returns']['total_amount'] ?? 0) / $stats['sales']['total_amount']) * 100;
+                    $returnRate = (($stats['returns']['total_returns_amount']) / $stats['sales']['total_amount']) * 100;
                 @endphp
-                <span class="text-muted small">Taux de retour: {{ number_format($returnRate, 1) }}%</span>
+                <small class="text-warning d-block">Taux: {{ number_format($returnRate, 1) }}%</small>
             @endif
         </x-report-stat-card>
 
@@ -114,10 +128,17 @@
             title="Versements Bancaires"
             color="info"
             icon="fa-university"
-            :amount="$stats['banking']['total_deposits'] ?? 0"
-            :count="$stats['banking']['deposit_count'] ?? 0"
+            :amount="$stats['banking']['total_deposits']"
+            :count="$stats['banking']['total_deposit_transactions']"
             countLabel="versements"
-        />
+        >
+            <small class="text-muted d-block mt-1">
+                Confirmés: {{ number_format($stats['banking']['confirmed_deposits'] ?? 0, 2) }} MAD
+            </small>
+            <small class="text-warning d-block">
+                En attente: {{ number_format($stats['banking']['pending_deposits'] ?? 0, 2) }} MAD
+            </small>
+        </x-report-stat-card>
     </div>
 
     <!-- Available Reports -->
@@ -202,11 +223,11 @@
                                     <div class="timeline-content flex-grow-1">
                                         <div class="d-flex justify-content-between align-items-start">
                                             <div>
-                                                <a href="{{ route('sales.show', $sale) }}" class="fw-bold text-decoration-none">
-                                                    {{ $sale->reference }}
-                                                </a>
+                                                <div class="fw-bold">
+                                                    Vente #{{ $sale->id }}
+                                                </div>
                                                 <div class="text-muted small">
-                                                    {{ $sale->customer->display_name ?? 'Client au comptant' }}
+                                                    {{ optional($sale->customer)->name ?? 'Client au comptant' }}
                                                 </div>
                                                 <div class="text-muted small">
                                                     {{ $sale->created_at->diffForHumans() }}
@@ -231,7 +252,7 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0"><i class="fas fa-wallet me-2"></i>Dépenses Principales</h5>
-                    <a href="{{ route('expenses.reports.monthly') }}" class="btn btn-sm btn-outline-danger">Voir tout</a>
+                    <a href="{{ route('expenses.index') }}" class="btn btn-sm btn-outline-danger">Voir tout</a>
                 </div>
                 <div class="card-body">
                     @if($recentActivity['top_expenses']->isNotEmpty())
@@ -246,14 +267,14 @@
                                     <div class="timeline-content flex-grow-1">
                                         <div class="d-flex justify-content-between align-items-start">
                                             <div>
-                                                <a href="{{ route('expenses.show', $expense) }}" class="fw-bold text-decoration-none">
-                                                    {{ Str::limit($expense->description, 35) }}
-                                                </a>
-                                                <div class="text-muted small">
-                                                    {{ $expense->category->name ?? 'Non catégorisé' }}
+                                                <div class="fw-bold">
+                                                    {{ Str::limit($expense->description ?? 'Dépense', 35) }}
                                                 </div>
                                                 <div class="text-muted small">
-                                                    {{ Carbon\Carbon::parse($expense->expense_date)->format('d/m/Y') }}
+                                                    {{ optional($expense->category)->name ?? 'Non catégorisé' }}
+                                                </div>
+                                                <div class="text-muted small">
+                                                    {{ \Carbon\Carbon::parse($expense->expense_date)->format('d/m/Y') }}
                                                 </div>
                                             </div>
                                             <span class="badge bg-danger">{{ number_format($expense->amount, 2) }} MAD</span>
@@ -271,7 +292,6 @@
                 </div>
             </div>
         </div>
-        <x-pagination-links :paginator="$reports" />
     </div>
 </div>
 

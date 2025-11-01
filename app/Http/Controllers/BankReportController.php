@@ -18,7 +18,7 @@ class BankReportController extends Controller
      */
     public function dashboard()
     {
-        $totalBalance = BankAccount::where('is_active', true)->sum('balance');
+        $totalBalance = BankAccount::where('is_active', true)->sum('current_balance');
         
         $recentDeposits = BankDeposit::with(['bankAccount', 'sale'])
             ->latest()
@@ -107,6 +107,71 @@ class BankReportController extends Controller
         return redirect()->route('banking.reports.index')->with('success', __('Rapport mis à jour avec succès.'));
     }
 
+     /**
+     * Affiche le rapport des dépôts
+     */
+    public function deposits(Request $request)
+    {
+        // Définir les dates par défaut
+        $startDate = $request->get('start_date', now()->startOfMonth()->format('Y-m-d'));
+        $endDate = $request->get('end_date', now()->format('Y-m-d'));
+        $accountId = $request->get('account_id');
+
+        // Récupérer les comptes bancaires actifs
+        $bankAccounts = BankAccount::where('is_active', true)->get();
+
+        // Construire la requête pour les dépôts
+        $query = BankDeposit::with('bankAccount')
+            ->where('status', 'completed')
+            ->whereBetween('deposit_date', [$startDate, $endDate]);
+
+        // Appliquer le filtre de compte si spécifié
+        if ($accountId) {
+            $query->where('bank_account_id', $accountId);
+        }
+
+        // Récupérer les dépôts
+        $deposits = $query->orderBy('deposit_date', 'desc')
+                         ->orderBy('created_at', 'desc')
+                         ->get();
+
+        // Calculer le total des dépôts
+        $totalDeposits = $deposits->sum('amount');
+
+        // Vérifier si la table bank_statements existe et récupérer les dépôts des relevés
+        $schema = DB::getSchemaBuilder();
+        $hasBankStatementsTable = $schema->hasTable('bank_statements');
+        $statementDeposits = collect([]);
+
+        if ($hasBankStatementsTable) {
+            $statementQuery = BankStatement::with('bankAccount')
+                ->where('transaction_type', 'deposit')
+                ->whereBetween('transaction_date', [$startDate, $endDate]);
+
+            if ($accountId) {
+                $statementQuery->where('bank_account_id', $accountId);
+            }
+
+            $statementDeposits = $statementQuery->orderBy('transaction_date', 'desc')
+                                              ->orderBy('created_at', 'desc')
+                                              ->get();
+
+            // Ajouter les dépôts des relevés au total
+            $totalDeposits += $statementDeposits->sum('amount');
+        }
+
+        return view('banking.reports.deposits', compact(
+            'bankAccounts',
+            'deposits',
+            'statementDeposits',
+            'totalDeposits',
+            'startDate',
+            'endDate',
+            'accountId',
+            'hasBankStatementsTable'
+        ));
+    }
+
     /**
      * Affiche le rapport de flux de trésorerie
      */
@@ -151,7 +216,11 @@ class BankReportController extends Controller
      */
     private function buildCashflowQuery($startDate, $endDate, $accountId = null)
     {
-        // Union des dépôts et des relevés bancaires
+        // Vérifier si la table bank_statements existe
+        $schema = DB::getSchemaBuilder();
+        $hasBankStatementsTable = $schema->hasTable('bank_statements');
+
+        // Requête pour les dépôts bancaires
         $depositsQuery = BankDeposit::select([
             'deposit_date as transaction_date',
             'bank_account_id',
@@ -163,44 +232,55 @@ class BankReportController extends Controller
             'status',
             'created_at'
         ])
-        ->where('status', 'verified')
+        ->where('status', 'completed') // CORRIGÉ : 'completed' au lieu de 'verified'
         ->whereBetween('deposit_date', [$startDate, $endDate]);
-
-        $statementsQuery = BankStatement::select([
-            'transaction_date',
-            'bank_account_id',
-            'description',
-            'reference',
-            'amount',
-            'transaction_type',
-            DB::raw("CASE 
-                WHEN transaction_type = 'deposit' THEN 'Dépôt'
-                WHEN transaction_type = 'withdrawal' THEN 'Retrait'
-                WHEN transaction_type = 'transfer' THEN 'Transfert'
-                WHEN transaction_type = 'fee' THEN 'Frais'
-                ELSE 'Autre'
-            END as type_label"),
-            DB::raw("'confirmed' as status"),
-            'created_at'
-        ])
-        ->whereBetween('transaction_date', [$startDate, $endDate]);
 
         // Appliquer le filtre de compte si spécifié
         if ($accountId) {
             $depositsQuery->where('bank_account_id', $accountId);
-            $statementsQuery->where('bank_account_id', $accountId);
         }
 
-        // Union des deux requêtes
-        $query = $depositsQuery->unionAll($statementsQuery);
+        // Si la table bank_statements existe, créer l'union
+        if ($hasBankStatementsTable) {
+            $statementsQuery = BankStatement::select([
+                'transaction_date',
+                'bank_account_id',
+                'description',
+                'reference',
+                'amount',
+                'transaction_type',
+                DB::raw("CASE 
+                    WHEN transaction_type = 'deposit' THEN 'Dépôt'
+                    WHEN transaction_type = 'withdrawal' THEN 'Retrait'
+                    WHEN transaction_type = 'transfer' THEN 'Transfert'
+                    WHEN transaction_type = 'fee' THEN 'Frais'
+                    ELSE 'Autre'
+                END as type_label"),
+                DB::raw("'confirmed' as status"),
+                'created_at'
+            ])
+            ->whereBetween('transaction_date', [$startDate, $endDate]);
+
+            // Appliquer le filtre de compte si spécifié
+            if ($accountId) {
+                $statementsQuery->where('bank_account_id', $accountId);
+            }
+
+            // Union des deux requêtes
+            $query = $depositsQuery->unionAll($statementsQuery);
+        } else {
+            // Utiliser seulement les dépôts si bank_statements n'existe pas
+            $query = $depositsQuery;
+        }
 
         // Créer une requête finale avec jointure pour récupérer les détails du compte
+        // Utiliser les bons noms de colonnes : name au lieu de account_name
         return DB::table(DB::raw("({$query->toSql()}) as transactions"))
             ->mergeBindings($query->getQuery())
             ->join('bank_accounts', 'bank_accounts.id', '=', 'transactions.bank_account_id')
             ->select([
                 'transactions.*',
-                'bank_accounts.account_name',
+                'bank_accounts.name as account_name', // Utiliser 'name' comme 'account_name'
                 'bank_accounts.account_number',
                 'bank_accounts.currency'
             ])
@@ -221,8 +301,8 @@ class BankReportController extends Controller
             'closing_balance' => 0
         ];
 
-        // Calculer les entrées (dépôts vérifiés)
-        $inflowsQuery = BankDeposit::where('status', 'verified')
+        // Calculer les entrées (dépôts complétés)
+        $inflowsQuery = BankDeposit::where('status', 'completed')
             ->whereBetween('deposit_date', [$startDate, $endDate]);
         
         if ($accountId) {
@@ -231,30 +311,36 @@ class BankReportController extends Controller
         
         $totals['total_inflows'] = $inflowsQuery->sum('amount');
 
-        // Calculer les sorties (retraits et frais des relevés)
-        $outflowsQuery = BankStatement::whereIn('transaction_type', ['withdrawal', 'fee'])
-            ->whereBetween('transaction_date', [$startDate, $endDate]);
-        
-        if ($accountId) {
-            $outflowsQuery->where('bank_account_id', $accountId);
-        }
-        
-        $totals['total_outflows'] = abs($outflowsQuery->sum('amount'));
+        // Vérifier si la table bank_statements existe
+        $schema = DB::getSchemaBuilder();
+        $hasBankStatementsTable = $schema->hasTable('bank_statements');
 
-        // Ajouter les dépôts des relevés aux entrées
-        $statementDepositsQuery = BankStatement::where('transaction_type', 'deposit')
-            ->whereBetween('transaction_date', [$startDate, $endDate]);
-        
-        if ($accountId) {
-            $statementDepositsQuery->where('bank_account_id', $accountId);
+        if ($hasBankStatementsTable) {
+            // Calculer les sorties (retraits et frais des relevés)
+            $outflowsQuery = BankStatement::whereIn('transaction_type', ['withdrawal', 'fee'])
+                ->whereBetween('transaction_date', [$startDate, $endDate]);
+            
+            if ($accountId) {
+                $outflowsQuery->where('bank_account_id', $accountId);
+            }
+            
+            $totals['total_outflows'] = abs($outflowsQuery->sum('amount'));
+
+            // Ajouter les dépôts des relevés aux entrées
+            $statementDepositsQuery = BankStatement::where('transaction_type', 'deposit')
+                ->whereBetween('transaction_date', [$startDate, $endDate]);
+            
+            if ($accountId) {
+                $statementDepositsQuery->where('bank_account_id', $accountId);
+            }
+            
+            $totals['total_inflows'] += $statementDepositsQuery->sum('amount');
         }
-        
-        $totals['total_inflows'] += $statementDepositsQuery->sum('amount');
 
         // Calculer le flux net
         $totals['net_flow'] = $totals['total_inflows'] - $totals['total_outflows'];
 
-        // Calculer le solde total actuel
+        // Calculer le solde total actuel - utiliser current_balance qui existe
         $accountsQuery = BankAccount::where('is_active', true);
         if ($accountId) {
             $accountsQuery->where('id', $accountId);
@@ -268,44 +354,51 @@ class BankReportController extends Controller
     /**
      * Récupère les résumés par compte
      */
-    private function getAccountSummaries($startDate, $endDate)
-    {
-        $summaries = [];
-        $bankAccounts = BankAccount::where('is_active', true)->get();
+    /**
+ * Récupère les résumés par compte
+ */
+private function getAccountSummaries($startDate, $endDate)
+{
+    $summaries = [];
+    $bankAccounts = BankAccount::where('is_active', true)->get();
 
-        foreach ($bankAccounts as $account) {
-            $summary = [
-                'account' => $account,
-                'inflows' => 0,
-                'outflows' => 0,
-                'net_flow' => 0,
-                'transaction_count' => 0
-            ];
+    // Vérifier si la table bank_statements existe
+    $schema = DB::getSchemaBuilder();
+    $hasBankStatementsTable = $schema->hasTable('bank_statements');
 
-            // Calculs pour ce compte spécifique
-            $accountTotals = $this->calculateCashflowTotals($startDate, $endDate, $account->id);
-            
-            $summary['inflows'] = $accountTotals['total_inflows'];
-            $summary['outflows'] = $accountTotals['total_outflows'];
-            $summary['net_flow'] = $accountTotals['net_flow'];
+    foreach ($bankAccounts as $account) {
+        // Calculer les totaux pour ce compte
+        $accountTotals = $this->calculateCashflowTotals($startDate, $endDate, $account->id);
+        
+        // Compter les transactions de dépôts
+        $depositCountQuery = BankDeposit::where('bank_account_id', $account->id)
+            ->where('status', 'completed')
+            ->whereBetween('deposit_date', [$startDate, $endDate]);
+        
+        $depositCount = $depositCountQuery->count();
 
-            // Compter les transactions
-            $depositCount = BankDeposit::where('bank_account_id', $account->id)
-                ->where('status', 'verified')
-                ->whereBetween('deposit_date', [$startDate, $endDate])
-                ->count();
-
+        // Compter les transactions des relevés bancaires
+        $statementCount = 0;
+        if ($hasBankStatementsTable) {
             $statementCount = BankStatement::where('bank_account_id', $account->id)
                 ->whereBetween('transaction_date', [$startDate, $endDate])
                 ->count();
-
-            $summary['transaction_count'] = $depositCount + $statementCount;
-
-            $summaries[] = $summary;
         }
 
-        return $summaries;
+        // Construire le résumé
+        $summary = [
+            'account' => $account,
+            'inflows' => $accountTotals['total_inflows'],
+            'outflows' => $accountTotals['total_outflows'],
+            'net_flow' => $accountTotals['net_flow'],
+            'transaction_count' => $depositCount + $statementCount
+        ];
+
+        $summaries[] = $summary;
     }
+
+    return $summaries;
+}
 
     /**
      * Supprime une réconciliation

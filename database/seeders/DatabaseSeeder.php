@@ -42,7 +42,8 @@ class DatabaseSeeder extends Seeder
             // Banking
             BankAccountsTableSeeder::class,
             BankDepositsTableSeeder::class,
-
+            BankDataSeeder::class,
+              
             // Orders
             OrdersTableSeeder::class,
             OrderItemsTableSeeder::class, // Doit être après Orders et Products

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\ExpenseCategory;
+use App\Traits\SqliteCompatible;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class ExpenseCategoryController extends Controller
 {
+    use SqliteCompatible;
     /**
      * Add authorization middleware for expense categories.
      */

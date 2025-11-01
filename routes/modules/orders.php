@@ -118,6 +118,13 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // ============================================
+    // BACKWARD COMPATIBILITY - Fix missing route
+    // ============================================
+    Route::get('order-returns', [OrderReturnController::class, 'indexAll'])
+        ->name('order-returns.index')
+        ->middleware('permission:voir-commandes');
+
+    // ============================================
     // ORDER-SPECIFIC RETURNS ROUTES
     // ============================================
     Route::prefix('orders/{order}/returns')->name('orders.returns.')->group(function () {

@@ -81,10 +81,10 @@
                                 <div class="d-flex justify-content-between">
                                     <div>
                                         @php
-                                            $highestMonth = collect($monthlyData)->sortByDesc('total')->first();
+                                            $highestMonth = $monthlyData->sortByDesc('total')->first();
                                         @endphp
-                                        <h3 class="mb-0">{{ number_format($highestMonth['total'], 0) }} FCFA</h3>
-                                        <small>Pic ({{ $highestMonth['month_name'] }})</small>
+                                        <h3 class="mb-0">{{ number_format($highestMonth['total'] ?? 0, 0) }} FCFA</h3>
+                                        <small>Pic ({{ $highestMonth['month_name'] ?? 'N/A' }})</small>
                                     </div>
                                     <div class="align-self-center">
                                         <i class="fas fa-arrow-up fa-2x"></i>
@@ -99,7 +99,7 @@
                                 <div class="d-flex justify-content-between">
                                     <div>
                                         @php
-                                            $lowestMonth = collect($monthlyData)->where('total', '>', 0)->sortBy('total')->first();
+                                            $lowestMonth = $monthlyData->where('total', '>', 0)->sortBy('total')->first();
                                         @endphp
                                         <h3 class="mb-0">{{ $lowestMonth ? number_format($lowestMonth['total'], 0) : '0' }} FCFA</h3>
                                         <small>Minimum {{ $lowestMonth ? '(' . $lowestMonth['month_name'] . ')' : '' }}</small>
@@ -199,18 +199,23 @@
                                 <tbody>
                                     @foreach($monthlyData as $index => $monthData)
                                         @php
-                                            $percentage = $yearTotal > 0 ? ($monthData['total'] / $yearTotal) * 100 : 0;
-                                            $previousMonth = $index > 0 ? $monthlyData[$index - 1]['total'] : 0;
-                                            $evolution = $previousMonth > 0 ? (($monthData['total'] - $previousMonth) / $previousMonth) * 100 : 0;
+                                            // Assurer que toutes les clés nécessaires existent
+                                            $monthNumber = $monthData['month'] ?? ($index + 1);
+                                            $monthName = $monthData['month_name'] ?? \Carbon\Carbon::create($year, $index + 1, 1)->monthName;
+                                            $monthTotal = $monthData['total'] ?? 0;
+                                            
+                                            $percentage = $yearTotal > 0 ? ($monthTotal / $yearTotal) * 100 : 0;
+                                            $previousMonth = $index > 0 ? ($monthlyData[$index - 1]['total'] ?? 0) : 0;
+                                            $evolution = $previousMonth > 0 ? (($monthTotal - $previousMonth) / $previousMonth) * 100 : 0;
                                         @endphp
-                                        <tr class="{{ $monthData['total'] == 0 ? 'table-light' : '' }}">
+                                        <tr class="{{ $monthTotal == 0 ? 'table-light' : '' }}">
                                             <td>
-                                                <strong>{{ $monthData['month_name'] }}</strong>
+                                                <strong>{{ $monthName }}</strong>
                                                 <small class="text-muted d-block">{{ $year }}</small>
                                             </td>
                                             <td class="text-end">
-                                                @if($monthData['total'] > 0)
-                                                    <strong class="text-primary">{{ number_format($monthData['total'], 2) }} FCFA</strong>
+                                                @if($monthTotal > 0)
+                                                    <strong class="text-primary">{{ number_format($monthTotal, 2) }} FCFA</strong>
                                                 @else
                                                     <span class="text-muted">0,00 FCFA</span>
                                                 @endif
@@ -236,17 +241,17 @@
                                                 @endif
                                             </td>
                                             <td class="text-center">
-                                                @if($monthData['total'] > $averageMonthly)
+                                                @if($monthTotal > $averageMonthly)
                                                     <i class="fas fa-arrow-up text-danger"></i>
-                                                @elseif($monthData['total'] < $averageMonthly && $monthData['total'] > 0)
+                                                @elseif($monthTotal < $averageMonthly && $monthTotal > 0)
                                                     <i class="fas fa-arrow-down text-success"></i>
                                                 @else
                                                     <i class="fas fa-minus text-muted"></i>
                                                 @endif
                                             </td>
                                             <td class="text-center">
-                                                @if($monthData['total'] > 0)
-                                                    <a href="{{ route('expenses.reports.monthly', ['month' => $monthData['month'], 'year' => $year]) }}" 
+                                                @if($monthTotal > 0)
+                                                    <a href="{{ route('expenses.reports.monthly', ['month' => $monthNumber, 'year' => $year]) }}" 
                                                        class="btn btn-outline-primary btn-sm">
                                                         <i class="fas fa-eye"></i>
                                                     </a>
@@ -277,12 +282,12 @@
                     <div class="card-body text-center">
                         <h6 class="mb-3">Exporter les données</h6>
                         <div class="btn-group">
-                            <button class="btn btn-outline-danger" onclick="exportPDF()">
+                            <a href="{{ route('expenses.export.pdf', ['year' => $year]) }}" class="btn btn-outline-danger">
                                 <i class="fas fa-file-pdf me-1"></i>PDF
-                            </button>
-                            <button class="btn btn-outline-success" onclick="exportExcel()">
+                            </a>
+                            <a href="{{ route('expenses.export.excel', ['year' => $year]) }}" class="btn btn-outline-success">
                                 <i class="fas fa-file-excel me-1"></i>Excel
-                            </button>
+                            </a>
                             <button class="btn btn-outline-info" onclick="window.print()">
                                 <i class="fas fa-print me-1"></i>Imprimer
                             </button>
@@ -292,55 +297,57 @@
             </div>
         </div>
     </div>
+@endsection
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+@push('scripts')
     <script>
-        // Graphique mensuel
-        const ctx = document.getElementById('monthlyChart').getContext('2d');
-        const monthlyChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: {!! json_encode(array_column($monthlyData, 'month_name')) !!},
-                datasets: [{
-                    label: 'Dépenses mensuelles (FCFA)',
-                    data: {!! json_encode(array_column($monthlyData, 'total')) !!},
-                    backgroundColor: 'rgba(0, 123, 255, 0.5)',
-                    borderColor: '#007bff',
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function(value) {
-                                return value + ' FCFA';
+        // Attendre que le DOM soit chargé
+        document.addEventListener('DOMContentLoaded', function() {
+            // Graphique mensuel
+            const ctx = document.getElementById('monthlyChart');
+            
+            if (ctx) {
+                // Préparer les données pour le graphique
+                const monthlyLabels = {!! $monthlyData->pluck('month_name')->toJson() !!};
+                const monthlyTotals = {!! $monthlyData->pluck('total')->toJson() !!};
+                
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: monthlyLabels,
+                        datasets: [{
+                            label: 'Dépenses mensuelles (FCFA)',
+                            data: monthlyTotals,
+                            backgroundColor: 'rgba(0, 123, 255, 0.5)',
+                            borderColor: '#007bff',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return value.toLocaleString('fr-FR') + ' FCFA';
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.parsed.y.toLocaleString('fr-FR') + ' FCFA';
+                                    }
+                                }
                             }
                         }
                     }
-                },
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                return context.parsed.y + ' FCFA';
-                            }
-                        }
-                    }
-                }
+                });
             }
         });
-
-        // Fonctions d'export
-        function exportPDF() {
-            alert('Export PDF en cours de développement...');
-        }
-
-        function exportExcel() {
-            alert('Export Excel en cours de développement...');
-        }
     </script>
-@endsection
+@endpush

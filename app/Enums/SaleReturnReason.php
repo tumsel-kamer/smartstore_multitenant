@@ -7,6 +7,7 @@ enum SaleReturnReason: string
     case DEFECTIVE = 'defective';
     case WRONG_ITEM = 'wrong_item';
     case DAMAGED = 'damaged';
+    case NOT_AS_DESCRIBED = 'not_as_described';
     case CUSTOMER_CHANGE_MIND = 'customer_change_mind';
     case OTHER = 'other';
 
@@ -16,7 +17,8 @@ enum SaleReturnReason: string
             self::DEFECTIVE => 'Produit défectueux',
             self::WRONG_ITEM => 'Mauvais article',
             self::DAMAGED => 'Produit endommagé',
-            self::CUSTOMER_CHANGE_MIND => 'Changement d\'avis client',
+            self::NOT_AS_DESCRIBED => 'Non conforme à la description',
+            self::CUSTOMER_CHANGE_MIND => 'Client a changé d\'avis',
             self::OTHER => 'Autre',
         };
     }

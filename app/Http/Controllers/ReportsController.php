@@ -30,12 +30,45 @@ class ReportsController extends Controller
         $startDate = $request->get('start_date') ? Carbon::parse($request->get('start_date')) : Carbon::now()->subDays(29)->startOfDay();
         $endDate = $request->get('end_date') ? Carbon::parse($request->get('end_date')) : Carbon::now()->endOfDay();
 
-        // Quick Stats for Dashboard Cards
+        // Quick Stats for Dashboard Cards - Consolidated for performance
+        $salesStats = Sale::whereBetween('created_at', [$startDate, $endDate])
+            ->selectRaw('SUM(total_amount) as total_amount, COUNT(*) as total_transactions')
+            ->first();
+
+        $returnsStats = SaleReturn::whereBetween('created_at', [$startDate, $endDate])
+            ->selectRaw('SUM(refund_amount) as sale_returns_amount, COUNT(*) as sale_returns_count')
+            ->first();
+
+        $expensesStats = Expense::whereBetween('expense_date', [$startDate, $endDate])
+            ->selectRaw('SUM(amount) as total_amount, COUNT(*) as total_transactions')
+            ->first();
+
         $stats = [
-            'sales' => $this->getSalesStats($startDate, $endDate),
-            'returns' => $this->getReturnsStats($startDate, $endDate),
-            'expenses' => $this->getExpensesStats($startDate, $endDate),
-            'banking' => $this->getBankingStats($startDate, $endDate),
+            'sales' => [
+                'total_amount' => $salesStats->total_amount ?? 0,
+                'total_transactions' => $salesStats->total_transactions ?? 0,
+                'average_sale' => ($salesStats->total_transactions > 0) ? ($salesStats->total_amount / $salesStats->total_transactions) : 0,
+                'today_amount' => Sale::whereDate('created_at', today())->sum('total_amount'),
+                'today_transactions' => Sale::whereDate('created_at', today())->count(),
+            ],
+            'returns' => [
+                'order_returns_count' => OrderReturn::whereBetween('created_at', [$startDate, $endDate])->count(),
+                'total_returns_amount' => ($returnsStats->sale_returns_amount ?? 0) + OrderReturn::whereBetween('created_at', [$startDate, $endDate])->sum('refund_amount'),
+                'sale_returns_amount' => $returnsStats->sale_returns_amount ?? 0,
+                'sale_returns_count' => $returnsStats->sale_returns_count ?? 0,
+            ],
+            'expenses' => [
+                'total_amount' => $expensesStats->total_amount ?? 0,
+                'total_transactions' => $expensesStats->total_transactions ?? 0,
+                'average_expense' => ($expensesStats->total_transactions > 0) ? ($expensesStats->total_amount / $expensesStats->total_transactions) : 0,
+                'today_amount' => Expense::whereDate('expense_date', today())->sum('amount'),
+            ],
+            'banking' => [
+                'total_deposits' => BankDeposit::whereBetween('deposit_date', [$startDate, $endDate])->sum('amount'),
+                'total_deposit_transactions' => BankDeposit::whereBetween('deposit_date', [$startDate, $endDate])->count(),
+                'confirmed_deposits' => BankDeposit::where('status', 'completed')->whereBetween('deposit_date', [$startDate, $endDate])->sum('amount'),
+                'pending_deposits' => BankDeposit::where('status', 'pending')->whereBetween('deposit_date', [$startDate, $endDate])->sum('amount'),
+            ]
         ];
 
         // Recent activity summary
@@ -50,7 +83,7 @@ class ReportsController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
                 ->get(),
-            'top_expenses' => Expense::with('category')
+            'top_expenses' => Expense::with('expenseCategory')
                 ->whereBetween('expense_date', [$startDate, $endDate])
                 ->orderBy('amount', 'desc')
                 ->limit(5)
@@ -485,9 +518,9 @@ class ReportsController extends Controller
             'today_amount' => Expense::whereDate('expense_date', today())->sum('amount'),
             'by_category' => Expense::with('category')
                 ->whereBetween('expense_date', [$startDate, $endDate])
-                ->selectRaw('expense_category_id, SUM(amount) as total')
+                ->selectRaw('expense_category_id, SUM(amount) as total') // Corrected from category() to expenseCategory() if that's the relation
                 ->groupBy('expense_category_id')
-                ->get(),
+                ->get()
         ];
     }
 
@@ -503,7 +536,7 @@ class ReportsController extends Controller
             'total_deposit_transactions' => $deposits->count(),
             'average_deposit' => $deposits->count() > 0 ? $deposits->sum('amount') / $deposits->count() : 0,
             'pending_deposits' => BankDeposit::where('status', 'pending')->sum('amount'),
-            'confirmed_deposits' => BankDeposit::where('status', 'confirmed')
+            'confirmed_deposits' => BankDeposit::where('status', 'completed')
                 ->whereBetween('deposit_date', [$startDate, $endDate])
                 ->sum('amount'),
         ];

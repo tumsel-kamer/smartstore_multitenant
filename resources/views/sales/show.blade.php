@@ -194,8 +194,8 @@
                                         <li>
                                             <a class="dropdown-item" href="{{ route('sales.returns.show', $return) }}">
                                                 Retour #{{ $return->id }} 
-                                                <span class="badge bg-{{ $return->status === 'completed' ? 'success' : ($return->status === 'pending' ? 'warning' : 'danger') }} ms-2">
-                                                    {{ $return->status }}
+                                                <span class="badge bg-{{ $return->status->value === 'completed' ? 'success' : ($return->status->value === 'pending' ? 'warning' : 'danger') }} ms-2">
+                                                    {{ $return->status->label() }}
                                                 </span>
                                             </a>
                                         </li>
@@ -245,8 +245,8 @@
                                             <td><span class="badge bg-info">{{ $return->quantity_returned }}</span></td>
                                             <td>{{ number_format($return->refund_amount, 2) }} FCFA</td>
                                             <td>
-                                                <span class="badge bg-{{ $return->status === 'completed' ? 'success' : ($return->status === 'pending' ? 'warning text-dark' : 'danger') }}">
-                                                    {{ ucfirst($return->status) }}
+                                                <span class="badge bg-{{ $return->status->value === 'completed' ? 'success' : ($return->status->value === 'pending' ? 'warning text-dark' : 'danger') }}">
+                                                    {{ $return->status->label() }}
                                                 </span>
                                             </td>
                                             <td>{{ $return->reason ?? 'N/A' }}</td>

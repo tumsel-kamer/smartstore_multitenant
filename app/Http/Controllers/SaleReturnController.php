@@ -543,14 +543,56 @@ class SaleReturnController extends Controller
      */
     private function getReturnReasonsAnalysis(Carbon $startDate, Carbon $endDate)
     {
-        return SaleReturn::select('reason')
+        $results = SaleReturn::select('reason')
             ->selectRaw('COUNT(*) as count, SUM(refund_amount) as total_amount')
             ->whereBetween('created_at', [$startDate, $endDate])
             ->where('status', SaleReturnStatus::COMPLETED)
-            ->whereNotNull('reason') // Good practice to exclude null reasons
+            ->whereNotNull('reason')
             ->groupBy('reason')
             ->orderByDesc('count')
             ->get();
+        
+        // Transformer les raisons en texte lisible
+        return $results->map(function($item) {
+            // Créer un attribut reason_text pour l'affichage
+            $item->reason_text = $this->getReasonLabel($item->reason);
+            return $item;
+        });
+    }
+
+    /**
+     * Obtenir le label en français pour une raison de retour
+     */
+    private function getReasonLabel($reason): string
+    {
+        // Si c'est déjà du texte libre, le retourner tel quel
+        if (is_string($reason)) {
+            // Mapper les valeurs communes vers des labels en français
+            $commonReasons = [
+                'defective' => 'Produit défectueux',
+                'wrong_item' => 'Mauvais article livré',
+                'damaged' => 'Produit endommagé',
+                'not_as_described' => 'Non conforme à la description',
+                'customer_changed_mind' => 'Client a changé d\'avis',
+                'expired' => 'Produit périmé',
+                'quality_issue' => 'Problème de qualité',
+                'size_issue' => 'Problème de taille',
+                'color_issue' => 'Problème de couleur',
+                'duplicate_order' => 'Commande en double',
+                'late_delivery' => 'Livraison tardive',
+                'other' => 'Autre raison',
+            ];
+            
+            // Retourner le label français si trouvé, sinon retourner la raison originale
+            return $commonReasons[strtolower($reason)] ?? ucfirst($reason);
+        }
+        
+        // Si c'est un enum, obtenir sa valeur
+        if ($reason instanceof \BackedEnum) {
+            return method_exists($reason, 'label') ? $reason->label() : $reason->value;
+        }
+        
+        return (string) $reason;
     }
 
     /**

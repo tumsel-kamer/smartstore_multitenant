@@ -167,9 +167,15 @@
                                         @endif
                                     </td>
                                     <td class="text-right">
-                                        <span class="badge badge-sm {{ $transaction->amount >= 0 ? 'badge-success' : 'badge-danger' }}">
-                                            {{ number_format($transaction->amount, 2) }} {{ $transaction->currency }}
-                                        </span>
+                                        @if($transaction->amount >= 0)
+                                            <span class="badge badge-contrast-success">
+                                                {{ number_format($transaction->amount, 2) }} {{ $transaction->currency }}
+                                            </span>
+                                        @else
+                                            <span class="badge badge-contrast-danger">
+                                                {{ number_format($transaction->amount, 2) }} {{ $transaction->currency }}
+                                            </span>
+                                        @endif
                                     </td>
                                 </tr>
                                 @empty
@@ -275,6 +281,20 @@ document.getElementById('end_date').addEventListener('change', function() {
 }
 
 .badge {
+    font-size: 0.85em;
+    padding: 0.4em 0.8em;
+}
+
+.badge-contrast-success {
+    color: white !important;
+    background-color: #28a745 !important;
+    font-size: 0.85em;
+    padding: 0.4em 0.8em;
+}
+
+.badge-contrast-danger {
+    color: white !important;
+    background-color: #dc3545 !important;
     font-size: 0.85em;
     padding: 0.4em 0.8em;
 }

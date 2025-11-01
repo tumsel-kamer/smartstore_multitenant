@@ -1,12 +1,12 @@
 /**
  * ================================================================
- * STYLES POUR LA NAVIGATION - Version Complète
- * Electron + Web + Responsive + Permissions
+ * STYLES POUR LA NAVIGATION - Version Optimisée
+ * Compatible Electron + Web + Responsive
  * ================================================================
  */
 
 /* ============================================================
-   CONTAINER PRINCIPAL - Éviter le débordement
+   CONTAINER PRINCIPAL
    ============================================================ */
 #main-navbar {
     width: 100%;
@@ -33,18 +33,6 @@
     transform: scale(1.05);
 }
 
-/* Responsive logo */
-@media (max-width: 576px) {
-    .navbar-brand img {
-        max-width: 100px !important;
-        max-height: 30px;
-    }
-    
-    .navbar-brand span {
-        font-size: 0.9rem;
-    }
-}
-
 /* ============================================================
    INDICATEUR MODE ELECTRON
    ============================================================ */
@@ -55,12 +43,8 @@
 }
 
 @keyframes pulse {
-    0%, 100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.7;
-    }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
 }
 
 /* ============================================================
@@ -79,36 +63,14 @@
     box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
 }
 
-/* Badge dans les menus */
 .nav-link .badge {
     font-size: 0.875rem;
     padding: 0.35rem 0.5rem;
 }
 
 /* ============================================================
-   DROPDOWNS - Style amélioré
+   DROPDOWNS - Styles visuels uniquement
    ============================================================ */
-.dropdown-menu {
-    max-width: 350px;
-    max-height: 80vh;
-    overflow-y: auto;
-    border: none;
-    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-    animation: slideDown 0.2s ease;
-}
-
-@keyframes slideDown {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* Headers des sections */
 .dropdown-header {
     color: #6c757d;
     font-weight: 600;
@@ -118,10 +80,10 @@
     padding: 0.5rem 1rem;
 }
 
-/* Items du dropdown */
 .dropdown-item {
     transition: all 0.2s ease;
     padding: 0.5rem 1rem;
+    position: relative;
 }
 
 .dropdown-item:hover {
@@ -138,6 +100,24 @@
 .dropdown-item i {
     width: 20px;
     text-align: center;
+    margin-right: 0.5rem;
+}
+
+/* Effet barre au survol */
+.dropdown-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    width: 3px;
+    background-color: #0d6efd;
+    transform: scaleY(0);
+    transition: transform 0.2s ease;
+}
+
+.dropdown-item:hover::before {
+    transform: scaleY(1);
 }
 
 /* ============================================================
@@ -154,16 +134,9 @@
     margin-left: 0;
 }
 
-/* Hover sur desktop */
 @media (min-width: 992px) {
     .dropdown-submenu:hover > .dropdown-menu {
         display: block;
-    }
-    
-    /* Éviter que les sous-menus sortent de l'écran */
-    .dropdown-submenu .dropdown-menu {
-        max-height: 70vh;
-        overflow-y: auto;
     }
 }
 
@@ -188,46 +161,33 @@
         overflow-y: auto;
     }
     
-    /* Espacement vertical sur mobile */
+    /* Espacement vertical */
     .navbar-nav .nav-item {
         margin: 0.25rem 0;
     }
     
-    /* Dropdowns pleine largeur sur mobile */
-    .dropdown-menu {
-        width: 100%;
-        max-width: 100%;
-        position: static !important;
-        float: none;
-        box-shadow: none;
-        border: 1px solid rgba(0,0,0,.15);
-        padding-left: 1rem;
-    }
-    
     /* Sous-menus en dessous sur mobile */
     .dropdown-submenu .dropdown-menu {
-        position: static !important;
-        float: none;
-        width: 100%;
         margin-left: 1rem;
-        box-shadow: none;
         border-left: 3px solid #0d6efd;
     }
     
     .dropdown-submenu > .dropdown-toggle::after {
         transform: rotate(-90deg);
     }
-    
-    /* Icônes plus petites sur mobile */
-    .navbar-nav i {
-        width: 20px;
-        text-align: center;
-    }
 }
 
 /* Très petits écrans */
 @media (max-width: 576px) {
-    /* Réduire padding des items */
+    .navbar-brand img {
+        max-width: 100px !important;
+        max-height: 30px;
+    }
+    
+    .navbar-brand span {
+        font-size: 0.9rem;
+    }
+    
     .dropdown-item {
         padding: 0.5rem 0.75rem;
         font-size: 0.875rem;
@@ -239,21 +199,40 @@
 }
 
 /* ============================================================
-   MODE ELECTRON - Ajustements
+   MENU COMPACT - Éviter le débordement
    ============================================================ */
-body.electron-mode .navbar {
-    /* Réduire la hauteur si le menu Electron est visible */
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
+.navbar-nav .nav-item {
+    margin: 0 0.1rem;
 }
 
-body.electron-mode .navbar-brand {
-    font-size: 1rem;
+.navbar-nav .nav-link {
+    padding: 0.5rem 0.6rem !important;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    transition: all 0.3s ease;
 }
 
-/* ============================================================
-   AVATAR UTILISATEUR
-   ============================================================ */
+.navbar-nav .nav-link i {
+    font-size: 0.85rem;
+    margin-right: 0.3rem;
+}
+
+.navbar-brand {
+    margin-right: 0.5rem;
+    padding: 0.25rem 0.5rem;
+}
+
+#main-navbar .container-fluid {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+}
+
+/* Menu utilisateur compact */
+.navbar-nav.ms-auto .nav-link {
+    padding: 0.4rem 0.6rem !important;
+}
+
+/* Avatar */
 .navbar-nav .avatar-sm {
     width: 32px;
     height: 32px;
@@ -263,25 +242,56 @@ body.electron-mode .navbar-brand {
 }
 
 /* ============================================================
-   SCROLLBAR PERSONNALISÉE (Webkit)
+   RESPONSIVE TABLETTES
    ============================================================ */
-.dropdown-menu::-webkit-scrollbar,
+@media (max-width: 1400px) {
+    .navbar-nav .nav-link {
+        font-size: 0.85rem;
+        padding: 0.4rem 0.5rem !important;
+    }
+    
+    .navbar-nav .nav-link i {
+        margin-right: 0.2rem;
+    }
+}
+
+@media (max-width: 1200px) {
+    /* Icônes uniquement */
+    .navbar-nav .nav-link {
+        font-size: 0;
+    }
+    
+    .navbar-nav .nav-link i {
+        font-size: 1.1rem;
+        margin-right: 0;
+    }
+    
+    /* Afficher texte au survol */
+    .navbar-nav .nav-link:hover {
+        font-size: 0.85rem;
+    }
+    
+    .navbar-nav .nav-link:hover i {
+        margin-right: 0.3rem;
+    }
+}
+
+/* ============================================================
+   SCROLLBAR PERSONNALISÉE
+   ============================================================ */
 .navbar-collapse::-webkit-scrollbar {
     width: 6px;
 }
 
-.dropdown-menu::-webkit-scrollbar-track,
 .navbar-collapse::-webkit-scrollbar-track {
     background: #f1f1f1;
 }
 
-.dropdown-menu::-webkit-scrollbar-thumb,
 .navbar-collapse::-webkit-scrollbar-thumb {
     background: #888;
     border-radius: 3px;
 }
 
-.dropdown-menu::-webkit-scrollbar-thumb:hover,
 .navbar-collapse::-webkit-scrollbar-thumb:hover {
     background: #555;
 }
@@ -310,18 +320,55 @@ body.electron-mode .navbar-brand {
     .dropdown-header {
         color: #adb5bd;
     }
-    
-    .dropdown-menu::-webkit-scrollbar-track {
-        background: #2d2d2d;
-    }
-    
-    .dropdown-menu::-webkit-scrollbar-thumb {
-        background: #555;
+}
+
+/* ============================================================
+   ACCESSIBILITÉ
+   ============================================================ */
+.dropdown-item:focus,
+.nav-link:focus {
+    outline: 2px solid #0d6efd;
+    outline-offset: 2px;
+}
+
+.skip-navigation {
+    position: absolute;
+    top: -40px;
+    left: 0;
+    background: #000;
+    color: white;
+    padding: 8px;
+    text-decoration: none;
+    z-index: 9999;
+}
+
+.skip-navigation:focus {
+    top: 0;
+}
+
+/* ============================================================
+   PRINT STYLES
+   ============================================================ */
+@media print {
+    .navbar {
+        display: none !important;
     }
 }
 
 /* ============================================================
-   LOADING STATE POUR NAVIGATION
+   MODE ELECTRON
+   ============================================================ */
+body.electron-mode .navbar {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+body.electron-mode .navbar-brand {
+    font-size: 1rem;
+}
+
+/* ============================================================
+   LOADING STATE
    ============================================================ */
 body.navigating {
     cursor: wait;
@@ -339,187 +386,6 @@ body {
     overflow-x: hidden;
 }
 
-/* Navbar fixe si nécessaire */
-.navbar {
-    position: sticky;
-    top: 0;
-    z-index: 1030;
-}
-
-/* ============================================================
-   ANIMATIONS SUPPLÉMENTAIRES
-   ============================================================ */
-.dropdown-menu {
-    transition: all 0.2s ease-in-out;
-}
-
-.nav-link {
-    transition: all 0.3s ease;
-}
-
-/* Effet sur les items du menu */
-.dropdown-item {
-    position: relative;
-    overflow: hidden;
-}
-
-.dropdown-item::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    height: 100%;
-    width: 3px;
-    background-color: #0d6efd;
-    transform: scaleY(0);
-    transition: transform 0.2s ease;
-}
-
-.dropdown-item:hover::before {
-    transform: scaleY(1);
-}
-
-/* ============================================================
-   ACCESSIBILITÉ
-   ============================================================ */
-.dropdown-item:focus,
-.nav-link:focus {
-    outline: 2px solid #0d6efd;
-    outline-offset: 2px;
-}
-
-/* Skip navigation link for accessibility */
-.skip-navigation {
-    position: absolute;
-    top: -40px;
-    left: 0;
-    background: #000;
-    color: white;
-    padding: 8px;
-    text-decoration: none;
-    z-index: 9999;
-}
-
-.skip-navigation:focus {
-    top: 0;
-}
-
-
-
-/* ============================================================
-   PRINT STYLES
-   ============================================================ */
-@media print {
-    .navbar {
-        display: none !important;
-    }
-}
-
-/**
- * ================================================================
- * MENU COMPACT - Optimisé pour ne pas déborder
- * À AJOUTER à la fin de votre fichier menu-styles.css existant
- * ================================================================
- */
-
-/* Réduire l'espacement entre les items */
-.navbar-nav .nav-item {
-    margin: 0 0.1rem;
-}
-
-/* Réduire le padding des liens */
-.navbar-nav .nav-link {
-    padding: 0.5rem 0.6rem !important;
-    font-size: 0.9rem;
-    white-space: nowrap;
-}
-
-/* Réduire la taille des icônes dans le menu */
-.navbar-nav .nav-link i {
-    font-size: 0.85rem;
-    margin-right: 0.3rem;
-}
-
-/* Logo plus compact */
-.navbar-brand {
-    margin-right: 0.5rem;
-    padding: 0.25rem 0.5rem;
-}
-
-.navbar-brand img {
-    max-height: 35px !important;
-    max-width: 120px !important;
-}
-
-/* Container plus serré */
-#main-navbar .container-fluid {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-}
-
-/* Menu utilisateur compact */
-.navbar-nav.ms-auto .nav-link {
-    padding: 0.4rem 0.6rem !important;
-}
-
-/* Avatar plus petit */
-.navbar-nav .avatar-sm {
-    width: 28px;
-    height: 28px;
-}
-
-/* Responsive - Ajustements tablettes */
-@media (max-width: 1400px) {
-    .navbar-nav .nav-link {
-        font-size: 0.85rem;
-        padding: 0.4rem 0.5rem !important;
-    }
-    
-    .navbar-nav .nav-link i {
-        margin-right: 0.2rem;
-    }
-}
-
-@media (max-width: 1200px) {
-    /* Cacher le texte, garder les icônes */
-    .navbar-nav .nav-link {
-        font-size: 0;
-    }
-    
-    .navbar-nav .nav-link i {
-        font-size: 1.1rem;
-        margin-right: 0;
-    }
-    
-    /* Afficher au survol */
-    .navbar-nav .nav-link:hover {
-        font-size: 0.85rem;
-    }
-    
-    .navbar-nav .nav-link:hover i {
-        margin-right: 0.3rem;
-    }
-}
-
-/* Dropdown qui sort de l'écran - le repositionner */
-@media (min-width: 992px) {
-    .dropdown-menu {
-        max-width: 320px;
-    }
-    
-    /* Si dropdown trop à droite, ouvrir vers la gauche */
-    .navbar-nav .nav-item:nth-last-child(-n+2) .dropdown-menu {
-        right: 0;
-        left: auto;
-    }
-}
-
-/* Fix général pour éviter le débordement */
-.navbar {
-    overflow-x: auto;
-    overflow-y: visible;
-}
-
 .navbar::-webkit-scrollbar {
     height: 4px;
 }
@@ -527,22 +393,4 @@ body {
 .navbar::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.3);
     border-radius: 2px;
-}
-
-/* Alternative : Menu sur 2 lignes si nécessaire */
-@media (max-width: 1600px) {
-    .navbar-nav {
-        flex-wrap: wrap;
-    }
-    
-    .navbar-nav .nav-item {
-        flex: 0 0 auto;
-    }
-}
-
-/* Force le contenu principal en arrière-plan */
-body > main,
-.container-fluid > .row,
-.card {
-    z-index: 1 !important;
 }

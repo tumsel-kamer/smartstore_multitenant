@@ -1,0 +1,132 @@
+/* =================================================================
+   FIX COMPLET Z-INDEX - REMPLACE TOUS LES AUTRES STYLES Z-INDEX
+   À placer APRÈS tous les autres imports CSS dans app.blade.php
+================================================================= */
+
+/* IMPORTANT: Ce style doit être chargé EN DERNIER pour écraser les conflits */
+
+/* 1. RESET - Supprimer l'isolation du contenu principal */
+body > main,
+.container-fluid > .row,
+.card {
+    z-index: auto !important; /* CHANGÉ de 1 à auto */
+    position: relative;
+}
+
+/* 2. NAVBAR - Position sticky SANS isolation */
+.navbar {
+    position: sticky !important;
+    top: 0;
+    z-index: 1030 !important;
+    /* PAS de transform, filter ou perspective qui créeraient un contexte */
+    transform: none !important;
+    filter: none !important;
+    perspective: none !important;
+}
+
+/* 3. NAVBAR ENFANTS - Position static pour éviter isolation */
+.navbar-collapse,
+.navbar-nav,
+.nav-item.dropdown {
+    position: static !important;
+    transform: none !important;
+}
+
+/* 4. DROPDOWNS - Position absolute avec z-index élevé */
+.navbar .dropdown-menu,
+.navbar-nav .dropdown-menu,
+.dropdown-menu {
+    position: absolute !important;
+    z-index: 9999 !important;
+    /* Supprimer max-height qui peut créer contexte */
+    max-height: none !important;
+    /* Si besoin de scroll, utiliser une div interne */
+}
+
+/* Wrapper interne pour le scroll si nécessaire */
+.dropdown-menu-inner {
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+/* 5. SOUS-MENUS */
+.dropdown-submenu > .dropdown-menu {
+    z-index: 10000 !important;
+    position: absolute !important;
+}
+
+/* 6. MODALS - Au-dessus des dropdowns */
+.modal {
+    z-index: 10500 !important;
+}
+
+.modal-backdrop {
+    z-index: 10499 !important;
+}
+
+/* 7. TOOLTIPS - Tout en haut */
+.tooltip {
+    z-index: 10600 !important;
+}
+
+.popover {
+    z-index: 10550 !important;
+}
+
+/* 8. S'assurer que les dropdowns sont visibles quand ouverts */
+.dropdown-menu.show {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+/* 9. FORCER la hiérarchie - styles défensifs */
+body, #app {
+    position: relative;
+    z-index: auto !important;
+}
+
+/* Tout le contenu normal de la page */
+.container-fluid,
+.row,
+.col,
+.card,
+main {
+    position: relative;
+    z-index: auto !important;
+}
+
+/* Éléments sticky comme les résumés */
+.sticky-top {
+    z-index: 100 !important;
+}
+
+/* 10. DEBUG - Bordure pour voir les dropdowns (à retirer après) */
+.dropdown-menu.show {
+    border: 2px solid #00ff00 !important;
+    box-shadow: 0 0 20px rgba(0, 255, 0, 0.5) !important;
+}
+
+/* 11. IMPORTANT - Éviter tout ce qui crée un contexte d'empilement */
+.navbar,
+.navbar *:not(.dropdown-menu):not(.dropdown-menu *) {
+    will-change: auto !important;
+    contain: none !important;
+}
+
+/* 12. FIX SPÉCIFIQUE RESPONSIVE */
+@media (max-width: 991px) {
+    /* Sur mobile, les dropdowns peuvent rester en static */
+    .dropdown-menu {
+        position: static !important;
+        z-index: auto !important;
+    }
+}
+
+@media (min-width: 992px) {
+    /* Sur desktop, forcer absolute */
+    .dropdown-menu {
+        position: absolute !important;
+        z-index: 9999 !important;
+    }
+}

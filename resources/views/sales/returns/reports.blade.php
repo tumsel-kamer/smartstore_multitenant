@@ -254,8 +254,8 @@
                                     @foreach($returnReasons as $reason)
                                         <tr>
                                             <td>
-                                                <span class="text-truncate" title="{{ $reason->reason }}">
-                                                    {{ Str::limit($reason->reason, 40) }}
+                                                <span class="text-truncate" title="{{ $reason->reason_text }}">
+                                                    {{ Str::limit($reason->reason_text, 40) }}
                                                 </span>
                                             </td>
                                             <td class="text-center">

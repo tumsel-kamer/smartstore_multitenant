@@ -205,10 +205,10 @@ class SaleController extends Controller
                 case 'today':
                     $query->whereDate('created_at', today());
                     $totalQuery->whereDate('created_at', today());
-                    break;
+ break;
                 case 'yesterday':
-                    $query->whereDate('created_at', yesterday());
-                    $totalQuery->whereDate('created_at', yesterday());
+                    $query->whereDate('created_at', now()->subDay());
+                    $totalQuery->whereDate('created_at', now()->subDay());
                     break;
                 case 'week':
                     $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]);
@@ -372,6 +372,77 @@ class SaleController extends Controller
             return back()
                 ->withInput()
                 ->with('error', 'Erreur lors de la création de la vente: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Search sales for returns creation
+     */
+    public function searchSales(Request $request)
+    {
+        try {
+            $request->validate([
+                'search_term' => 'nullable|string|max:255',
+                'sale_date' => 'nullable|date',
+                'sale_id' => 'nullable|integer'
+            ]);
+
+            $query = Sale::with(['customer', 'saleItems.product'])
+                ->where('status', 'completed') // Only completed sales can have returns
+                ->latest();
+
+            // Search by sale ID
+            if ($request->filled('sale_id')) {
+                $query->where('id', $request->sale_id);
+            }
+
+            // Search by date
+            if ($request->filled('sale_date')) {
+                $query->whereDate('created_at', $request->sale_date);
+            }
+
+            // Search by customer name, product name, or SKU
+            if ($request->filled('search_term')) {
+                $searchTerm = $request->search_term;
+                
+                $query->where(function($q) use ($searchTerm) {
+                    // Search in customer name
+                    $q->whereHas('customer', function($customerQuery) use ($searchTerm) {
+                        $customerQuery->where('name', 'like', "%{$searchTerm}%")
+                                    ->orWhere('email', 'like', "%{$searchTerm}%");
+                    })
+                    // Search in product names and SKUs
+                    ->orWhereHas('saleItems.product', function($productQuery) use ($searchTerm) {
+                        $productQuery->where('name', 'like', "%{$searchTerm}%")
+                                    ->orWhere('sku', 'like', "%{$searchTerm}%");
+                    })
+                    // Search in sale reference
+                    ->orWhere('reference', 'like', "%{$searchTerm}%");
+                });
+            }
+
+            $sales = $query->limit(20)->get()->map(function($sale) {
+                return [
+                    'id' => $sale->id,
+                    'reference' => $sale->reference,
+                    'total_amount' => $sale->total_amount,
+                    'created_at' => $sale->created_at,
+                    'customer_name' => $sale->customer->name ?? 'Client anonyme',
+                    'items_count' => $sale->saleItems->count(),
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'sales' => $sales,
+                'message' => 'Sales found successfully'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error searching sales: ' . $e->getMessage()
+            ], 500);
         }
     }
 

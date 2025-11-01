@@ -47,6 +47,10 @@ Route::middleware('can:voir-ventes')->group(function () {
     // Product search for sales creation
     Route::get('sales/search/products', [SaleController::class, 'searchProducts'])
         ->name('sales.searchProducts');
+    
+    // Sales search API for returns (NEW ROUTE)
+    Route::post('sales/search', [SaleController::class, 'searchSales'])
+        ->name('api.sales.search');
 });
 
 // =========================================
@@ -150,6 +154,7 @@ Route::middleware('can:supprimer-ventes')->group(function () {
 /*
  * Sales Routes:
  * - GET    /sales/search/products ............ Sales product search
+ * - POST   /sales/search .................... Sales search for returns (NEW)
  * - POST   /sales/generate-quote ............. Generate quote
  * - GET    /sales/{sale}/receipt ............. Generate receipt
  * - GET    /sales ............................ List all sales

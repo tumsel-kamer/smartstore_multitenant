@@ -256,15 +256,30 @@ class ExpenseController extends Controller
     {
         $year = $request->get('year', now()->year);
         
-        // PERFORMANCE: Replace 12 queries with a single, more efficient query.
-        $monthlyTotals = Expense::where('user_id', auth()->id())
-            ->whereYear('expense_date', $year)
-            ->select(
-                DB::raw('MONTH(expense_date) as month'),
-                DB::raw('SUM(amount) as total')
-            )
-            ->groupBy('month')
-            ->pluck('total', 'month');
+        // Vérifier le type de base de données
+        $isSqlite = config('database.default') === 'sqlite';
+        
+        if ($isSqlite) {
+            // Version SQLite
+            $monthlyTotals = Expense::where('user_id', auth()->id())
+                ->whereRaw('strftime("%Y", expense_date) = ?', [(string)$year])
+                ->select(
+                    DB::raw('CAST(strftime("%m", expense_date) AS INTEGER) as month'),
+                    DB::raw('SUM(amount) as total')
+                )
+                ->groupBy('month')
+                ->pluck('total', 'month');
+        } else {
+            // Version MySQL/PostgreSQL
+            $monthlyTotals = Expense::where('user_id', auth()->id())
+                ->whereYear('expense_date', $year)
+                ->select(
+                    DB::raw('MONTH(expense_date) as month'),
+                    DB::raw('SUM(amount) as total')
+                )
+                ->groupBy('month')
+                ->pluck('total', 'month');
+        }
 
         $monthlyData = collect(range(1, 12))->map(fn ($month) => [
             'month_name' => Carbon::create($year, $month, 1)->monthName,
@@ -274,7 +289,7 @@ class ExpenseController extends Controller
         $yearTotal = $monthlyData->sum('total');
         $averageMonthly = $yearTotal / 12;
         
-        // Top catégories pour l'année - FIXED QUERY
+        // Top catégories pour l'année - CORRECTION SQLite
         $topCategories = ExpenseCategory::select([
                 'expense_categories.id',
                 'expense_categories.name',
@@ -283,8 +298,12 @@ class ExpenseController extends Controller
                 DB::raw('SUM(expenses.amount) as total_amount')
             ])
             ->join('expenses', 'expense_categories.id', '=', 'expenses.expense_category_id')
-            ->where('expenses.user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
-            ->whereYear('expenses.expense_date', $year)
+            ->where('expenses.user_id', auth()->id())
+            ->when($isSqlite, function ($query) use ($year) {
+                return $query->whereRaw('strftime("%Y", expenses.expense_date) = ?', [(string)$year]);
+            }, function ($query) use ($year) {
+                return $query->whereYear('expenses.expense_date', $year);
+            })
             ->groupBy('expense_categories.id', 'expense_categories.name', 'expense_categories.color', 'expense_categories.icon')
             ->orderByDesc('total_amount')
             ->take(5)
@@ -427,18 +446,24 @@ class ExpenseController extends Controller
      */
     public function getStats(Request $request)
     {
-        // PERFORMANCE: Combine multiple queries into one for efficiency.
+        $currentMonthStart = now()->startOfMonth();
+        $previousMonthStart = now()->subMonth()->startOfMonth();
+        
+        // UTILISATION DES NOUVELLES MÉTHODES DU TRAIT
+        $yearExpression = $this->getYearExpression('expense_date');
+        $currentTimestamp = $this->getCurrentTimestampExpression();
+
         $stats = Expense::where('user_id', auth()->id())
             ->select(
                 DB::raw('SUM(CASE WHEN expense_date >= ? THEN amount ELSE 0 END) as current_month_total'),
                 DB::raw('SUM(CASE WHEN expense_date >= ? AND expense_date < ? THEN amount ELSE 0 END) as previous_month_total'),
-                DB::raw('SUM(CASE WHEN YEAR(expense_date) = ? THEN amount ELSE 0 END) as year_to_date_total')
+                DB::raw('SUM(CASE WHEN ' . $yearExpression . ' = ? THEN amount ELSE 0 END) as year_to_date_total')
             )
             ->setBindings([
+                $currentMonthStart,
+                $previousMonthStart,
                 now()->startOfMonth(),
-                now()->subMonth()->startOfMonth(),
-                now()->startOfMonth(),
-                now()->year,
+                (string)now()->year,
             ])
             ->first();
 
@@ -454,7 +479,7 @@ class ExpenseController extends Controller
             'year_to_date_total' => $stats->year_to_date_total ?? 0,
             'percentage_change' => round($percentageChange, 2),
             'recent_expenses' => Expense::with('expenseCategory')
-                ->where('user_id', auth()->id()) // CORRECTION: Filtrer par utilisateur
+                ->where('user_id', auth()->id())
                 ->latest()
                 ->take(5)
                 ->get()

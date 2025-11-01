@@ -11,14 +11,25 @@
             <button type="button" class="btn btn-outline-primary" onclick="location.reload()">
                 <i class="fas fa-sync-alt me-1"></i>Actualiser
             </button>
-            <div class="btn-group" role="group">
-                <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown">
+            <div class="dropdown">
+                <button type="button" class="btn btn-primary dropdown-toggle" 
+                        id="dropdownMenuOptions" 
+                        data-bs-toggle="dropdown" 
+                        aria-expanded="false">
                     <i class="fas fa-cog me-1"></i>Options
                 </button>
-                <div class="dropdown-menu">
-                    <a class="dropdown-item" href="#"><i class="fas fa-download me-2"></i>Exporter</a>
-                    <a class="dropdown-item" href="#"><i class="fas fa-filter me-2"></i>Filtrer</a>
-                </div>
+                <ul class="dropdown-menu" aria-labelledby="dropdownMenuOptions">
+                    <li><a class="dropdown-item" href="#" onclick="exportDashboard()">
+                        <i class="fas fa-download me-2"></i>Exporter
+                    </a></li>
+                    <li><a class="dropdown-item" href="#" onclick="filterDashboard()">
+                        <i class="fas fa-filter me-2"></i>Filtrer
+                    </a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="#" onclick="printDashboard()">
+                        <i class="fas fa-print me-2"></i>Imprimer
+                    </a></li>
+                </ul>
             </div>
         </div>
     </div>
@@ -373,6 +384,34 @@ document.addEventListener('DOMContentLoaded', function () {
     setInterval(function() {
         location.reload();
     }, 300000);
+});
+</script>
+{{-- Ajouter ce script dans la section @push('scripts') --}}
+<script>
+// Fonctions pour les actions du menu Options
+function exportDashboard() {
+    alert('Export en cours de développement...');
+    // Vous pouvez implémenter l'export ici (PDF, Excel, etc.)
+}
+
+function filterDashboard() {
+    alert('Filtres en cours de développement...');
+    // Vous pouvez ouvrir une modal de filtres ici
+}
+
+function printDashboard() {
+    window.print();
+}
+
+// S'assurer que Bootstrap est bien initialisé
+document.addEventListener('DOMContentLoaded', function () {
+    // Initialiser tous les dropdowns Bootstrap
+    var dropdownElementList = [].slice.call(document.querySelectorAll('.dropdown-toggle'));
+    var dropdownList = dropdownElementList.map(function (dropdownToggleEl) {
+        return new bootstrap.Dropdown(dropdownToggleEl);
+    });
+    
+    console.log('✅ Dropdowns Bootstrap initialisés:', dropdownList.length);
 });
 </script>
 @endpush

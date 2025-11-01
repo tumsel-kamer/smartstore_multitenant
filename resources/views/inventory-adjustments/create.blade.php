@@ -188,19 +188,28 @@
     </form>
 </div>
 
-<!-- Template pour ligne de produit (caché) -->
+<!-- Template pour ligne de produit -->
 <template id="productRowTemplate">
     <div class="product-row card mb-3 border-start border-4 border-primary">
         <div class="card-body">
             <div class="row align-items-center">
-                <!-- Sélection produit -->
+                <!-- Recherche produit -->
                 <div class="col-md-4 mb-3 mb-md-0">
                     <label class="form-label required">Produit</label>
-                    <select name="adjustments[INDEX][product_id]" 
-                            class="form-select form-select-sm product-select" 
-                            required>
-                        <option value="">-- Rechercher un produit --</option>
-                    </select>
+                    <div class="position-relative">
+                        <input type="text" 
+                               class="form-control form-control-sm product-search" 
+                               placeholder="Rechercher un produit..."
+                               autocomplete="off">
+                        <input type="hidden" 
+                               name="adjustments[INDEX][product_id]" 
+                               class="product-id"
+                               required>
+                        <!-- Dropdown résultats recherche -->
+                        <div class="search-results position-absolute w-100 bg-white border rounded shadow-sm" 
+                             style="display: none; max-height: 200px; overflow-y: auto; z-index: 1000;">
+                        </div>
+                    </div>
                     <small class="text-muted">Stock actuel : <span class="current-stock">-</span></small>
                 </div>
 
@@ -272,16 +281,13 @@
         transform: translateY(-2px);
     }
 
-    .sticky-top {
+    /* CORRECTION: Sélecteur plus spécifique pour ne pas affecter le header */
+    .card.sticky-top {
         z-index: 100;
     }
 
     #emptyMessage {
         display: block;
-    }
-
-    .product-select {
-        max-width: 100%;
     }
 
     .difference {
@@ -303,6 +309,35 @@
         font-weight: bold;
         color: #0d6efd;
     }
+
+    .search-results {
+        margin-top: 2px;
+        z-index: 1050; /* Ajout: pour que les résultats apparaissent au-dessus de tout */
+    }
+
+    .search-results .search-result-item {
+        padding: 8px 12px;
+        cursor: pointer;
+        border-bottom: 1px solid #eee;
+    }
+
+    .search-results .search-result-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    .search-results .search-result-item:last-child {
+        border-bottom: none;
+    }
+
+    .search-result-item .product-name {
+        font-weight: 500;
+        color: #212529;
+    }
+
+    .search-result-item .product-info {
+        font-size: 0.875rem;
+        color: #6c757d;
+    }
 </style>
 @endpush
 
@@ -316,9 +351,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const submitBtn = document.getElementById('submitBtn');
     const template = document.getElementById('productRowTemplate');
 
-    // Liste des produits (à charger via AJAX ou passer depuis le contrôleur)
-    let products = @json($products ?? []);
-
     // Ajouter un produit
     addProductBtn.addEventListener('click', function() {
         addProductRow();
@@ -331,43 +363,53 @@ document.addEventListener('DOMContentLoaded', function() {
         // Remplacer INDEX par l'index actuel
         row.innerHTML = row.innerHTML.replace(/INDEX/g, productIndex);
         
-        // Remplir le select avec les produits
-        // Remplacer le select statique par un champ de recherche avec autocomplete
-        <input type="text" 
-            class="form-control form-control-sm product-search" 
-            placeholder="Rechercher un produit..."
-            autocomplete="off" />   
-
-        // Événements
-        setupRowEvents(row);
-
+        // Ajouter au container
         productsContainer.appendChild(row);
+        
+        // Configurer les événements
+        setupRowEvents(row);
+        
         productIndex++;
 
         // Cacher le message vide
         emptyMessage.style.display = 'none';
         
+        // Focus sur le champ de recherche
+        row.querySelector('.product-search').focus();
+        
         updateSummary();
     }
 
     function setupRowEvents(row) {
-        const select = row.querySelector('.product-select');
+        const searchInput = row.querySelector('.product-search');
+        const searchResults = row.querySelector('.search-results');
+        const productIdInput = row.querySelector('.product-id');
         const oldQty = row.querySelector('.old-quantity');
         const newQty = row.querySelector('.new-quantity');
         const difference = row.querySelector('.difference');
         const currentStock = row.querySelector('.current-stock');
         const removeBtn = row.querySelector('.remove-product');
 
-        // Changement de produit
-        select.addEventListener('change', function() {
-            const selectedOption = this.options[this.selectedIndex];
-            const stock = selectedOption.dataset.stock || 0;
+        let searchTimeout;
+
+        // Recherche produit
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            const query = this.value.trim();
             
-            oldQty.value = stock;
-            currentStock.textContent = stock;
-            newQty.value = stock;
+            if (query.length < 2) {
+                searchResults.style.display = 'none';
+                return;
+            }
             
-            calculateDifference();
+            searchTimeout = setTimeout(() => searchProducts(query, searchResults, row), 300);
+        });
+
+        // Cacher les résultats au clic extérieur
+        document.addEventListener('click', function(e) {
+            if (!row.contains(e.target)) {
+                searchResults.style.display = 'none';
+            }
         });
 
         // Changement de nouvelle quantité
@@ -402,6 +444,77 @@ document.addEventListener('DOMContentLoaded', function() {
                 emptyMessage.style.display = 'block';
             }
         });
+    }
+
+    async function searchProducts(query, resultsContainer, row) {
+        try {
+            const response = await fetch(`/api/v1/inventory/products/search?q=${encodeURIComponent(query)}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'include'
+            });
+            
+            if (!response.ok) {
+                throw new Error('Erreur de recherche');
+            }
+            
+            const data = await response.json();
+            
+            if (data.success && data.data.length > 0) {
+                displaySearchResults(data.data, resultsContainer, row);
+            } else {
+                resultsContainer.innerHTML = '<div class="p-3 text-muted text-center">Aucun produit trouvé</div>';
+                resultsContainer.style.display = 'block';
+            }
+        } catch (error) {
+            console.error('Erreur recherche produits:', error);
+            resultsContainer.innerHTML = '<div class="p-3 text-danger text-center">Erreur de recherche</div>';
+            resultsContainer.style.display = 'block';
+        }
+    }
+
+    function displaySearchResults(products, resultsContainer, row) {
+        resultsContainer.innerHTML = '';
+        
+        products.forEach(product => {
+            const item = document.createElement('div');
+            item.className = 'search-result-item';
+            item.innerHTML = `
+                <div class="product-name">${product.name}</div>
+                <div class="product-info">
+                    Code: ${product.code} | Stock: ${product.stock_quantity} ${product.unit}
+                </div>
+            `;
+            
+            item.addEventListener('click', function() {
+                selectProduct(product, row);
+                resultsContainer.style.display = 'none';
+            });
+            
+            resultsContainer.appendChild(item);
+        });
+        
+        resultsContainer.style.display = 'block';
+    }
+
+    function selectProduct(product, row) {
+        const searchInput = row.querySelector('.product-search');
+        const productIdInput = row.querySelector('.product-id');
+        const oldQty = row.querySelector('.old-quantity');
+        const newQty = row.querySelector('.new-quantity');
+        const currentStock = row.querySelector('.current-stock');
+
+        // Remplir les champs
+        searchInput.value = `${product.name} (${product.code})`;
+        productIdInput.value = product.id;
+        oldQty.value = product.stock_quantity;
+        newQty.value = product.stock_quantity;
+        currentStock.textContent = product.stock_quantity;
+
+        // Calculer la différence
+        row.querySelector('.new-quantity').dispatchEvent(new Event('input'));
     }
 
     function updateSummary() {
@@ -445,6 +558,21 @@ document.addEventListener('DOMContentLoaded', function() {
             return false;
         }
 
+        // Vérifier que tous les produits sont sélectionnés
+        let allSelected = true;
+        rows.forEach(row => {
+            const productId = row.querySelector('.product-id').value;
+            if (!productId) {
+                allSelected = false;
+            }
+        });
+
+        if (!allSelected) {
+            e.preventDefault();
+            alert('Veuillez sélectionner un produit pour chaque ligne.');
+            return false;
+        }
+
         // Vérifier que tous les produits ont une différence non nulle
         let hasChanges = false;
         rows.forEach(row => {
@@ -461,37 +589,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return false;
         }
     });
-
-    const searchInput = row.querySelector('.product-search');
-    let searchTimeout;
-
-    searchInput.addEventListener('input', function() {
-        clearTimeout(searchTimeout);
-        const query = this.value.trim();
-        
-        if (query.length < 2) {
-            return;
-        }
-        
-        searchTimeout = setTimeout(() => searchProducts(query), 300);
-    });
-
-    async function searchProducts(query) {
-        try {
-            const response = await fetch(`/api/inventory/products/search?q=${encodeURIComponent(query)}`, {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                credentials: 'include'
-            });
-            
-            const data = await response.json();
-            displaySearchResults(data.data || []);
-        } catch (error) {
-            console.error('Erreur recherche produits:', error);
-        }
-    }
 
     // Ajouter automatiquement une ligne au chargement
     addProductRow();
