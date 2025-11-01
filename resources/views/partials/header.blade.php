@@ -43,13 +43,21 @@
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="{{ route('customers.import') }}"><i class="fas fa-upload me-2"></i>Importer des clients</a></li>
                     <li>
-                        <form action="{{ route('customers.export') }}" method="POST" class="d-inline">
-                            @csrf
-                            <button type="submit" class="dropdown-item">
-                                <i class="fas fa-download me-2"></i>Exporter des clients
-                            </button>
-                        </form>
+                        <a class="dropdown-item" href="{{ route('customers.export') }}" onclick="event.preventDefault(); exportCustomers();">
+                            <i class="fas fa-download me-2"></i>Exporter des clients
+                        </a>
                     </li>
+
+                    <script>
+                        function exportCustomers() {
+                            if (window.SmartStoreExports && window.SmartStoreExports.download) {
+                                window.SmartStoreExports.download('customers', 'xlsx');
+                            } else {
+                                // Fallback
+                                window.location.href = '{{ route("customers.export") }}';
+                            }
+                        }
+                    </script>
                 </x-nav-dropdown>
 
                 <li class="nav-item">

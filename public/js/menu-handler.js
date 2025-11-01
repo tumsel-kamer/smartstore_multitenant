@@ -1,7 +1,7 @@
 /**
  * Menu Handler - SmartStore
  * Synchronise les permissions Laravel avec le menu Electron
- * @version 2.2.0 - FIX: Gestion améliorée des événements
+ * @version 2.2.1 - FIX: Éviter les conflits avec dropdowns Bootstrap
  */
 
 (function() {
@@ -22,7 +22,6 @@
     try {
       console.log('📡 Récupération des permissions utilisateur...');
       
-      // ✅ Vérifier que la route correspond à celle définie dans api.php
       const response = await fetch('/api/v1/menu/permissions', {
         method: 'GET',
         credentials: 'include',
@@ -60,7 +59,6 @@
     
     console.log(`📋 Envoi de ${permissions.length} permissions et ${roles.length} rôles`);
     
-    // Envoyer au processus principal Electron
     if (window.electron && window.electron.updateMenuPermissions) {
       window.electron.updateMenuPermissions(permissions, roles);
       console.log('✅ Menu Electron mis à jour');
@@ -73,21 +71,25 @@
    * Synchronise le menu au chargement de la page
    */
   function syncMenuOnPageLoad() {
-    // Attendre que le DOM soit prêt
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', updateElectronMenu);
     } else {
-      // DOM déjà prêt, mettre à jour immédiatement
       setTimeout(updateElectronMenu, 100);
     }
   }
 
   /**
    * Écouter les événements de connexion/déconnexion
+   * 🔥 FIX: Empêcher la propagation pour ne pas interférer avec les dropdowns
    */
   function listenForAuthChanges() {
-    // Déconnexion
+    // Déconnexion - 🔥 UTILISER CAPTURE PHASE + stopPropagation sélectif
     document.addEventListener('click', (e) => {
+      // 🔥 IGNORER les clics sur les dropdowns Bootstrap
+      if (e.target.closest('.dropdown-menu') || e.target.closest('[data-bs-toggle="dropdown"]')) {
+        return; // Ne rien faire pour les dropdowns
+      }
+
       const logoutBtn = e.target.closest('form[action*="logout"]');
       if (logoutBtn) {
         console.log('🚪 Déconnexion détectée, réinitialisation du menu');
@@ -97,7 +99,7 @@
           }
         }, 500);
       }
-    });
+    }, false); // 🔥 Phase bubble (pas capture)
 
     // Navigation (Turbo/Livewire)
     document.addEventListener('turbo:load', () => {
@@ -130,7 +132,6 @@
 
   /**
    * Gère les actions du menu Electron
-   * ✅ FIX: Routes corrigées pour correspondre à Laravel
    */
   function handleMenuAction(action) {
     console.log(`🎯 Traitement de l'action: ${action}`);
@@ -139,15 +140,15 @@
       // Dashboard
       'dashboard': '/dashboard',
       
-      // Ventes - ✅ ROUTES CORRIGÉES
+      // Ventes
       'new-sale': '/sales/create',
       'sales-list': '/sales',
-      'sales-returns': '/sales/returns', // ✅ Correspond à sales.returns.index
+      'sales-returns': '/sales/returns',
       
-      // Commandes - ✅ ROUTES CORRIGÉES
+      // Commandes
       'new-order': '/orders/create',
       'orders-list': '/orders',
-      'orders-returns': '/orders-returns', // ✅ Correspond à orders-returns.index
+      'orders-returns': '/orders-returns',
       
       // Produits
       'new-product': '/products/create',
@@ -181,7 +182,7 @@
       'sales-monthly': '/reports/sales/monthly',
       'products-bestsellers': '/reports/products/bestsellers',
       'customers-top': '/reports/customers/top',
-      'expenses-monthly': '/reports/expenses/monthly', // ✅ Correspond à expenses.php
+      'expenses-monthly': '/reports/expenses/monthly',
       'expenses-yearly': '/reports/expenses/yearly',
       'expenses-by-category': '/reports/expenses/category',
       
@@ -194,8 +195,8 @@
       // Exports
       'export-reports-pdf': () => window.open('/reports/export/pdf', '_blank'),
       'export-reports-excel': () => window.open('/reports/export/excel', '_blank'),
-      'export-customers': () => window.open('/customers/export', '_blank'), // ✅ Maintenant en GET
-      'export-customers-excel': '/customers/export', // Alias
+      'export-customers': () => window.open('/customers/export', '_blank'),
+      'export-customers-excel': '/customers/export',
       'export-expenses-excel': () => window.open('/expenses/export/excel', '_blank'),
       'import-customers': '/customers/import',
       
@@ -220,7 +221,6 @@
     } else if (route) {
       console.log(`🔗 Navigation vers: ${route}`);
       
-      // Navigation Turbo (si disponible)
       if (window.Turbo && window.Turbo.visit) {
         console.log('✅ Navigation via Turbo');
         window.Turbo.visit(route);
@@ -233,7 +233,7 @@
     }
   }
 
-  // ✅ CORRECTION: Vérifier que le script ne s'exécute pas plusieurs fois
+  // Vérifier que le script ne s'exécute pas plusieurs fois
   if (window.SmartStoreMenuInitialized) {
     console.warn('⚠️ Menu Handler déjà initialisé, arrêt');
     return;
@@ -249,7 +249,7 @@
   // API publique
   window.SmartStoreMenu = {
     update: updateElectronMenu,
-    version: '2.1.0'
+    version: '2.2.1'
   };
 
   console.log('✅ Menu Handler prêt');

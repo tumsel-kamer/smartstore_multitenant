@@ -1,7 +1,7 @@
 /**
  * Export Handler - SmartStore
  * Gère TOUS les exports (Excel + PDF) de manière unifiée
- * @version 1.0.1
+ * @version 1.0.2 - FIX: Loader ne bloque plus les dropdowns
  */
 
 (function() {
@@ -26,7 +26,7 @@
 
       // Télécharger avec timeout
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000); // 25s timeout
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
 
       const response = await fetch(url, {
         credentials: 'include',
@@ -53,7 +53,7 @@
       console.log(`✅ Fichier téléchargé: ${filename}`);
 
     } catch (error) {
-      hideLoading(); // ✅ CRITIQUE : Toujours fermer le loader
+      hideLoading();
       console.error('❌ Erreur export:', error);
       
       if (error.name === 'AbortError') {
@@ -131,16 +131,16 @@
 
   /**
    * Affiche un indicateur de chargement
+   * 🔥 FIX: Ne bloque plus les interactions avec les dropdowns
    */
   function showLoading(message) {
-    // Supprimer l'ancien loader s'il existe
     hideLoading();
     
     const loader = document.createElement('div');
     loader.id = 'export-loader';
     loader.innerHTML = `
-      <div class="loader-overlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;justify-content:center;align-items:center;z-index:99999;">
-        <div style="background:white;padding:30px;border-radius:8px;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,0.3);min-width:250px;">
+      <div class="loader-overlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;justify-content:center;align-items:center;z-index:99999;pointer-events:none;">
+        <div style="background:white;padding:30px;border-radius:8px;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,0.3);min-width:250px;pointer-events:auto;">
           <div style="width:50px;height:50px;border:5px solid #f3f3f3;border-top:5px solid #3b82f6;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 15px;"></div>
           <p style="margin:0;color:#374151;font-size:16px;font-weight:500;">${message}</p>
           <button onclick="window.SmartStoreExports.cancelExport()" style="margin-top:15px;padding:8px 16px;background:#ef4444;color:white;border:none;border-radius:4px;cursor:pointer;font-size:14px;">Annuler</button>
@@ -149,7 +149,7 @@
     `;
     document.body.appendChild(loader);
     
-    // Ajouter l'animation CSS si pas déjà présente
+    // Ajouter l'animation CSS
     if (!document.getElementById('loader-styles')) {
       const style = document.createElement('style');
       style.id = 'loader-styles';
@@ -157,7 +157,7 @@
       document.head.appendChild(style);
     }
 
-    // Fermer automatiquement après 30 secondes (sécurité)
+    // Sécurité: fermeture auto après 30s
     setTimeout(() => {
       hideLoading();
       console.warn('⚠️ Loader fermé automatiquement après 30s');
@@ -170,7 +170,7 @@
   function hideLoading() {
     const loader = document.getElementById('export-loader');
     if (loader) {
-      loader.remove(); // ✅ IMPORTANT : remove() au lieu de style.display
+      loader.remove();
     }
   }
 
@@ -214,7 +214,6 @@
   function listenForElectronMenuActions() {
     if (window.electron && window.electron.on) {
       window.electron.on('menu-action', (action) => {
-        // Filtrer seulement les actions d'export
         if (action.startsWith('export-')) {
           handleExportAction(action);
         }
@@ -245,7 +244,7 @@
     download: downloadExport,
     handle: handleExportAction,
     cancelExport: cancelExport,
-    version: '1.0.1'
+    version: '1.0.2'
   };
 
   console.log('📦 Export Handler prêt');

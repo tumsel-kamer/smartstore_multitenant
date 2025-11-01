@@ -107,13 +107,21 @@
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="<?php echo e(route('customers.import')); ?>"><i class="fas fa-upload me-2"></i>Importer des clients</a></li>
                     <li>
-                        <form action="<?php echo e(route('customers.export')); ?>" method="POST" class="d-inline">
-                            <?php echo csrf_field(); ?>
-                            <button type="submit" class="dropdown-item">
-                                <i class="fas fa-download me-2"></i>Exporter des clients
-                            </button>
-                        </form>
+                        <a class="dropdown-item" href="<?php echo e(route('customers.export')); ?>" onclick="event.preventDefault(); exportCustomers();">
+                            <i class="fas fa-download me-2"></i>Exporter des clients
+                        </a>
                     </li>
+
+                    <script>
+                        function exportCustomers() {
+                            if (window.SmartStoreExports && window.SmartStoreExports.download) {
+                                window.SmartStoreExports.download('customers', 'xlsx');
+                            } else {
+                                // Fallback
+                                window.location.href = '<?php echo e(route("customers.export")); ?>';
+                            }
+                        }
+                    </script>
                  <?php echo $__env->renderComponent(); ?>
 <?php endif; ?>
 <?php if (isset($__attributesOriginalb467b17f0f772c76c922755250e16342)): ?>
