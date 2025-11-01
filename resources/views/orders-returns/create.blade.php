@@ -119,6 +119,53 @@ document.addEventListener('DOMContentLoaded', function() {
     const orderDate = document.getElementById('orderDate');
     const orderTotal = document.getElementById('orderTotal');
 
+    // =========================================
+    // CONFIGURATION HYBRIDE (Web + Electron)
+    // =========================================
+    const isElectron = navigator.userAgent.toLowerCase().indexOf('electron') > -1;
+    const baseUrl = isElectron ? 'http://localhost:8000/api/v1/electron' : '/api/v1';
+    
+    // Pour debug : afficher le contexte
+    console.log('Application context:', isElectron ? 'Electron' : 'Web Browser');
+    console.log('Base URL:', baseUrl);
+
+    /**
+     * Fonction pour obtenir les headers selon le contexte
+     */
+    function getHeaders() {
+        const headers = {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        };
+
+        if (isElectron) {
+            // Pour Electron : utiliser le token API (Bearer)
+            const apiToken = localStorage.getItem('api_token') || sessionStorage.getItem('api_token');
+            if (apiToken) {
+                headers['Authorization'] = `Bearer ${apiToken}`;
+            } else {
+                console.warn('⚠️ No API token found for Electron. Please authenticate first.');
+            }
+        } else {
+            // Pour Web : utiliser le token CSRF
+            const csrfToken = document.querySelector('meta[name="csrf-token"]');
+            if (csrfToken) {
+                headers['X-CSRF-TOKEN'] = csrfToken.content;
+            } else {
+                console.warn('⚠️ No CSRF token found. Make sure meta tag exists in layout.');
+            }
+        }
+
+        return headers;
+    }
+
+    /**
+     * Fonction pour construire l'URL complète
+     */
+    function buildUrl(path) {
+        return `${baseUrl}${path}`;
+    }
+
     // Si une commande est pré-sélectionnée
     @if(isset($order))
         loadOrderProducts(@json($order));
@@ -133,31 +180,44 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // Simuler le chargement des détails de la commande
-        // Dans un cas réel, vous feriez un appel AJAX ici
         loadOrderDetails(orderId);
     });
 
+    /**
+     * Charge les détails d'une commande via API
+     */
     function loadOrderDetails(orderId) {
         // Afficher un loader
-        productsContainer.innerHTML = '<div class="text-center py-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div><p class="text-gray-600 mt-2">Chargement...</p></div>';
+        productsContainer.innerHTML = `
+            <div class="text-center py-4">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                <p class="text-gray-600 mt-2">Chargement des détails...</p>
+            </div>
+        `;
         orderDetails.classList.remove('hidden');
 
-        // Appel AJAX pour récupérer les détails de la commande
-        fetch(`/api/orders/${orderId}`, {
+        // Construire l'URL selon le contexte
+        const url = buildUrl(`/orders/${orderId}`);
+        
+        console.log('Fetching order details from:', url);
+
+        // Appel API hybride
+        fetch(url, {
             method: 'GET',
-            headers: {
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-            }
+            headers: getHeaders(),
+            credentials: isElectron ? 'omit' : 'same-origin' // Important pour les cookies en web
         })
         .then(response => {
+            console.log('Response status:', response.status);
+            
             if (!response.ok) {
-                throw new Error('Erreur lors du chargement de la commande');
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
             return response.json();
         })
         .then(data => {
+            console.log('Order data received:', data);
+            
             if (data.success) {
                 loadOrderProducts(data.data);
             } else {
@@ -165,18 +225,27 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         })
         .catch(error => {
-            console.error('Error:', error);
+            console.error('Error loading order:', error);
+            
             productsContainer.innerHTML = `
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                    <p class="font-medium">Erreur de chargement</p>
-                    <p class="text-sm">Impossible de charger les détails de la commande. Veuillez réessayer.</p>
+                    <p class="font-medium">❌ Erreur de chargement</p>
+                    <p class="text-sm mt-1">${error.message}</p>
+                    <p class="text-xs mt-2 text-gray-600">
+                        Contexte: ${isElectron ? 'Electron' : 'Web'} | URL: ${url}
+                    </p>
                 </div>
             `;
             submitBtn.disabled = true;
         });
     }
 
+    /**
+     * Affiche les produits de la commande
+     */
     function loadOrderProducts(order) {
+        console.log('Loading products for order:', order);
+
         // Afficher les informations de la commande
         customerName.textContent = order.customer?.name || 'N/A';
         orderDate.textContent = new Date(order.created_at).toLocaleDateString('fr-FR');
@@ -188,7 +257,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!order.items || order.items.length === 0) {
             productsContainer.innerHTML = `
                 <div class="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
-                    Aucun produit disponible dans cette commande.
+                    ⚠️ Aucun produit disponible dans cette commande.
                 </div>
             `;
             submitBtn.disabled = true;
@@ -278,10 +347,57 @@ document.addEventListener('DOMContentLoaded', function() {
         updateSubmitButton();
     }
 
+    /**
+     * Met à jour l'état du bouton de soumission
+     */
     function updateSubmitButton() {
         const anyChecked = document.querySelectorAll('.product-checkbox:checked').length > 0;
         submitBtn.disabled = !anyChecked;
     }
+
+    // =========================================
+    // GESTION DE LA SOUMISSION DU FORMULAIRE
+    // =========================================
+    document.getElementById('returnForm').addEventListener('submit', function(e) {
+        // Validation supplémentaire
+        const checkedProducts = document.querySelectorAll('.product-checkbox:checked');
+        
+        if (checkedProducts.length === 0) {
+            e.preventDefault();
+            alert('Veuillez sélectionner au moins un produit à retourner.');
+            return false;
+        }
+
+        // Vérifier que chaque produit coché a une quantité et une raison
+        let isValid = true;
+        checkedProducts.forEach(checkbox => {
+            const productItem = checkbox.closest('.product-item');
+            const quantityInput = productItem.querySelector('.quantity-input');
+            const reasonSelect = productItem.querySelector('.reason-select');
+            
+            if (!quantityInput.value || !reasonSelect.value) {
+                isValid = false;
+            }
+        });
+
+        if (!isValid) {
+            e.preventDefault();
+            alert('Veuillez remplir la quantité et la raison pour tous les produits sélectionnés.');
+            return false;
+        }
+
+        // Afficher un indicateur de chargement
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `
+            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Création en cours...
+        `;
+
+        console.log('Form submitted in context:', isElectron ? 'Electron' : 'Web');
+    });
 });
 </script>
 @endpush

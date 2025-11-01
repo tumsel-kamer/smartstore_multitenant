@@ -35,26 +35,26 @@
 
     <style>
         /* Dans app.blade.php, remplacez la section style par : */
-<style>
-    .dropdown-menu {
-        z-index: 9999;
-    }
-    
-    .dropdown-menu.show {
-        display: block;
-        z-index: 9999;
-    }
-    
-    .navbar {
-        position: sticky;
-        top: 0;
-        z-index: 1030;
-    }
-    
-    main {
-        position: relative;
-        z-index: 1;
-    }
+
+        .dropdown-menu {
+            z-index: 9999;
+        }
+        
+        .dropdown-menu.show {
+            display: block;
+            z-index: 9999;
+        }
+        
+        .navbar {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+        }
+        
+        main {
+            position: relative;
+            z-index: 1;
+        }
 
     </style>
 
@@ -104,12 +104,12 @@
 
     <!-- Script pour la gestion avancée des dropdowns -->
     <script>
-        // ================================================================
-// CORRECTION DROPDOWNS - Solution complète et testée
-// ================================================================
+    // ================================================================
+    // CORRECTION DROPDOWNS - Solution complète et testée
+    // ================================================================
 
-document.addEventListener('DOMContentLoaded', function () {
-    console.log('🚀 Initialisation du gestionnaire de dropdowns - Version 2.0');
+    document.addEventListener('DOMContentLoaded', function () {
+        console.log('🚀 Initialisation du gestionnaire de dropdowns - Version 2.0');
 
     // ============================================================
     // ÉTAPE 1 : Détruire toutes les instances Bootstrap existantes

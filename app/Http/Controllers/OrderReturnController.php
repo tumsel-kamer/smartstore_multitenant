@@ -372,24 +372,31 @@ class OrderReturnController extends Controller
     public function getOrderDetails(Order $order)
     {
         try {
-            $order->load(['products', 'customer']);
+            $order->load(['items.product', 'customer']);
             
             $orderData = [
                 'id' => $order->id,
+                'order_number' => $order->order_number,
                 'created_at' => $order->created_at,
-                'total_price' => $order->total_price,
+                'total_price' => $order->grand_total, // ← IMPORTANT : utiliser grand_total
                 'status' => $order->status,
-                'customer' => $order->customer,
-                'items' => $order->products->map(function ($product) {
+                'customer' => [
+                    'id' => $order->customer->id ?? null,
+                    'name' => $order->customer->name ?? 'N/A',
+                    'email' => $order->customer->email ?? null,
+                ],
+                'items' => $order->items->map(function ($item) {
                     return [
-                        'product_id' => $product->id,
+                        'id' => $item->id,
+                        'product_id' => $item->product_id,
                         'product' => [
-                            'id' => $product->id,
-                            'name' => $product->name,
-                            'sku' => $product->sku,
+                            'id' => $item->product->id,
+                            'name' => $item->product->name,
+                            'sku' => $item->product->sku ?? 'N/A',
                         ],
-                        'quantity' => $product->pivot->quantity,
-                        'price' => $product->pivot->price,
+                        'quantity' => $item->quantity,
+                        'unit_price' => $item->unit_price,
+                        'total_price' => $item->total_price,
                     ];
                 })
             ];

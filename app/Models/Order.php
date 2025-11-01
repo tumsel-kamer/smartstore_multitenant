@@ -74,7 +74,7 @@ class Order extends Model
      */
     public function items(): HasMany
     {
-        return $this->orderItems();
+        return $this->hasMany(OrderItem::class);
     }
 
     /**

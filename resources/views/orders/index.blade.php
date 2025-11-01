@@ -40,14 +40,47 @@
                                 <td>{{ $order->created_at->format('d/m/Y') }}</td>
                                 <td class="text-end">@fcfa($order->total_amount)</td>
                                 <td>
-                                    {{-- CORRECTION : Utiliser l'accesseur status_label au lieu de ucfirst() --}}
                                     <span class="badge {{ $order->status_badge_class }}">
                                         {{ $order->status_label }}
                                     </span>
                                 </td>
                                 <td>
-                                    <a href="#" class="btn btn-sm btn-info"><i class="fas fa-eye"></i></a>
-                                    <a href="#" class="btn btn-sm btn-warning"><i class="fas fa-edit"></i></a>
+                                    <div class="btn-group" role="group">
+                                        {{-- Bouton Voir --}}
+                                        @can('voir-commandes')
+                                            <a href="{{ route('orders.show', $order) }}" 
+                                               class="btn btn-sm btn-info" 
+                                               title="Voir les détails">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        @endcan
+
+                                        {{-- Bouton Modifier --}}
+                                        @can('modifier-commandes')
+                                            <a href="{{ route('orders.edit', $order) }}" 
+                                               class="btn btn-sm btn-warning" 
+                                               title="Modifier">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                        @endcan
+
+                                        {{-- Bouton Supprimer --}}
+                                        @can('supprimer-commandes')
+                                            <form action="{{ route('orders.destroy', $order) }}" 
+                                                  method="POST" 
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cette commande #{{ $order->id }} ?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" 
+                                                        class="btn btn-sm btn-danger" 
+                                                        title="Supprimer"
+                                                        {{ !in_array($order->status->value, ['pending', 'cancelled']) ? 'disabled' : '' }}>
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        @endcan
+                                    </div>
                                 </td>
                             </tr>
                         @empty

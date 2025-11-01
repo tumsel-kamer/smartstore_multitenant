@@ -105,6 +105,38 @@ enum OrderStatusEnum: string
     }
 
     /**
+     * Check if this status allows editing
+     */
+    public function allowsEditing(): bool
+    {
+        return in_array($this, self::editableStatuses());
+    }
+
+    /**
+     * Check if this status allows cancellation
+     */
+    public function allowsCancellation(): bool
+    {
+        return in_array($this, self::cancellableStatuses());
+    }
+
+    /**
+     * Check if this status is active
+     */
+    public function isActive(): bool
+    {
+        return in_array($this, self::activeStatuses());
+    }
+
+    /**
+     * Check if this status is completed
+     */
+    public function isCompleted(): bool
+    {
+        return in_array($this, self::completedStatuses());
+    }
+
+    /**
      * Get next possible statuses for workflow
      */
     public function nextPossibleStatuses(): array

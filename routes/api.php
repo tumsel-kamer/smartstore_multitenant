@@ -2,7 +2,7 @@
 /**
  * Api route principale pour SmartStore
  * @author BANG NTEME Jean-Baptiste
- * @version 2.3.0 - Corrigée (Menu Electron + Organisation)
+ * @version 2.3.1 - Application Hybride (Web + Electron)
  */
 
 use Illuminate\Http\Request;
@@ -28,34 +28,17 @@ use App\Http\Controllers\{
     ExportController
 };
 
-/*
-|--------------------------------------------------------------------------
-| API Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "api" middleware group. Make something great!
-|
-*/
-
-/**
- * Toutes les routes API sont protégées et préfixées par /api/v1/
- * Les permissions granulaires sont gérées dans les constructeurs des contrôleurs.
- */
-
 Route::prefix('v1')->name('api.v1.')->group(function () {
     
     // =========================================
-    // ROUTES API INTERNES (same-domain)
-    // Utilisent 'web' middleware pour partager les sessions
+    // ROUTES WEB (Pour navigateur classique)
+    // Utilisent 'web' middleware pour sessions
     // =========================================
     Route::middleware(['web', 'auth'])->group(function () {
         
         // ===== AUTHENTIFICATION & UTILISATEUR =====
         Route::get('/user', fn(Request $request) => $request->user())->name('user');
 
-        // ✅ Route pour obtenir toutes les permissions ET rôles de l'utilisateur
         Route::get('/user/permissions', function (Request $request) {
             $user = $request->user();
             
@@ -70,13 +53,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             ]);
         })->name('user.permissions');
 
-        // ===== MENU ELECTRON (Routes principales) =====
+        // ===== MENU ELECTRON =====
         Route::prefix('menu')->name('menu.')->group(function () {
-            // ✅ Route principale pour récupérer les permissions du menu
             Route::get('permissions', [MenuPermissionController::class, 'index'])
                 ->name('permissions');
-            
-            // ✅ Route pour vérifier une permission spécifique
             Route::post('check-permission', [MenuPermissionController::class, 'check'])
                 ->name('check-permission');
         });
@@ -95,19 +75,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         // ===== INVENTORY & ADJUSTMENTS =====
         Route::prefix('inventory')->name('inventory.')->group(function () {
-            // Recherche de produits (avec filtres avancés)
             Route::get('products/search', [InventoryAdjustmentController::class, 'searchProducts'])
                 ->name('products.search');
-            
-            // Détails d'un produit
             Route::get('products/{product}', [InventoryAdjustmentController::class, 'getProductDetails'])
                 ->name('products.details');
-            
-            // Liste des catégories pour filtrage
             Route::get('categories', [InventoryAdjustmentController::class, 'getCategories'])
                 ->name('categories');
-            
-            // Statistiques des ajustements
             Route::get('adjustments/stats', [InventoryAdjustmentController::class, 'getStats'])
                 ->name('adjustments.stats');
         });
@@ -127,44 +100,29 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             });
         });
 
-        // ===== RECEIVABLES (CRÉANCES) =====
+        // ===== RECEIVABLES =====
         Route::prefix('receivables')->name('receivables.')->group(function () {
-            // Statistiques globales
             Route::get('stats', [ReceivableController::class, 'getStats'])->name('stats');
             Route::get('dashboard', [ReceivableController::class, 'getDashboardData'])->name('dashboard');
-            
-            // Recherche et filtres
             Route::get('search', [ReceivableController::class, 'search'])->name('search');
             Route::get('filter', [ReceivableController::class, 'filter'])->name('filter');
-            
-            // Créances à échoir bientôt
             Route::get('due-soon', [ReceivableController::class, 'getDueSoon'])->name('due-soon');
             Route::get('overdue', [ReceivableController::class, 'getOverdue'])->name('overdue');
-            
-            // Par client
             Route::get('by-customer/{customer}', [ReceivableController::class, 'getByCustomer'])->name('by-customer');
-            
-            // Notifications et rappels
             Route::get('{receivable}/reminder-history', [ReceivableController::class, 'getReminderHistory'])->name('reminder-history');
             Route::post('{receivable}/send-reminder', [ReceivableController::class, 'sendReminder'])->name('send-reminder');
             Route::post('bulk-reminders', [ReceivableController::class, 'sendBulkReminders'])->name('bulk-reminders');
-            
-            // Gestion des paiements
             Route::get('{receivable}/payments', [ReceivableController::class, 'getPayments'])->name('payments');
             Route::post('{receivable}/payments', [ReceivableController::class, 'storePayment'])->name('store-payment');
             Route::delete('payments/{payment}', [ReceivableController::class, 'deletePayment'])->name('delete-payment');
-            
-            // Actions en masse
             Route::post('bulk-cancel', [ReceivableController::class, 'bulkCancel'])->name('bulk-cancel');
             Route::post('bulk-export', [ReceivableController::class, 'bulkExport'])->name('bulk-export');
-            
-            // Rapports
             Route::get('reports/aging', [ReceivableReportController::class, 'aging'])->name('reports.aging');
             Route::get('reports/by-customer', [ReceivableReportController::class, 'byCustomer'])->name('reports.by-customer');
             Route::get('reports/payments', [ReceivableReportController::class, 'payments'])->name('reports.payments');
         });
 
-        // ===== CUSTOMERS & INTERACTIONS =====
+        // ===== CUSTOMERS =====
         Route::prefix('customers')->name('customers.')->group(function () {
             Route::get('search', [CustomerController::class, 'searchApi'])->name('search');
             Route::get('quick-stats', [CustomerController::class, 'quickStats'])->name('quick-stats');
@@ -175,22 +133,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('interactions.recent');
         });
         
-        // ===== CUSTOMER GROUPS (API) =====
         Route::apiResource('customer-groups', CustomerGroupController::class);
         
         // ===== EXPENSES =====
         Route::get('expenses/stats', [ExpenseController::class, 'getStats'])->name('expenses.stats');
 
-        // ===== ORDERS =====
-        Route::get('orders/{order}/details', [OrderReturnController::class, 'getOrderDetails'])
+        // ===== ORDERS (WEB) =====
+        Route::get('orders/{order}', [OrderReturnController::class, 'getOrderDetails'])
             ->name('orders.details');
+        
         Route::get('order-returns/statistics', [OrderReturnController::class, 'getReturnStatistics'])
             ->name('order-returns.statistics');
-
-        Route::middleware(['auth'])->group(function () {
-            Route::get('api/orders/{order}', [OrderReturnController::class, 'getOrderDetails'])
-                ->name('api.orders.details');
-        });
 
         // ===== BANKING =====
         Route::prefix('banking')->name('banking.')->group(function () {
@@ -208,18 +161,31 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
         });
         
-    }); // Fin du groupe 'web' + 'auth'
+    });
 
     // =========================================
-    // ROUTES API EXTERNES (mobile apps, third-party)
-    // Utilisent 'auth:sanctum' pour l'authentification par token
+    // ROUTES ELECTRON (Application desktop)
+    // Utilisent 'auth:sanctum' pour tokens API
     // =========================================
-    Route::middleware(['auth:sanctum'])->prefix('external')->name('external.')->group(function () {
+    Route::middleware(['auth:sanctum'])->prefix('electron')->name('electron.')->group(function () {
         
-        // Utilisateur externe authentifié
         Route::get('/user', fn(Request $request) => $request->user())->name('user');
 
-        // ===== MENU PERMISSIONS (pour apps externes) =====
+        Route::get('/user/permissions', function (Request $request) {
+            $user = $request->user();
+            
+            return response()->json([
+                'permissions' => $user->getAllPermissions()->pluck('name')->toArray(),
+                'roles' => $user->getRoleNames()->toArray(),
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email
+                ]
+            ]);
+        })->name('user.permissions');
+
+        // ===== MENU PERMISSIONS (Electron) =====
         Route::prefix('menu')->name('menu.')->group(function () {
             Route::get('permissions', [MenuPermissionController::class, 'index'])
                 ->name('permissions');
@@ -227,13 +193,54 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('check-permission');
         });
 
-        // ===== EXPORTS EXTERNES =====
+        // ===== ORDERS (ELECTRON) =====
+        Route::get('orders/{order}', [OrderReturnController::class, 'getOrderDetails'])
+            ->name('orders.details');
+        
+        Route::get('order-returns/statistics', [OrderReturnController::class, 'getReturnStatistics'])
+            ->name('order-returns.statistics');
+
+        // ===== DASHBOARD (Electron) =====
+        Route::prefix('dashboard')->name('dashboard.')->group(function () {
+            Route::get('stats', [DashboardController::class, 'getQuickStats'])->name('stats');
+            Route::get('chart', [DashboardController::class, 'getSalesChart'])->name('chart');
+        });
+
+        // ===== PRODUCTS (Electron) =====
+        Route::prefix('products')->name('products.')->group(function () {
+            Route::get('search', [ProductController::class, 'searchApi'])->name('search');
+            Route::get('suggestions', [ProductController::class, 'getSuggestionsApi'])->name('suggestions');
+        });
+
+        // ===== EXPORTS (Electron) =====
         Route::prefix('exports')->name('exports.')->group(function () {
             Route::get('/', [ExportController::class, 'index'])->name('index');
             Route::get('/{type}', [ExportController::class, 'export'])->name('export');
             Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
         });
         
-    }); // Fin du groupe 'auth:sanctum' + 'external'
+    });
 
-}); // Fin du groupe 'v1'
+    // =========================================
+    // ROUTES EXTERNES (Mobile apps, tiers)
+    // =========================================
+    Route::middleware(['auth:sanctum'])->prefix('external')->name('external.')->group(function () {
+        
+        Route::get('/user', fn(Request $request) => $request->user())->name('user');
+
+        Route::prefix('menu')->name('menu.')->group(function () {
+            Route::get('permissions', [MenuPermissionController::class, 'index'])
+                ->name('permissions');
+            Route::post('check-permission', [MenuPermissionController::class, 'check'])
+                ->name('check-permission');
+        });
+
+        Route::prefix('exports')->name('exports.')->group(function () {
+            Route::get('/', [ExportController::class, 'index'])->name('index');
+            Route::get('/{type}', [ExportController::class, 'export'])->name('export');
+            Route::post('/bulk', [ExportController::class, 'bulkExport'])->name('bulk');
+        });
+        
+    });
+
+});
