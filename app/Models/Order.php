@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-use App\Enums\OrderStatusEnum;
+use App\Enums\OrderStatusEnum; // Corrected: Use the correct enum for OrderReturnStatus
+use App\Enums\OrderReturnStatusEnum;
 
 class Order extends Model
 {
@@ -69,6 +70,22 @@ class Order extends Model
     }
 
     /**
+     * Alias pour orderItems (pour compatibilité)
+     */
+    public function items(): HasMany
+    {
+        return $this->orderItems();
+    }
+
+    /**
+     * Relation avec les retours de commande
+     */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(OrderReturn::class);
+    }
+
+    /**
      * Relation avec les produits via les orderItems
      */
     public function products(): HasManyThrough
@@ -100,6 +117,25 @@ class Order extends Model
     }
 
     /**
+     * Vérifie si la commande peut être retournée
+     */
+    public function canBeReturned(): bool
+    { 
+        return $this->status === OrderStatusEnum::DELIVERED
+            || $this->status === OrderStatusEnum::SHIPPED; 
+    }
+
+    /**
+     * Vérifie si la commande a des retours en attente
+     */
+    public function hasPendingReturns(): bool
+    {
+        return $this->returns()
+            ->where('status', OrderReturnStatusEnum::PENDING)
+            ->exists();
+    }
+
+    /**
      * Scope pour les commandes actives
      */
     public function scopeActive($query)
@@ -121,5 +157,16 @@ class Order extends Model
     public function scopeByStatus($query, OrderStatusEnum $status)
     {
         return $query->where('status', $status);
+    }
+
+    /**
+     * Scope pour les commandes éligibles aux retours
+     */
+    public function scopeRetournable($query)
+    {
+        return $query->whereIn('status', [
+            OrderStatusEnum::DELIVERED,
+            OrderStatusEnum::SHIPPED
+        ]);
     }
 }

@@ -194,7 +194,7 @@ class OrderReturnController extends Controller
         $returns = $query->latest()->paginate(15);
         $stats = $this->calculateGlobalStats();
 
-        return view('orders-returns.index_all', compact('returns', 'stats'));
+        return view('orders-returns.index', compact('returns', 'stats'));
     }
 
     /**

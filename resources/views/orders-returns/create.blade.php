@@ -1,243 +1,288 @@
 @extends('layouts.app')
 
-@section('title', 'Créer un Retour de Commande')
-
 @section('content')
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h1 class="h3 mb-0">
-                    <i class="fas fa-plus me-2"></i>Créer un Retour de Commande
-                </h1>
-                <a href="{{ route('order-returns.index') }}" class="btn btn-outline-secondary">
-                    <i class="fas fa-arrow-left me-1"></i>Retour à la liste
-                </a>
-            </div>
-
-            @if($errors->any())
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    <i class="fas fa-exclamation-triangle me-2"></i>
-                    <strong>Erreurs de validation :</strong>
-                    <ul class="mb-0 mt-2">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            @endif
-
-            <div class="row">
-                <div class="col-md-8">
-                    <div class="card">
-                        <div class="card-body">
-                            <form method="POST" action="{{ route('orders-returns.store') }}" id="returnForm">
-                                @csrf
-                                
-                                <!-- Order Selection -->
-                                <div class="mb-4">
-                                    <label for="order_id" class="form-label">Sélectionner une commande *</label>
-                                    <div class="input-group">
-                                        <select name="order_id" id="order_id" class="form-select" required>
-                                            <option value="">-- Choisir une commande --</option>
-                                            @if(isset($order) && $order)
-                                                <option value="{{ $order->id }}" selected>
-                                                    Commande #{{ $order->id }} - {{ $order->created_at->format('d/m/Y') }}
-                                                </option>
-                                            @elseif(isset($orders) && $orders->count() > 0)
-                                                @foreach($orders as $order)
-                                                    <option value="{{ $order->id }}">
-                                                        Commande #{{ $order->id }} - {{ $order->created_at->format('d/m/Y') }} 
-                                                        ({{ $order->customer->name ?? 'N/A' }})
-                                                    </option>
-                                                @endforeach
-                                            @endif
-                                        </select>
-                                        <button type="button" class="btn btn-outline-secondary" id="loadOrderBtn">
-                                            <i class="fas fa-search"></i> Charger
-                                        </button>
-                                    </div>
-                                    <small class="form-text text-muted">
-                                        Sélectionnez la commande pour laquelle vous souhaitez créer un retour.
-                                    </small>
-                                </div>
-
-                                <!-- Order Details (Hidden initially) -->
-                                <div id="orderDetails" style="display: none;">
-                                    <div class="card bg-light mb-4">
-                                        <div class="card-header">
-                                            <h5 class="mb-0">Détails de la commande</h5>
-                                        </div>
-                                        <div class="card-body">
-                                            <div class="row">
-                                                <div class="col-md-6">
-                                                    <p><strong>Numéro de commande :</strong> <span id="orderNumber"></span></p>
-                                                    <p><strong>Date :</strong> <span id="orderDate"></span></p>
-                                                </div>
-                                                <div class="col-md-6">
-                                                    <p><strong>Total :</strong> <span id="orderTotal"></span></p>
-                                                    <p><strong>Statut :</strong> <span id="orderStatus"></span></p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Items to Return -->
-                                    <div class="mb-4">
-                                        <label class="form-label">Articles à retourner *</label>
-                                        <div id="orderItems">
-                                            <!-- Items will be loaded here via AJAX -->
-                                        </div>
-                                    </div>
-
-                                    <!-- Notes -->
-                                    <div class="mb-4">
-                                        <label for="notes" class="form-label">Notes additionnelles</label>
-                                        <textarea name="notes" id="notes" class="form-control" rows="3" 
-                                                  placeholder="Ajoutez des notes ou commentaires sur ce retour...">{{ old('notes') }}</textarea>
-                                    </div>
-
-                                    <div class="d-flex justify-content-end">
-                                        <button type="button" class="btn btn-secondary me-2" onclick="window.history.back()">
-                                            Annuler
-                                        </button>
-                                        <button type="submit" class="btn btn-primary">
-                                            <i class="fas fa-save me-1"></i>Créer le retour
-                                        </button>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-4">
-                    <div class="card">
-                        <div class="card-header">
-                            <h5 class="mb-0">
-                                <i class="fas fa-info-circle me-2"></i>Informations
-                            </h5>
-                        </div>
-                        <div class="card-body">
-                            <h6 class="text-muted">Processus de retour :</h6>
-                            <ol class="small">
-                                <li>Sélectionnez une commande</li>
-                                <li>Choisissez les articles à retourner</li>
-                                <li>Spécifiez les quantités et raisons</li>
-                                <li>Le retour sera en attente d'approbation</li>
-                                <li>Une fois approuvé, le stock sera automatiquement restauré</li>
-                            </ol>
-
-                            <hr>
-
-                            <h6 class="text-muted">Notes importantes :</h6>
-                            <ul class="small">
-                                <li>Vous ne pouvez retourner plus que la quantité achetée</li>
-                                <li>Les retours nécessitent une approbation</li>
-                                <li>Le stock est restauré uniquement après approbation</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<div class="container mx-auto py-6 px-4">
+    {{-- En-tête --}}
+    <div class="mb-6">
+        <div class="flex items-center mb-2">
+            <a href="{{ route('orders-returns.index') }}" class="text-gray-600 hover:text-gray-900 mr-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
+            </a>
+            <h1 class="text-3xl font-bold text-gray-800">Créer un Retour de Commande</h1>
         </div>
+        <p class="text-gray-600">Enregistrez un retour de produit pour une commande existante</p>
+    </div>
+
+    {{-- Messages d'erreur --}}
+    @if($errors->any())
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mb-4">
+            <ul class="list-disc list-inside">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- Formulaire --}}
+    <div class="bg-white rounded-lg shadow-sm p-6">
+        <form action="{{ route('orders-returns.store') }}" method="POST" id="returnForm">
+            @csrf
+
+            {{-- Sélection de la commande --}}
+            <div class="mb-6">
+                <label for="order_id" class="block text-sm font-medium text-gray-700 mb-2">
+                    Commande <span class="text-red-500">*</span>
+                </label>
+                <select name="order_id" 
+                        id="order_id" 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        required>
+                    <option value="">-- Sélectionnez une commande --</option>
+                    @if(isset($order))
+                        <option value="{{ $order->id }}" selected>
+                            Commande #{{ $order->id }} - {{ $order->customer->name ?? 'N/A' }}
+                        </option>
+                    @endif
+                </select>
+                <p class="text-sm text-gray-500 mt-1">Sélectionnez la commande pour laquelle créer un retour</p>
+            </div>
+
+            {{-- Détails de la commande (chargé dynamiquement) --}}
+            <div id="orderDetails" class="hidden mb-6">
+                <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                    <h3 class="text-lg font-semibold mb-2">Détails de la commande</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <span class="text-sm text-gray-600">Client:</span>
+                            <p class="font-medium" id="customerName">-</p>
+                        </div>
+                        <div>
+                            <span class="text-sm text-gray-600">Date:</span>
+                            <p class="font-medium" id="orderDate">-</p>
+                        </div>
+                        <div>
+                            <span class="text-sm text-gray-600">Total:</span>
+                            <p class="font-medium" id="orderTotal">-</p>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Produits de la commande --}}
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-3">Produits à retourner</h3>
+                    <div id="productsContainer" class="space-y-3">
+                        <!-- Les produits seront ajoutés ici dynamiquement -->
+                    </div>
+                </div>
+            </div>
+
+            {{-- Notes --}}
+            <div class="mb-6">
+                <label for="notes" class="block text-sm font-medium text-gray-700 mb-2">
+                    Notes / Commentaires
+                </label>
+                <textarea name="notes" 
+                          id="notes" 
+                          rows="4"
+                          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="Ajoutez des notes supplémentaires sur ce retour...">{{ old('notes') }}</textarea>
+            </div>
+
+            {{-- Boutons --}}
+            <div class="flex justify-end space-x-3">
+                <a href="{{ route('orders-returns.index') }}" 
+                   class="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors">
+                    Annuler
+                </a>
+                <button type="submit" 
+                        id="submitBtn"
+                        class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled>
+                    Créer le retour
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
+@push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const orderSelect = document.getElementById('order_id');
-    const loadOrderBtn = document.getElementById('loadOrderBtn');
     const orderDetails = document.getElementById('orderDetails');
-    const orderItems = document.getElementById('orderItems');
+    const productsContainer = document.getElementById('productsContainer');
+    const submitBtn = document.getElementById('submitBtn');
+    const customerName = document.getElementById('customerName');
+    const orderDate = document.getElementById('orderDate');
+    const orderTotal = document.getElementById('orderTotal');
 
-    // Load order details when order is selected
-    function loadOrderDetails() {
-        const orderId = orderSelect.value;
+    // Si une commande est pré-sélectionnée
+    @if(isset($order))
+        loadOrderProducts(@json($order));
+    @endif
+
+    orderSelect.addEventListener('change', function() {
+        const orderId = this.value;
+        
         if (!orderId) {
-            orderDetails.style.display = 'none';
+            orderDetails.classList.add('hidden');
+            submitBtn.disabled = true;
             return;
         }
 
-        // Show loading state
-        loadOrderBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Chargement...';
-        loadOrderBtn.disabled = true;
-
-        fetch(`{{ url('api/orders') }}/${orderId}/details`)
-            .then(response => response.json())
-            .then(data => {
-                // Populate order details
-                document.getElementById('orderNumber').textContent = '#' + data.id;
-                document.getElementById('orderDate').textContent = new Date(data.created_at).toLocaleDateString('fr-FR');
-                document.getElementById('orderTotal').textContent = data.total_price + ' €';
-                document.getElementById('orderStatus').textContent = data.status;
-
-                // Populate items
-                orderItems.innerHTML = '';
-                data.items.forEach((item, index) => {
-                    const itemHtml = `
-                        <div class="card mb-3">
-                            <div class="card-body">
-                                <div class="row align-items-center">
-                                    <div class="col-md-4">
-                                        <strong>${item.product.name}</strong>
-                                        <br><small class="text-muted">Prix: ${item.price}€</small>
-                                    </div>
-                                    <div class="col-md-2">
-                                        <span class="badge bg-info">Acheté: ${item.quantity}</span>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label small">Quantité à retourner</label>
-                                        <input type="number" name="items[${index}][quantity_returned]" 
-                                               class="form-control form-control-sm" 
-                                               min="1" max="${item.quantity}" placeholder="0">
-                                        <input type="hidden" name="items[${index}][product_id]" value="${item.product_id}">
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label small">Raison</label>
-                                        <select name="items[${index}][reason]" class="form-select form-select-sm">
-                                            <option value="">-- Choisir --</option>
-                                            <option value="defective">Défectueux</option>
-                                            <option value="wrong_item">Mauvais article</option>
-                                            <option value="customer_change_mind">Changement d'avis</option>
-                                            <option value="damaged">Endommagé</option>
-                                            <option value="other">Autre</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                    orderItems.innerHTML += itemHtml;
-                });
-
-                orderDetails.style.display = 'block';
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Erreur lors du chargement des détails de la commande.');
-            })
-            .finally(() => {
-                loadOrderBtn.innerHTML = '<i class="fas fa-search"></i> Charger';
-                loadOrderBtn.disabled = false;
-            });
-    }
-
-    // Event listeners
-    loadOrderBtn.addEventListener('click', loadOrderDetails);
-    orderSelect.addEventListener('change', function() {
-        if (this.value) {
-            loadOrderDetails();
-        } else {
-            orderDetails.style.display = 'none';
-        }
+        // Simuler le chargement des détails de la commande
+        // Dans un cas réel, vous feriez un appel AJAX ici
+        loadOrderDetails(orderId);
     });
 
-    // Load order details if order is pre-selected
-    if (orderSelect.value) {
-        loadOrderDetails();
+    function loadOrderDetails(orderId) {
+        // Afficher un loader
+        productsContainer.innerHTML = '<div class="text-center py-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div><p class="text-gray-600 mt-2">Chargement...</p></div>';
+        orderDetails.classList.remove('hidden');
+
+        // Appel AJAX pour récupérer les détails de la commande
+        fetch(`/api/orders/${orderId}`, {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Erreur lors du chargement de la commande');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                loadOrderProducts(data.data);
+            } else {
+                throw new Error(data.message || 'Erreur inconnue');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            productsContainer.innerHTML = `
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                    <p class="font-medium">Erreur de chargement</p>
+                    <p class="text-sm">Impossible de charger les détails de la commande. Veuillez réessayer.</p>
+                </div>
+            `;
+            submitBtn.disabled = true;
+        });
+    }
+
+    function loadOrderProducts(order) {
+        // Afficher les informations de la commande
+        customerName.textContent = order.customer?.name || 'N/A';
+        orderDate.textContent = new Date(order.created_at).toLocaleDateString('fr-FR');
+        orderTotal.textContent = new Intl.NumberFormat('fr-FR').format(order.total_price || 0) + ' FCFA';
+
+        // Afficher les produits
+        productsContainer.innerHTML = '';
+        
+        if (!order.items || order.items.length === 0) {
+            productsContainer.innerHTML = `
+                <div class="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
+                    Aucun produit disponible dans cette commande.
+                </div>
+            `;
+            submitBtn.disabled = true;
+            return;
+        }
+
+        order.items.forEach((item, index) => {
+            const productHtml = `
+                <div class="border border-gray-200 rounded-lg p-4 product-item">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center space-x-3">
+                            <input type="checkbox" 
+                                   name="items[${index}][selected]" 
+                                   id="product_${item.product_id}"
+                                   class="product-checkbox w-5 h-5 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                                   data-product-id="${item.product_id}">
+                            <label for="product_${item.product_id}" class="font-medium text-gray-900 cursor-pointer">
+                                ${item.product.name}
+                            </label>
+                        </div>
+                        <span class="text-sm text-gray-600">Commandé: ${item.quantity}</span>
+                    </div>
+                    
+                    <div class="product-fields hidden pl-8 space-y-3">
+                        <input type="hidden" name="items[${index}][product_id]" value="${item.product_id}">
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">
+                                    Quantité à retourner <span class="text-red-500">*</span>
+                                </label>
+                                <input type="number" 
+                                       name="items[${index}][quantity_returned]" 
+                                       min="1" 
+                                       max="${item.quantity}"
+                                       class="quantity-input w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                                       placeholder="Quantité">
+                                <p class="text-xs text-gray-500 mt-1">Maximum: ${item.quantity}</p>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">
+                                    Raison <span class="text-red-500">*</span>
+                                </label>
+                                <select name="items[${index}][reason]" 
+                                        class="reason-select w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                    <option value="">-- Sélectionnez --</option>
+                                    <option value="defective">Défectueux</option>
+                                    <option value="wrong_item">Mauvais article</option>
+                                    <option value="damaged">Endommagé</option>
+                                    <option value="customer_change_mind">Changement d'avis</option>
+                                    <option value="other">Autre</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            productsContainer.insertAdjacentHTML('beforeend', productHtml);
+        });
+
+        // Gérer les événements des checkboxes
+        document.querySelectorAll('.product-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const productItem = this.closest('.product-item');
+                const fields = productItem.querySelector('.product-fields');
+                const quantityInput = fields.querySelector('.quantity-input');
+                const reasonSelect = fields.querySelector('.reason-select');
+                
+                if (this.checked) {
+                    fields.classList.remove('hidden');
+                    quantityInput.required = true;
+                    reasonSelect.required = true;
+                } else {
+                    fields.classList.add('hidden');
+                    quantityInput.required = false;
+                    reasonSelect.required = false;
+                    quantityInput.value = '';
+                    reasonSelect.value = '';
+                }
+                
+                updateSubmitButton();
+            });
+        });
+
+        orderDetails.classList.remove('hidden');
+        updateSubmitButton();
+    }
+
+    function updateSubmitButton() {
+        const anyChecked = document.querySelectorAll('.product-checkbox:checked').length > 0;
+        submitBtn.disabled = !anyChecked;
     }
 });
 </script>
+@endpush
 @endsection

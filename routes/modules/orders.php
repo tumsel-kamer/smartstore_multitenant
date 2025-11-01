@@ -83,89 +83,92 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('permission:supprimer-commandes');
     
     // ============================================
-    // GLOBAL ORDER RETURNS ROUTES
+    // GLOBAL ORDER RETURNS ROUTES (orders-returns)
     // ============================================
     Route::prefix('orders-returns')->name('orders-returns.')->group(function () {
-        Route::get('/', [OrderReturnController::class, 'indexAll'])
-            ->middleware('can:voir-commandes')
-            ->name('index');
-
+        // Routes spécifiques AVANT les routes paramétrées
         Route::get('/create', [OrderReturnController::class, 'createGlobal'])
-            ->middleware('can:creer-commandes')
-            ->name('create-global');
+            ->middleware('can:creer-retours')
+            ->name('create');
         
-        Route::post('/', [OrderReturnController::class, 'storeGlobal'])
-           ->middleware('can:creer-commandes')
-           ->name('store-global');
-
         Route::get('/pending', [OrderReturnController::class, 'showGlobalPending'])
-            ->middleware('can:voir-commandes')
+            ->middleware('can:voir-retours')
             ->name('pending');
 
         Route::get('/reports', [OrderReturnController::class, 'reports'])
             ->middleware('can:voir-rapports')
             ->name('reports');
         
+        // Liste principale
+        Route::get('/', [OrderReturnController::class, 'indexAll'])
+            ->middleware('can:voir-retours')
+            ->name('index');
+
+        // Créer (POST)
+        Route::post('/', [OrderReturnController::class, 'storeGlobal'])
+        ->middleware('can:creer-retours')
+        ->name('store');
+        
+        // Actions spécifiques
+        Route::post('/bulk-action', [OrderReturnController::class, 'bulkAction'])
+            ->middleware('can:modifier-retours')
+            ->name('bulk-action');
+        
+        // Routes avec paramètre {return}
         Route::get('/{return}', [OrderReturnController::class, 'showGlobal'])
-            ->middleware('can:voir-commandes')
+            ->middleware('can:voir-retours')
             ->name('show');
         
         Route::patch('/{return}/status', [OrderReturnController::class, 'updateStatusGlobal'])
-            ->middleware('can:modifier-commandes')->name('updateStatus');
+            ->middleware('can:modifier-retours')
+            ->name('updateStatus');  
         
-        Route::post('/bulk-action', [OrderReturnController::class, 'bulkAction'])
-            ->middleware('can:modifier-commandes')->name('bulk-action');
+        Route::get('/{orderReturn}/edit', [OrderReturnController::class, 'edit'])
+            ->middleware('can:modifier-retours')
+            ->name('edit');
+        
+        Route::put('/{orderReturn}', [OrderReturnController::class, 'update'])
+            ->middleware('can:modifier-retours')
+            ->name('update');
+        
+        Route::patch('/{orderReturn}', [OrderReturnController::class, 'update'])
+            ->middleware('can:modifier-retours');
+        
+        Route::post('/{orderReturn}/process', [OrderReturnController::class, 'processApproval'])
+            ->middleware('can:modifier-retours')
+            ->name('process');
+        
+        Route::post('/{orderReturn}/cancel', [OrderReturnController::class, 'cancel'])
+            ->middleware('can:modifier-retours')
+            ->name('cancel');
+        
+        Route::delete('/{orderReturn}', [OrderReturnController::class, 'destroy'])
+            ->middleware('can:supprimer-retours')
+            ->name('destroy');
     });
 
     // ============================================
-    // BACKWARD COMPATIBILITY - Fix missing route
+    // BACKWARD COMPATIBILITY
     // ============================================
-    Route::get('order-returns', [OrderReturnController::class, 'indexAll'])
-        ->name('order-returns.index')
-        ->middleware('permission:voir-commandes');
+    Route::get('order-returns', function () {
+        return redirect()->route('orders-returns.index');
+    })->name('order-returns.index');
 
     // ============================================
-    // ORDER-SPECIFIC RETURNS ROUTES
+    // ORDER-SPECIFIC RETURNS ROUTES (optionnel)
+    // Ces routes permettent d'accéder aux retours d'une commande spécifique
     // ============================================
     Route::prefix('orders/{order}/returns')->name('orders.returns.')->group(function () {
-        Route::get('/', [OrderReturnController::class, 'index'])
+        Route::get('/', [OrderReturnController::class, 'indexForOrder'])
             ->name('index')
-            ->middleware('permission:voir-commandes');
+            ->middleware('permission:voir-retours');
         
-        Route::get('/create', [OrderReturnController::class, 'create'])
+        Route::get('/create', [OrderReturnController::class, 'createForOrder'])
             ->name('create')
-            ->middleware('permission:creer-commandes');
+            ->middleware('permission:creer-retours');
         
-        Route::post('/', [OrderReturnController::class, 'store'])
+        Route::post('/', [OrderReturnController::class, 'storeForOrder'])
             ->name('store')
-            ->middleware('permission:creer-commandes');
-        
-        Route::get('/pending', [OrderReturnController::class, 'pending'])
-            ->name('pending')
-            ->middleware('permission:voir-commandes');
-        
-        Route::get('/{return}', [OrderReturnController::class, 'show'])
-            ->name('show')
-            ->middleware('permission:voir-commandes');
-        
-        Route::get('/{return}/edit', [OrderReturnController::class, 'edit'])
-            ->name('edit')
-            ->middleware('permission:modifier-commandes');
-        
-        Route::patch('/{return}', [OrderReturnController::class, 'update'])
-            ->name('update')
-            ->middleware('permission:modifier-commandes');
-        
-        Route::patch('/{return}/status', [OrderReturnController::class, 'updateStatus'])
-            ->name('updateStatus')
-            ->middleware('permission:modifier-commandes');
-        
-        Route::delete('/{return}', [OrderReturnController::class, 'destroy'])
-            ->name('destroy')
-            ->middleware('permission:supprimer-commandes');
-        
-        Route::post('/bulk-action', [OrderReturnController::class, 'bulkAction'])
-            ->name('bulk-action')
-            ->middleware('permission:modifier-commandes');
+            ->middleware('permission:creer-retours');
     });
 });

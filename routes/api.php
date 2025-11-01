@@ -187,6 +187,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('order-returns/statistics', [OrderReturnController::class, 'getReturnStatistics'])
             ->name('order-returns.statistics');
 
+        Route::middleware(['auth'])->group(function () {
+            Route::get('api/orders/{order}', [OrderReturnController::class, 'getOrderDetails'])
+                ->name('api.orders.details');
+        });
+
         // ===== BANKING =====
         Route::prefix('banking')->name('banking.')->group(function () {
             Route::apiResource('accounts', BankAccountApiController::class);
