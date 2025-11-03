@@ -78,10 +78,10 @@
             countLabel="transactions"
         >
             <small class="text-muted d-block mt-1">
-                Moyenne: {{ number_format($stats['sales']['average_sale'] ?? 0, 2) }} MAD/vente
+                Moyenne: {{ number_format($stats['sales']['average_sale'] ?? 0, 2) }} FCFA/vente
             </small>
             <small class="text-info d-block">
-                Aujourd'hui: {{ number_format($stats['sales']['today_amount'] ?? 0, 2) }} MAD 
+                Aujourd'hui: {{ number_format($stats['sales']['today_amount'] ?? 0, 2) }} FCFA 
                 ({{ $stats['sales']['today_transactions'] }} ventes)
             </small>
         </x-report-stat-card>
@@ -95,10 +95,10 @@
             countLabel="dépenses"
         >
             <small class="text-muted d-block mt-1">
-                Moyenne: {{ number_format($stats['expenses']['average_expense'] ?? 0, 2) }} MAD/dépense
+                Moyenne: {{ number_format($stats['expenses']['average_expense'] ?? 0, 2) }} FCFA/dépense
             </small>
             <small class="text-danger d-block">
-                Aujourd'hui: {{ number_format($stats['expenses']['today_amount'] ?? 0, 2) }} MAD
+                Aujourd'hui: {{ number_format($stats['expenses']['today_amount'] ?? 0, 2) }} FCFA
             </small>
         </x-report-stat-card>
 
@@ -133,10 +133,10 @@
             countLabel="versements"
         >
             <small class="text-muted d-block mt-1">
-                Confirmés: {{ number_format($stats['banking']['confirmed_deposits'] ?? 0, 2) }} MAD
+                Confirmés: {{ number_format($stats['banking']['confirmed_deposits'] ?? 0, 2) }} FCFA
             </small>
             <small class="text-warning d-block">
-                En attente: {{ number_format($stats['banking']['pending_deposits'] ?? 0, 2) }} MAD
+                En attente: {{ number_format($stats['banking']['pending_deposits'] ?? 0, 2) }} FCFA
             </small>
         </x-report-stat-card>
     </div>
@@ -233,7 +233,7 @@
                                                     {{ $sale->created_at->diffForHumans() }}
                                                 </div>
                                             </div>
-                                            <span class="badge bg-success">{{ number_format($sale->total_amount, 2) }} MAD</span>
+                                            <span class="badge bg-success">{{ number_format($sale->total_amount, 2) }} FCFA</span>
                                         </div>
                                     </div>
                                 </div>
@@ -277,7 +277,7 @@
                                                     {{ \Carbon\Carbon::parse($expense->expense_date)->format('d/m/Y') }}
                                                 </div>
                                             </div>
-                                            <span class="badge bg-danger">{{ number_format($expense->amount, 2) }} MAD</span>
+                                            <span class="badge bg-danger">{{ number_format($expense->amount, 2) }} FCFA</span>
                                         </div>
                                     </div>
                                 </div>

@@ -80,10 +80,10 @@
 <?php endif; ?>
 <?php $component->withAttributes(['title' => 'Ventes','color' => 'primary','icon' => 'fa-shopping-cart','amount' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute($stats['sales']['total_amount'] ?? 0),'count' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute($stats['sales']['total_transactions'] ?? 0),'countLabel' => 'transactions']); ?>
             <small class="text-muted d-block mt-1">
-                Moyenne: <?php echo e(number_format($stats['sales']['average_sale'] ?? 0, 2)); ?> MAD/vente
+                Moyenne: <?php echo e(number_format($stats['sales']['average_sale'] ?? 0, 2)); ?> FCFA/vente
             </small>
             <small class="text-info d-block">
-                Aujourd'hui: <?php echo e(number_format($stats['sales']['today_amount'] ?? 0, 2)); ?> MAD 
+                Aujourd'hui: <?php echo e(number_format($stats['sales']['today_amount'] ?? 0, 2)); ?> FCFA 
                 (<?php echo e($stats['sales']['today_transactions']); ?> ventes)
             </small>
          <?php echo $__env->renderComponent(); ?>
@@ -108,10 +108,10 @@
 <?php endif; ?>
 <?php $component->withAttributes(['title' => 'Dépenses','color' => 'danger','icon' => 'fa-receipt','amount' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute($stats['expenses']['total_amount']),'count' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute($stats['expenses']['total_transactions']),'countLabel' => 'dépenses']); ?>
             <small class="text-muted d-block mt-1">
-                Moyenne: <?php echo e(number_format($stats['expenses']['average_expense'] ?? 0, 2)); ?> MAD/dépense
+                Moyenne: <?php echo e(number_format($stats['expenses']['average_expense'] ?? 0, 2)); ?> FCFA/dépense
             </small>
             <small class="text-danger d-block">
-                Aujourd'hui: <?php echo e(number_format($stats['expenses']['today_amount'] ?? 0, 2)); ?> MAD
+                Aujourd'hui: <?php echo e(number_format($stats['expenses']['today_amount'] ?? 0, 2)); ?> FCFA
             </small>
          <?php echo $__env->renderComponent(); ?>
 <?php endif; ?>
@@ -168,10 +168,10 @@
 <?php endif; ?>
 <?php $component->withAttributes(['title' => 'Versements Bancaires','color' => 'info','icon' => 'fa-university','amount' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute($stats['banking']['total_deposits']),'count' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute($stats['banking']['total_deposit_transactions']),'countLabel' => 'versements']); ?>
             <small class="text-muted d-block mt-1">
-                Confirmés: <?php echo e(number_format($stats['banking']['confirmed_deposits'] ?? 0, 2)); ?> MAD
+                Confirmés: <?php echo e(number_format($stats['banking']['confirmed_deposits'] ?? 0, 2)); ?> FCFA
             </small>
             <small class="text-warning d-block">
-                En attente: <?php echo e(number_format($stats['banking']['pending_deposits'] ?? 0, 2)); ?> MAD
+                En attente: <?php echo e(number_format($stats['banking']['pending_deposits'] ?? 0, 2)); ?> FCFA
             </small>
          <?php echo $__env->renderComponent(); ?>
 <?php endif; ?>
@@ -281,7 +281,7 @@
 
                                                 </div>
                                             </div>
-                                            <span class="badge bg-success"><?php echo e(number_format($sale->total_amount, 2)); ?> MAD</span>
+                                            <span class="badge bg-success"><?php echo e(number_format($sale->total_amount, 2)); ?> FCFA</span>
                                         </div>
                                     </div>
                                 </div>
@@ -328,7 +328,7 @@
 
                                                 </div>
                                             </div>
-                                            <span class="badge bg-danger"><?php echo e(number_format($expense->amount, 2)); ?> MAD</span>
+                                            <span class="badge bg-danger"><?php echo e(number_format($expense->amount, 2)); ?> FCFA</span>
                                         </div>
                                     </div>
                                 </div>
