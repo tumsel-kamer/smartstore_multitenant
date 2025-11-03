@@ -21,20 +21,20 @@
                 </a>
             </div>
 
-    <!-- Success/Error Messages -->
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
+            <!-- Success/Error Messages -->
+            @if(session('success'))
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            @endif
 
-    @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
+            @if(session('error'))
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            @endif
 
             <!-- Categories Table -->
             <div class="card shadow">
@@ -79,7 +79,7 @@
                                             </td>
                                             <td>
                                                 <small class="text-muted">
-                                                    {{ Str::limit($child->description, 40) ?: '-' }}
+                                                    {{ Str::limit($category->description, 40) ?: '-' }}
                                                 </small>
                                             </td>
                                             <td class="text-center">
@@ -90,34 +90,23 @@
                                                 @endif
                                             </td>
                                             <td class="text-center">
-                                                <span class="badge bg-primary" title="Produits directs: {{ $category->direct_products_count }} | Total avec sous-catégories: {{ $category->total_products_count }}">
-                                                    {{ $category->total_products_count }}
+                                                <span class="badge bg-primary" title="Produits directs: {{ $category->direct_products_count ?? $category->products->count() }} | Total avec sous-catégories: {{ $category->total_products_count ?? $category->products->count() }}">
+                                                    {{ $category->total_products_count ?? $category->products->count() }}
                                                 </span>
                                             </td>
                                             <td class="text-center">
-                                                <span class="badge bg-primary">{{ $child->products->count() }}</span>
-                                            </td>
-                                            <td class="text-center">
-                                                <span class="badge bg-dark">{{ $child->products->count() }}</span>
-                                            </td>
-                                            <td class="text-center">
-                                                <small class="text-muted">
-                                                    {{ $child->created_at->format('d/m/Y') }}
-                                                </small>
-                                            </td>
-                                            <td class="text-center">
                                                 <div class="btn-group btn-group-sm" role="group">
-                                                    <a href="{{ route('categories.show', $child) }}" 
+                                                    <a href="{{ route('categories.show', $category) }}" 
                                                        class="btn btn-outline-info"
                                                        title="Voir">
                                                         <i class="fas fa-eye"></i>
                                                     </a>
-                                                    <a href="{{ route('categories.edit', $child) }}" 
+                                                    <a href="{{ route('categories.edit', $category) }}" 
                                                        class="btn btn-outline-warning"
                                                        title="Modifier">
                                                         <i class="fas fa-edit"></i>
                                                     </a>
-                                                    @if($category->products_count == 0 && $category->children->count() == 0)
+                                                    @if($category->products->count() == 0 && $category->children->count() == 0)
                                                         <form action="{{ route('categories.destroy', $category) }}" 
                                                               method="POST" 
                                                               class="d-inline"
@@ -202,56 +191,56 @@
                                             </tr>
                                         @endforeach
                                     @endforeach
-                                @endif
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                                </tbody>
+                            </table>
+                        </div>
 
-                <!-- Légende -->
-                <div class="card bg-light mt-3">
-                    <div class="card-body">
-                        <h6 class="card-title mb-3">
-                            <i class="fas fa-info-circle me-2"></i>Légende
-                        </h6>
-                        <div class="row">
-                            <div class="col-md-6">
-                                <ul class="list-unstyled mb-0">
-                                    <li class="mb-2">
-                                        <i class="fas fa-folder text-warning me-2"></i>
-                                        <strong>Catégorie principale</strong> - Catégorie parente (ex: LAPTOP HP)
-                                    </li>
-                                    <li class="mb-2">
-                                        <i class="fas fa-folder-open text-info me-2"></i>
-                                        <strong>Sous-catégorie</strong> - Catégorie enfant (ex: HP ProBook50)
-                                    </li>
-                                </ul>
-                            </div>
-                            <div class="col-md-6">
-                                <ul class="list-unstyled mb-0">
-                                    <li class="mb-2">
-                                        <span class="badge bg-primary">N</span>
-                                        <strong class="ms-2">Produits directs</strong> - Produits directement dans cette catégorie
-                                    </li>
-                                    <li class="mb-2">
-                                        <span class="badge bg-dark">N</span>
-                                        <strong class="ms-2">Total produits</strong> - Inclut les produits des sous-catégories
-                                    </li>
-                                </ul>
+                        <!-- Légende -->
+                        <div class="card bg-light mt-3">
+                            <div class="card-body">
+                                <h6 class="card-title mb-3">
+                                    <i class="fas fa-info-circle me-2"></i>Légende
+                                </h6>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <ul class="list-unstyled mb-0">
+                                            <li class="mb-2">
+                                                <i class="fas fa-folder text-warning me-2"></i>
+                                                <strong>Catégorie principale</strong> - Catégorie parente (ex: LAPTOP HP)
+                                            </li>
+                                            <li class="mb-2">
+                                                <i class="fas fa-folder-open text-info me-2"></i>
+                                                <strong>Sous-catégorie</strong> - Catégorie enfant (ex: HP ProBook50)
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <ul class="list-unstyled mb-0">
+                                            <li class="mb-2">
+                                                <span class="badge bg-primary">N</span>
+                                                <strong class="ms-2">Produits directs</strong> - Produits directement dans cette catégorie
+                                            </li>
+                                            <li class="mb-2">
+                                                <span class="badge bg-dark">N</span>
+                                                <strong class="ms-2">Total produits</strong> - Inclut les produits des sous-catégories
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    @else
+                        <div class="text-center py-5">
+                            <i class="fas fa-tags text-muted" style="font-size: 4rem;"></i>
+                            <p class="text-muted mt-3 mb-4">Aucune catégorie trouvée</p>
+                            <a href="{{ route('categories.create') }}" class="btn btn-primary">
+                                <i class="fas fa-plus me-1"></i>
+                                Créer votre première catégorie
+                            </a>
+                        </div>
+                    @endif
                 </div>
-            @else
-                <div class="text-center py-5">
-                    <i class="fas fa-tags text-muted" style="font-size: 4rem;"></i>
-                    <p class="text-muted mt-3 mb-4">Aucune catégorie trouvée</p>
-                    <a href="{{ route('categories.create') }}" class="btn btn-primary">
-                        <i class="fas fa-plus me-1"></i>
-                        Créer votre première catégorie
-                    </a>
-                </div>
-            @endif
+            </div>
         </div>
     </div>
 </div>
@@ -386,9 +375,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-    
-    // Optional: Expand all/Collapse all functionality
-    // You can add buttons for this if needed
 });
 </script>
 @endpush

@@ -43,6 +43,14 @@ class ReceivableController extends Controller
             $query->where('customer_id', $request->customer_id);
         }
 
+        if ($request->filled('min_amount')) {
+            $query->where('total_amount', '>=', $request->min_amount);
+        }
+
+        if ($request->filled('max_amount')) {
+            $query->where('total_amount', '<=', $request->max_amount);
+        }
+
         if ($request->filled('overdue')) {
             $query->where('status', 'overdue');
         }
@@ -55,18 +63,59 @@ class ReceivableController extends Controller
             $query->dueThisMonth();
         }
 
-        $receivables = $query->paginate(20);
+        // Récupérer les créances paginées
+        $receivables = $query->paginate(20)->withQueryString();
 
-        // Statistiques
-        $stats = [
-            'total' => Receivable::sum('total_amount'),
-            'paid' => Receivable::sum('paid_amount'),
-            'remaining' => Receivable::sum('remaining_amount'),
-            'overdue_count' => Receivable::overdue()->count(),
-            'overdue_amount' => Receivable::overdue()->sum('remaining_amount'),
-        ];
+        // Statistiques GLOBALES (toutes les créances)
+        $pendingAmount = Receivable::where('status', 'pending')->sum('remaining_amount');
+        $overdueAmount = Receivable::where('status', 'overdue')->sum('remaining_amount');
+        $paidAmount = Receivable::where('status', 'paid')->sum('total_amount');
+        $totalReceivables = Receivable::count();
 
-        return view('receivables.index', compact('receivables', 'stats'));
+        // Statistiques FILTRÉES (si des filtres sont appliqués)
+        $filteredTotal = 0;
+        $filteredPaid = 0;
+        $filteredRemaining = 0;
+        $filteredCount = 0;
+
+        if ($request->hasAny(['status', 'customer_id', 'min_amount', 'max_amount'])) {
+            // Recréer la même requête pour les totaux
+            $filteredQuery = Receivable::query();
+            
+            if ($request->filled('status')) {
+                $filteredQuery->where('status', $request->status);
+            }
+            if ($request->filled('customer_id')) {
+                $filteredQuery->where('customer_id', $request->customer_id);
+            }
+            if ($request->filled('min_amount')) {
+                $filteredQuery->where('total_amount', '>=', $request->min_amount);
+            }
+            if ($request->filled('max_amount')) {
+                $filteredQuery->where('total_amount', '<=', $request->max_amount);
+            }
+
+            $filteredTotal = $filteredQuery->sum('total_amount');
+            $filteredPaid = $filteredQuery->sum('paid_amount');
+            $filteredRemaining = $filteredQuery->sum('remaining_amount');
+            $filteredCount = $filteredQuery->count();
+        }
+
+        // Liste des clients pour le filtre
+        $customers = Customer::orderBy('name')->get();
+
+        return view('receivables.index', compact(
+            'receivables',
+            'pendingAmount',
+            'overdueAmount',
+            'paidAmount',
+            'totalReceivables',
+            'filteredTotal',
+            'filteredPaid',
+            'filteredRemaining',
+            'filteredCount',
+            'customers'
+        ));
     }
 
     /**

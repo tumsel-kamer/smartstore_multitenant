@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::prefix('receivables')->name('receivables.')->group(function () { 
+Route::prefix('receivables')->name('receivables.')->middleware(['auth'])->group(function () { 
     
     // ===== RAPPORTS (DOIT être AVANT les resource routes) =====
     Route::prefix('reports')->name('reports.')->group(function () {
@@ -24,11 +24,21 @@ Route::prefix('receivables')->name('receivables.')->group(function () {
         Route::get('/by-status', [ReceivableReportController::class, 'byStatus'])->name('by-status');
         Route::get('/aging', [ReceivableReportController::class, 'aging'])->name('aging');
         Route::get('/payments', [ReceivableReportController::class, 'payments'])->name('payments');
+        Route::get('/reminders', [ReceivableReportController::class, 'reminders'])->name('reminders');
     });
     
-    // ===== CRUD RESOURCE - FAÇON CORRECTE ✅ =====
-    // Ne pas utiliser de chaîne vide "" comme paramètre
-    // Utiliser directement le contrôleur et les noms explicites
+    // ===== ACTIONS SPÉCIALES (Avant les resource routes) =====
+    Route::post('{receivable}/reminder', [ReceivableController::class, 'sendReminder'])->name('sendReminder');
+    Route::patch('{receivable}/cancel', [ReceivableController::class, 'cancel'])->name('cancel');
+    
+    // ===== PAIEMENTS (routes imbriquées) =====
+    Route::prefix('{receivable}/payments')->name('payments.')->group(function () {
+        Route::post('/', [ReceivableController::class, 'storePayment'])->name('store');
+        Route::get('/', [ReceivableController::class, 'getPayments'])->name('index');
+        Route::delete('{payment}', [ReceivableController::class, 'deletePayment'])->name('destroy');
+    });
+    
+    // ===== CRUD RESOURCE =====
     Route::get('/', [ReceivableController::class, 'index'])->name('index');
     Route::get('/create', [ReceivableController::class, 'create'])->name('create');
     Route::post('/', [ReceivableController::class, 'store'])->name('store');
@@ -36,16 +46,4 @@ Route::prefix('receivables')->name('receivables.')->group(function () {
     Route::get('/{receivable}/edit', [ReceivableController::class, 'edit'])->name('edit');
     Route::put('/{receivable}', [ReceivableController::class, 'update'])->name('update');
     Route::delete('/{receivable}', [ReceivableController::class, 'destroy'])->name('destroy');
-
-    // ===== PAIEMENTS (routes imbriquées correctes) =====
-    Route::prefix('{receivable}/payments')->name('payments.')->group(function () {
-        Route::post('/', [ReceivableController::class, 'storePayment'])->name('store');
-        Route::get('/', [ReceivableController::class, 'getPayments'])->name('index');
-        Route::delete('{payment}', [ReceivableController::class, 'deletePayment'])->name('destroy');
-    });
-    
-
-    // ===== ACTIONS SPÉCIALES =====
-    Route::patch('{receivable}/cancel', [ReceivableController::class, 'cancel'])->name('cancel');
-    Route::post('{receivable}/reminder', [ReceivableController::class, 'sendReminder'])->name('sendReminder');
 });

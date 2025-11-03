@@ -5,7 +5,7 @@
 @section('content')
 <div class="container-fluid">
     <div class="row justify-content-center">
-        <div class="col-md-8">
+        <div class="col-md-10">
             <!-- Page Header -->
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
@@ -46,7 +46,7 @@
             @endif
 
             <!-- Form Card -->
-            <div class="card shadow">
+            <div class="card shadow mb-4">
                 <div class="card-body">
                     <form action="{{ route('categories.update', $category) }}" method="POST">
                         @csrf
@@ -59,7 +59,7 @@
                                     <i class="fas fa-layer-group me-1"></i>
                                     Type de catégorie
                                 </label>
-                                <div class="btn-group w-100" role="group" id="categoryTypeGroup">
+                                <div class="btn-group w-100" role="group">
                                     <input type="radio" 
                                            class="btn-check" 
                                            name="category_type" 
@@ -111,9 +111,7 @@
                                     @endforeach
                                 </select>
                                 @error('parent_id')
-                                    <div class="invalid-feedback">
-                                        {{ $message }}
-                                    </div>
+                                    <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
@@ -155,10 +153,6 @@
                                 @error('status')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
-                                <div class="form-text">
-                                    <i class="fas fa-info-circle me-1"></i>
-                                    Les catégories inactives n'apparaîtront pas dans les sélecteurs de produits
-                                </div>
                             </div>
                         </div>
 
@@ -176,45 +170,14 @@
                             @error('description')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
-                            <div class="form-text">
-                                <i class="fas fa-info-circle me-1"></i>
-                                Décrivez brièvement cette catégorie pour aider à l'organisation de vos produits.
-                            </div>
-                        </div>
-
-                        <!-- Statistics Card -->
-                        <div class="card bg-light mb-4">
-                            <div class="card-body">
-                                <h6 class="card-title">
-                                    <i class="fas fa-chart-bar me-2"></i>
-                                    Statistiques de la catégorie
-                                </h6>
-                                <div class="row text-center">
-                                    <div class="col-md-4">
-                                        <div class="border-end">
-                                            <h4 class="mb-0 text-info">{{ $category->children->count() }}</h4>
-                                            <small class="text-muted">Sous-catégories</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="border-end">
-                                            <h4 class="mb-0 text-primary">{{ $category->products->count() }}</h4>
-                                            <small class="text-muted">Produits directs</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <h4 class="mb-0 text-dark">{{ $category->total_products_count }}</h4>
-                                        <small class="text-muted">Total produits</small>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
 
                         <!-- Action Buttons -->
                         <div class="d-flex gap-2 justify-content-between">
                             <button type="button" 
                                     class="btn btn-outline-danger"
-                                    onclick="deleteCategory()">
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#deleteModal">
                                 <i class="fas fa-trash me-1"></i>
                                 Supprimer
                             </button>
@@ -233,40 +196,124 @@
                 </div>
             </div>
 
-            <!-- Category Info Card -->
-            <div class="card mt-4 border-info">
-                <div class="card-body">
-                    <h6 class="card-title text-info">
-                        <i class="fas fa-info-circle me-2"></i>
-                        Informations sur la catégorie
-                    </h6>
-                    <div class="row text-sm">
-                        <div class="col-md-6">
-                            <p class="mb-1"><strong>Type:</strong> 
-                                @if($category->isParent())
-                                    <span class="badge bg-primary">Catégorie Principale</span>
-                                @else
-                                    <span class="badge bg-info">Sous-catégorie</span>
-                                @endif
-                            </p>
-                            @if($category->parent)
-                                <p class="mb-1"><strong>Catégorie parente:</strong> {{ $category->parent->name }}</p>
-                            @endif
+            <!-- Section Sous-catégories (pour catégories parentes uniquement) -->
+            @if($category->isParent())
+                <div class="card shadow mb-4">
+                    <div class="card-header bg-success text-white">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">
+                                <i class="fas fa-folder-open me-2"></i>
+                                Sous-catégories <span class="badge bg-light text-dark">{{ $category->children->count() }}</span>
+                            </h5>
+                            <button type="button" class="btn btn-light btn-sm" id="addSubcategoryBtn">
+                                <i class="fas fa-plus me-1"></i>
+                                Ajouter une sous-catégorie
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('categories.add-subcategories', $category) }}" method="POST" id="subcategoriesForm">
+                            @csrf
+                            
+                            <!-- Sous-catégories existantes -->
                             @if($category->children->count() > 0)
-                                <p class="mb-1"><strong>Sous-catégories:</strong> {{ $category->children->count() }}</p>
+                                <div class="mb-4">
+                                    <h6 class="text-muted mb-3">Sous-catégories existantes</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Nom</th>
+                                                    <th>Statut</th>
+                                                    <th class="text-center">Produits</th>
+                                                    <th class="text-center">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($category->children as $child)
+                                                    <tr>
+                                                        <td>
+                                                            <i class="fas fa-level-up-alt fa-rotate-90 text-muted me-2"></i>
+                                                            <strong>{{ $child->name }}</strong>
+                                                        </td>
+                                                        <td>
+                                                            @if($child->status === 'active')
+                                                                <span class="badge bg-success">Actif</span>
+                                                            @else
+                                                                <span class="badge bg-secondary">Inactif</span>
+                                                            @endif
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <span class="badge bg-primary">{{ $child->products->count() }}</span>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <div class="btn-group btn-group-sm">
+                                                                <a href="{{ route('categories.edit', $child) }}" 
+                                                                   class="btn btn-outline-warning"
+                                                                   title="Modifier">
+                                                                    <i class="fas fa-edit"></i>
+                                                                </a>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <hr>
                             @endif
-                        </div>
-                        <div class="col-md-6">
-                            <p class="mb-1"><strong>Date de création:</strong> {{ $category->created_at->format('d/m/Y à H:i') }}</p>
-                            <p class="mb-1"><strong>Dernière modification:</strong> {{ $category->updated_at->format('d/m/Y à H:i') }}</p>
-                            <p class="mb-1"><strong>Produits directs:</strong> {{ $category->products()->count() }}</p>
-                            @if($category->isParent())
-                                <p class="mb-1"><strong>Total produits (avec sous-cat.):</strong> {{ $category->total_products_count }}</p>
-                            @endif
-                        </div>
+
+                            <!-- Nouvelles sous-catégories à ajouter -->
+                            <div id="newSubcategoriesContainer">
+                                <div class="text-center text-muted py-3" id="emptyState">
+                                    <i class="fas fa-folder-plus fa-2x mb-2 opacity-25"></i>
+                                    <p class="small">Cliquez sur "Ajouter une sous-catégorie" pour en créer de nouvelles</p>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-end gap-2 mt-3" id="subcategoriesActions" style="display: none !important;">
+                                <button type="button" class="btn btn-outline-secondary" onclick="cancelNewSubcategories()">
+                                    <i class="fas fa-times me-1"></i>
+                                    Annuler
+                                </button>
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save me-1"></i>
+                                    Enregistrer les nouvelles sous-catégories
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             @endif
+
+            <!-- Statistics Card -->
+            <div class="card shadow border-info">
+                <div class="card-body">
+                    <h6 class="card-title">
+                        <i class="fas fa-chart-bar me-2"></i>
+                        Statistiques de la catégorie
+                    </h6>
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <div class="border-end">
+                                <h4 class="mb-0 text-info">{{ $category->children->count() }}</h4>
+                                <small class="text-muted">Sous-catégories</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="border-end">
+                                <h4 class="mb-0 text-primary">{{ $category->products->count() }}</h4>
+                                <small class="text-muted">Produits directs</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <h4 class="mb-0 text-dark">{{ $category->total_products_count }}</h4>
+                            <small class="text-muted">Total produits</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -323,6 +370,45 @@
     </div>
 </div>
 
+@push('styles')
+<style>
+    .subcategory-row {
+        transition: all 0.3s ease;
+        animation: slideIn 0.3s ease;
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .subcategory-row.removing {
+        animation: slideOut 0.3s ease;
+    }
+    
+    @keyframes slideOut {
+        to {
+            opacity: 0;
+            transform: translateX(20px);
+        }
+    }
+    
+    .remove-btn {
+        transition: all 0.2s ease;
+    }
+    
+    .remove-btn:hover {
+        transform: scale(1.1);
+    }
+</style>
+@endpush
+
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -332,12 +418,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const parentIdSelect = document.getElementById('parent_id');
     const hasChildren = {{ $category->hasChildren() ? 'true' : 'false' }};
     
-    // Function to toggle parent category field
+    let subcategoryCounter = 0;
+
+    // Toggle parent category field
     function toggleParentField() {
-        if (hasChildren) {
-            // Don't allow changing type if has children
-            return;
-        }
+        if (hasChildren) return;
         
         if (typeChildRadio.checked) {
             parentCategoryField.classList.remove('d-none');
@@ -349,11 +434,114 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
-    // Listen for radio button changes
     if (!hasChildren) {
         typeParentRadio.addEventListener('change', toggleParentField);
         typeChildRadio.addEventListener('change', toggleParentField);
     }
+
+    // Gestion des sous-catégories (uniquement pour les catégories parentes)
+    @if($category->isParent())
+        const addSubcategoryBtn = document.getElementById('addSubcategoryBtn');
+        
+        function addSubcategoryRow() {
+            subcategoryCounter++;
+            
+            const emptyState = document.getElementById('emptyState');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            const container = document.getElementById('newSubcategoriesContainer');
+            const actionsDiv = document.getElementById('subcategoriesActions');
+            actionsDiv.style.display = 'flex';
+
+            const row = document.createElement('div');
+            row.className = 'subcategory-row card mb-3';
+            row.id = `new-subcategory-${subcategoryCounter}`;
+            
+            row.innerHTML = `
+                <div class="card-body">
+                    <div class="row align-items-start">
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label small">
+                                <i class="fas fa-tag me-1"></i>
+                                Nom <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" 
+                                   class="form-control subcategory-name" 
+                                   name="new_subcategories[${subcategoryCounter}][name]"
+                                   placeholder="Ex: HP PROBOOK"
+                                   required>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label class="form-label small">
+                                <i class="fas fa-toggle-on me-1"></i>
+                                Statut
+                            </label>
+                            <select class="form-select" name="new_subcategories[${subcategoryCounter}][status]">
+                                <option value="active" selected>Actif</option>
+                                <option value="inactive">Inactif</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <label class="form-label small opacity-0">Action</label>
+                            <button type="button" 
+                                    class="btn btn-outline-danger w-100 remove-btn" 
+                                    onclick="removeNewSubcategory(${subcategoryCounter})">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label small">
+                                <i class="fas fa-align-left me-1"></i>
+                                Description
+                            </label>
+                            <textarea class="form-control" 
+                                      name="new_subcategories[${subcategoryCounter}][description]"
+                                      rows="1"
+                                      placeholder="Description (optionnel)"></textarea>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            container.appendChild(row);
+            row.querySelector('.subcategory-name').focus();
+        }
+
+        window.removeNewSubcategory = function(id) {
+            const row = document.getElementById(`new-subcategory-${id}`);
+            row.classList.add('removing');
+            
+            setTimeout(() => {
+                row.remove();
+                
+                const container = document.getElementById('newSubcategoriesContainer');
+                if (container.children.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center text-muted py-3" id="emptyState">
+                            <i class="fas fa-folder-plus fa-2x mb-2 opacity-25"></i>
+                            <p class="small">Cliquez sur "Ajouter une sous-catégorie" pour en créer de nouvelles</p>
+                        </div>
+                    `;
+                    document.getElementById('subcategoriesActions').style.display = 'none';
+                }
+            }, 300);
+        };
+
+        window.cancelNewSubcategories = function() {
+            const container = document.getElementById('newSubcategoriesContainer');
+            container.innerHTML = `
+                <div class="text-center text-muted py-3" id="emptyState">
+                    <i class="fas fa-folder-plus fa-2x mb-2 opacity-25"></i>
+                    <p class="small">Cliquez sur "Ajouter une sous-catégorie" pour en créer de nouvelles</p>
+                </div>
+            `;
+            document.getElementById('subcategoriesActions').style.display = 'none';
+        };
+
+        addSubcategoryBtn.addEventListener('click', addSubcategoryRow);
+    @endif
 });
 </script>
 @endpush

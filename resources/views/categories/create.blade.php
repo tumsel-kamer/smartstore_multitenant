@@ -5,14 +5,14 @@
 @section('content')
 <div class="container-fluid">
     <div class="row justify-content-center">
-        <div class="col-md-8">
+        <div class="col-md-10">
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
                     <h1 class="h3 mb-0">
                         <i class="fas fa-plus-circle text-primary me-2"></i>
                         Nouvelle Catégorie
                     </h1>
-                    <p class="text-muted mb-0">Ajoutez une nouvelle catégorie ou sous-catégorie pour vos produits</p>
+                    <p class="text-muted mb-0">Créez une catégorie et ajoutez plusieurs sous-catégories</p>
                 </div>
                 <a href="{{ route('categories.index') }}" class="btn btn-outline-secondary">
                     <i class="fas fa-arrow-left me-1"></i>
@@ -20,155 +20,123 @@
                 </a>
             </div>
 
-            <div class="card shadow">
+            <!-- Formulaire principal -->
+            <div class="card shadow mb-4">
                 <div class="card-body">
-                    <form action="{{ route('categories.store') }}" method="POST">
+                    <form action="{{ route('categories.store-multiple') }}" method="POST" id="categoryForm">
                         @csrf
 
-                        <div class="row">
-                            <!-- Type de catégorie -->
-                            <div class="col-md-12 mb-4">
-                                <label class="form-label">
-                                    <i class="fas fa-layer-group me-1"></i>
-                                    Type de catégorie <span class="text-danger">*</span>
-                                </label>
-                                <div class="btn-group w-100" role="group" id="categoryTypeGroup">
-                                    <input type="radio" class="btn-check" name="category_type" id="type_parent" value="parent" checked>
-                                    <label class="btn btn-outline-primary" for="type_parent">
-                                        <i class="fas fa-folder me-1"></i>
-                                        Catégorie Principale
-                                    </label>
-
-                                    <input type="radio" class="btn-check" name="category_type" id="type_child" value="child">
-                                    <label class="btn btn-outline-primary" for="type_child">
-                                        <i class="fas fa-folder-open me-1"></i>
-                                        Sous-catégorie
-                                    </label>
-                                </div>
-                                <div class="form-text">
-                                    <i class="fas fa-info-circle me-1"></i>
-                                    Choisissez "Catégorie Principale" pour le niveau 1 (ex: LAPTOP HP) ou "Sous-catégorie" pour le niveau 2 (ex: HP PROBOOK)
-                                </div>
-                            </div>
-
-                            <!-- Catégorie parente (visible uniquement pour sous-catégorie) -->
-                            <div class="col-md-12 mb-3 d-none" id="parentCategoryField">
-                                <label for="parent_id" class="form-label">
-                                    <i class="fas fa-folder me-1"></i>
-                                    Catégorie Parente <span class="text-danger">*</span>
-                                </label>
-                                <select class="form-select @error('parent_id') is-invalid @enderror" 
-                                        id="parent_id" 
-                                        name="parent_id">
-                                    <option value="">-- Sélectionnez une catégorie parente --</option>
-                                    @foreach($parentCategories as $parent)
-                                        <option value="{{ $parent->id }}" {{ old('parent_id') == $parent->id ? 'selected' : '' }}>
-                                            {{ $parent->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('parent_id')
-                                    <div class="invalid-feedback">
-                                        {{ $message }}
-                                    </div>
-                                @enderror
-                            </div>
-
-                            <!-- Nom de la catégorie -->
-                            <div class="col-md-6 mb-3">
-                                <label for="name" class="form-label">
-                                    <i class="fas fa-tag me-1"></i>
-                                    Nom <span class="text-danger">*</span>
-                                </label>
-                                <input type="text" 
-                                       class="form-control @error('name') is-invalid @enderror" 
-                                       id="name" 
-                                       name="name" 
-                                       value="{{ old('name') }}"
-                                       placeholder="Ex: LAPTOP HP ou HP PROBOOK"
-                                       required
-                                       autofocus>
-                                @error('name')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-
-                            <!-- Statut -->
-                            <div class="col-md-6 mb-3">
-                                <label for="status" class="form-label">
-                                    <i class="fas fa-toggle-on me-1"></i>
-                                    Statut <span class="text-danger">*</span>
-                                </label>
-                                <select class="form-select @error('status') is-invalid @enderror" 
-                                        id="status" 
-                                        name="status" 
-                                        required>
-                                    <option value="active" {{ old('status', 'active') == 'active' ? 'selected' : '' }}>
-                                        Actif
-                                    </option>
-                                    <option value="inactive" {{ old('status') == 'inactive' ? 'selected' : '' }}>
-                                        Inactif
-                                    </option>
-                                </select>
-                                @error('status')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <!-- Description -->
+                        <!-- Catégorie Principale -->
                         <div class="mb-4">
-                            <label for="description" class="form-label">
-                                <i class="fas fa-align-left me-1"></i>
-                                Description
-                            </label>
-                            <textarea class="form-control @error('description') is-invalid @enderror" 
-                                      id="description" 
-                                      name="description" 
-                                      rows="4"
-                                      placeholder="Description (optionnel)">{{ old('description') }}</textarea>
-                            @error('description')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+                            <h5 class="mb-3">
+                                <i class="fas fa-folder text-primary me-2"></i>
+                                Catégorie Principale
+                            </h5>
+                            
+                            <div class="row">
+                                <div class="col-md-8 mb-3">
+                                    <label for="parent_name" class="form-label">
+                                        <i class="fas fa-tag me-1"></i>
+                                        Nom <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" 
+                                           class="form-control @error('parent.name') is-invalid @enderror" 
+                                           id="parent_name" 
+                                           name="parent[name]"
+                                           value="{{ old('parent.name') }}"
+                                           placeholder="Ex: LAPTOP HP"
+                                           required
+                                           autofocus>
+                                    @error('parent.name')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-md-4 mb-3">
+                                    <label for="parent_status" class="form-label">
+                                        <i class="fas fa-toggle-on me-1"></i>
+                                        Statut
+                                    </label>
+                                    <select class="form-select @error('parent.status') is-invalid @enderror" 
+                                            id="parent_status"
+                                            name="parent[status]">
+                                        <option value="active" {{ old('parent.status', 'active') == 'active' ? 'selected' : '' }}>Actif</option>
+                                        <option value="inactive" {{ old('parent.status') == 'inactive' ? 'selected' : '' }}>Inactif</option>
+                                    </select>
+                                    @error('parent.status')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-md-12 mb-3">
+                                    <label for="parent_description" class="form-label">
+                                        <i class="fas fa-align-left me-1"></i>
+                                        Description
+                                    </label>
+                                    <textarea class="form-control @error('parent.description') is-invalid @enderror" 
+                                              id="parent_description" 
+                                              name="parent[description]"
+                                              rows="2"
+                                              placeholder="Description de la catégorie (optionnel)">{{ old('parent.description') }}</textarea>
+                                    @error('parent.description')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
                         </div>
 
-                        <<!-- Action Buttons -->
+                        <hr class="my-4">
+
+                        <!-- Sous-catégories -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-folder-open text-success me-2"></i>
+                                    Sous-catégories <span class="badge bg-info" id="subcategoryCount">0</span>
+                                </h5>
+                                <button type="button" class="btn btn-success btn-sm" id="addSubcategoryBtn">
+                                    <i class="fas fa-plus me-1"></i>
+                                    Ajouter une sous-catégorie
+                                </button>
+                            </div>
+
+                            <div id="subcategoriesContainer">
+                                <div class="text-center text-muted py-4" id="emptyState">
+                                    <i class="fas fa-folder-open fa-3x mb-3 opacity-25"></i>
+                                    <p>Aucune sous-catégorie ajoutée</p>
+                                    <p class="small">Cliquez sur "Ajouter une sous-catégorie" pour commencer</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Boutons d'action -->
                         <div class="d-flex gap-2 justify-content-end">
                             <a href="{{ route('categories.index') }}" class="btn btn-outline-secondary">
                                 <i class="fas fa-times me-1"></i>
                                 Annuler
                             </a>
-                            
-                            <button type="submit" name="action" value="save_and_add_another" class="btn btn-info">
-                                <i class="fas fa-plus me-1"></i>
-                                Enregistrer et Ajouter une autre
-                            </button>
-                            
-                            <button type="submit" name="action" value="save_and_add_subcategory" class="btn btn-success" id="btnAddSubcategory">
-                                <i class="fas fa-folder-plus me-1"></i>
-                                Enregistrer et Ajouter une Sous-catégorie
-                            </button>
-                            
-                            <button type="submit" name="action" value="save" class="btn btn-primary">
+                            <button type="submit" class="btn btn-primary">
                                 <i class="fas fa-save me-1"></i>
-                                Enregistrer
+                                Enregistrer tout
                             </button>
                         </div>
                     </form>
                 </div>
             </div>
 
-            <!-- Info Card -->
-            <div class="card mt-4 border-info">
+            <!-- Carte d'information -->
+            <div class="card border-info">
                 <div class="card-body">
                     <h6 class="card-title text-info">
                         <i class="fas fa-lightbulb me-2"></i>
-                        Conseils d'organisation
+                        Comment ça marche ?
                     </h6>
                     <ul class="mb-0 small">
-                        <li><strong>Catégorie Principale (Niveau 1) :</strong> Utilisez pour les grandes familles de produits (ex: LAPTOP HP, LAPTOP DELL, SMARTPHONES)</li>
-                        <li><strong>Sous-catégorie (Niveau 2) :</strong> Utilisez pour les subdivisions (ex: HP PROBOOK, HP ELITEBOOK, HP PAVILION)</li>
-                        <li>Une bonne organisation facilite la recherche et la gestion de vos produits</li>
+                        <li>Créez d'abord votre <strong>catégorie principale</strong> (ex: LAPTOP HP)</li>
+                        <li>Ajoutez autant de <strong>sous-catégories</strong> que vous voulez (ex: HP PROBOOK, HP ELITEBOOK, HP PAVILION)</li>
+                        <li>Cliquez sur <strong>"Enregistrer tout"</strong> pour créer la catégorie et toutes ses sous-catégories en une seule fois</li>
+                        <li>Vous pouvez retirer une sous-catégorie en cliquant sur l'icône de suppression</li>
+                        <li>Si vous ne souhaitez pas ajouter de sous-catégories, laissez la section vide</li>
                     </ul>
                 </div>
             </div>
@@ -178,88 +146,157 @@
 
 @push('styles')
 <style>
-    /* Animation pour le champ de sous-catégorie */
-    #child-category-group {
-        transition: all 0.3s ease-in-out;
+    .subcategory-row {
+        transition: all 0.3s ease;
+        animation: slideIn 0.3s ease;
     }
     
-    /* Style pour les selects */
-    .form-select:focus {
-        border-color: #0d6efd;
-        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
-    }
-    
-    /* Message d'aide animé */
-    #category-help-message {
-        transition: all 0.3s ease-in-out;
-    }
-    
-    /* Loading state pour le select */
-    select:disabled {
-        background-color: #e9ecef;
-        cursor: not-allowed;
-    }
-</style>
-@endpush
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const typeParentRadio = document.getElementById('type_parent');
-    const typeChildRadio = document.getElementById('type_child');
-    const parentCategoryField = document.getElementById('parentCategoryField');
-    const parentIdSelect = document.getElementById('parent_id');
-    const btnAddSubcategory = document.getElementById('btnAddSubcategory');
-    
-    // Function to toggle parent category field
-    function toggleParentField() {
-        if (typeChildRadio.checked) {
-            parentCategoryField.classList.remove('d-none');
-            parentIdSelect.required = true;
-            // Masquer le bouton "Ajouter sous-catégorie" si on crée une sous-catégorie
-            if (btnAddSubcategory) {
-                btnAddSubcategory.style.display = 'none';
-            }
-        } else {
-            parentCategoryField.classList.add('d-none');
-            parentIdSelect.required = false;
-            parentIdSelect.value = '';
-            // Afficher le bouton "Ajouter sous-catégorie" si on crée une catégorie principale
-            if (btnAddSubcategory) {
-                btnAddSubcategory.style.display = 'inline-block';
-            }
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
         }
     }
     
-    // Listen for radio button changes
-    typeParentRadio.addEventListener('change', toggleParentField);
-    typeChildRadio.addEventListener('change', toggleParentField);
+    .subcategory-row.removing {
+        animation: slideOut 0.3s ease;
+    }
     
-    // Gérer la pré-sélection depuis la session
-    @if(session('preselect_parent'))
-        typeChildRadio.checked = true;
-        toggleParentField();
-        parentIdSelect.value = '{{ session('preselect_parent') }}';
+    @keyframes slideOut {
+        to {
+            opacity: 0;
+            transform: translateX(20px);
+        }
+    }
+    
+    .remove-btn {
+        transition: all 0.2s ease;
+    }
+    
+    .remove-btn:hover {
+        transform: scale(1.1);
+    }
+</style>
+@endpush
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let subcategoryCounter = 0;
+
+    // Fonction pour ajouter une nouvelle ligne de sous-catégorie
+    function addSubcategoryRow() {
+        subcategoryCounter++;
         
-        // Mettre en évidence le champ parent
-        parentIdSelect.classList.add('border-success');
+        const emptyState = document.getElementById('emptyState');
+        if (emptyState) {
+            emptyState.remove();
+        }
+
+        const container = document.getElementById('subcategoriesContainer');
+        const row = document.createElement('div');
+        row.className = 'subcategory-row card mb-3';
+        row.id = `subcategory-${subcategoryCounter}`;
+        
+        row.innerHTML = `
+            <div class="card-body">
+                <div class="row align-items-start">
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label small">
+                            <i class="fas fa-tag me-1"></i>
+                            Nom <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" 
+                               class="form-control subcategory-name" 
+                               name="subcategories[${subcategoryCounter}][name]"
+                               placeholder="Ex: HP PROBOOK"
+                               required>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label small">
+                            <i class="fas fa-toggle-on me-1"></i>
+                            Statut
+                        </label>
+                        <select class="form-select subcategory-status" name="subcategories[${subcategoryCounter}][status]">
+                            <option value="active" selected>Actif</option>
+                            <option value="inactive">Inactif</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-2">
+                        <label class="form-label small opacity-0">Action</label>
+                        <button type="button" 
+                                class="btn btn-outline-danger w-100 remove-btn" 
+                                onclick="removeSubcategory(${subcategoryCounter})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small">
+                            <i class="fas fa-align-left me-1"></i>
+                            Description
+                        </label>
+                        <textarea class="form-control subcategory-description" 
+                                  name="subcategories[${subcategoryCounter}][description]"
+                                  rows="1"
+                                  placeholder="Description (optionnel)"></textarea>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        container.appendChild(row);
+        updateSubcategoryCount();
+        
+        // Focus sur le champ nom
+        row.querySelector('.subcategory-name').focus();
+    }
+
+    // Fonction pour supprimer une sous-catégorie
+    window.removeSubcategory = function(id) {
+        const row = document.getElementById(`subcategory-${id}`);
+        row.classList.add('removing');
+        
         setTimeout(() => {
-            parentIdSelect.classList.remove('border-success');
-        }, 3000);
+            row.remove();
+            updateSubcategoryCount();
+            
+            // Si plus de sous-catégories, afficher l'état vide
+            const container = document.getElementById('subcategoriesContainer');
+            if (container.children.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-muted py-4" id="emptyState">
+                        <i class="fas fa-folder-open fa-3x mb-3 opacity-25"></i>
+                        <p>Aucune sous-catégorie ajoutée</p>
+                        <p class="small">Cliquez sur "Ajouter une sous-catégorie" pour commencer</p>
+                    </div>
+                `;
+            }
+        }, 300);
+    };
+
+    // Mettre à jour le compteur
+    function updateSubcategoryCount() {
+        const count = document.querySelectorAll('.subcategory-row').length;
+        document.getElementById('subcategoryCount').textContent = count;
+    }
+
+    // Événement pour ajouter une sous-catégorie
+    document.getElementById('addSubcategoryBtn').addEventListener('click', addSubcategoryRow);
+
+    // Restaurer les anciennes valeurs en cas d'erreur de validation
+    @if(old('subcategories'))
+        @foreach(old('subcategories') as $index => $subcategory)
+            addSubcategoryRow();
+            const row = document.getElementById(`subcategory-${subcategoryCounter}`);
+            row.querySelector('.subcategory-name').value = '{{ $subcategory['name'] ?? '' }}';
+            row.querySelector('.subcategory-status').value = '{{ $subcategory['status'] ?? 'active' }}';
+            row.querySelector('.subcategory-description').value = '{{ $subcategory['description'] ?? '' }}';
+        @endforeach
     @endif
-    
-    @if(session('preselect_type') === 'child')
-        typeChildRadio.checked = true;
-        toggleParentField();
-    @endif
-    
-    // Check on page load (for old input)
-    @if(old('parent_id'))
-        typeChildRadio.checked = true;
-        toggleParentField();
-    @endif
-    
-    // État initial
-    toggleParentField();
 });
 </script>
 @endpush

@@ -100,9 +100,9 @@
 
                 <!-- 4. Finances -->
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {{ Route::is('banking.*', 'expenses.*') ? 'active' : '' }}" 
-                       href="#" 
-                       data-bs-toggle="dropdown">
+                    <a class="nav-link dropdown-toggle {{ Route::is('banking.*', 'expenses.*', 'receivables.*') ? 'active' : '' }}" 
+                    href="#" 
+                    data-bs-toggle="dropdown">
                         <span class="badge bg-info text-dark me-2"><i class="fas fa-university"></i></span>
                         Finances
                     </a>
@@ -113,15 +113,71 @@
                         <li><a class="dropdown-item" href="{{ route('banking.deposits.create') }}"><i class="fas fa-plus me-2"></i>Nouveau versement</a></li>
                         <li><a class="dropdown-item" href="{{ route('banking.deposits.index') }}"><i class="fas fa-list me-2"></i>Historique versements</a></li>
                         <li><a class="dropdown-item" href="{{ route('banking.accounts.index') }}"><i class="fas fa-piggy-bank me-2"></i>Comptes bancaires</a></li>
-                        
-                        <li><hr class="dropdown-divider"></li>
                         @endcan
-                        
+
+                        <!-- 🆕 RECOUVREMENT / CRÉANCES -->
+                        @can('voir-creances')
+                        <li><hr class="dropdown-divider"></li>
+                        <li class="dropdown dropend">
+                            <a class="dropdown-item dropdown-toggle" href="#" data-bs-toggle="dropdown">
+                                <i class="fas fa-money-bill-wave text-warning me-2"></i>Recouvrement
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><h6 class="dropdown-header"><i class="fas fa-list me-2"></i>Gestion</h6></li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('receivables.index') }}">
+                                        <i class="fas fa-list-ul me-2"></i>Toutes les créances
+                                    </a>
+                                </li>
+                                @can('gerer-creances')
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('receivables.create') }}">
+                                        <i class="fas fa-plus-circle text-success me-2"></i>Nouvelle créance
+                                    </a>
+                                </li>
+                                @endcan
+                                
+                                <li><hr class="dropdown-divider"></li>
+                                <li><h6 class="dropdown-header"><i class="fas fa-filter me-2"></i>Filtres rapides</h6></li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('receivables.index', ['status' => 'pending']) }}">
+                                        <i class="fas fa-hourglass-half text-warning me-2"></i>En attente
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('receivables.index', ['status' => 'overdue']) }}">
+                                        <i class="fas fa-exclamation-triangle text-danger me-2"></i>En retard
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('receivables.index', ['status' => 'partial']) }}">
+                                        <i class="fas fa-chart-pie text-info me-2"></i>Partiellement payées
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('receivables.index', ['status' => 'paid']) }}">
+                                        <i class="fas fa-check-circle text-success me-2"></i>Payées
+                                    </a>
+                                </li>
+                                
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('receivables.reports.index') }}">
+                                        <i class="fas fa-chart-line me-2"></i>Rapports
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                        @endcan
+
                         <!-- Dépenses -->
+                        <li><hr class="dropdown-divider"></li>
                         <li><h6 class="dropdown-header"><i class="fas fa-wallet me-2"></i>Dépenses</h6></li>
                         <li><a class="dropdown-item" href="{{ route('expenses.create') }}"><i class="fas fa-plus me-2"></i>Ajouter une dépense</a></li>
                         <li><a class="dropdown-item" href="{{ route('expenses.index') }}"><i class="fas fa-list me-2"></i>Liste des dépenses</a></li>
                         <li><a class="dropdown-item" href="{{ route('expense-categories.index') }}"><i class="fas fa-tags me-2"></i>Catégories dépenses</a></li>
+                        
+                        
                     </ul>
                 </li>
 

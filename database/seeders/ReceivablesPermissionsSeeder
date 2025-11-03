@@ -1,0 +1,99 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+class ReceivablesPermissionsSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        // Créer les permissions pour les créances
+        $permissions = [
+            // Permissions de base
+            'voir-creances' => 'Voir les créances',
+            'gerer-creances' => 'Gérer les créances (créer, modifier, supprimer)',
+            'enregistrer-paiements-creances' => 'Enregistrer des paiements de créances',
+            'annuler-creances' => 'Annuler des créances',
+            'envoyer-relances' => 'Envoyer des relances aux clients',
+            
+            // Permissions rapports
+            'voir-rapports-creances' => 'Voir les rapports de créances',
+            'exporter-creances' => 'Exporter les créances',
+        ];
+
+        foreach ($permissions as $name => $description) {
+            Permission::firstOrCreate(
+                ['name' => $name],
+                ['description' => $description]
+            );
+        }
+
+        // Assigner les permissions aux rôles
+        $this->assignPermissionsToRoles();
+    }
+
+    /**
+     * Assigner les permissions aux rôles
+     */
+    private function assignPermissionsToRoles(): void
+    {
+        // SUPER ADMIN - Toutes les permissions
+        $superAdmin = Role::firstOrCreate(['name' => 'super-admin']);
+        $superAdmin->givePermissionTo(Permission::all());
+
+        // ADMIN - Toutes sauf certaines critiques
+        $admin = Role::firstOrCreate(['name' => 'admin']);
+        $admin->givePermissionTo([
+            'voir-creances',
+            'gerer-creances',
+            'enregistrer-paiements-creances',
+            'annuler-creances',
+            'envoyer-relances',
+            'voir-rapports-creances',
+            'exporter-creances',
+        ]);
+
+        // MANAGER - Gestion complète
+        $manager = Role::firstOrCreate(['name' => 'manager']);
+        $manager->givePermissionTo([
+            'voir-creances',
+            'gerer-creances',
+            'enregistrer-paiements-creances',
+            'envoyer-relances',
+            'voir-rapports-creances',
+            'exporter-creances',
+        ]);
+
+        // COMPTABLE - Accès lecture/écriture
+        $accountant = Role::firstOrCreate(['name' => 'comptable']);
+        $accountant->givePermissionTo([
+            'voir-creances',
+            'gerer-creances',
+            'enregistrer-paiements-creances',
+            'envoyer-relances',
+            'voir-rapports-creances',
+        ]);
+
+        // VENDEUR - Lecture seule + relances
+        $seller = Role::firstOrCreate(['name' => 'vendeur']);
+        $seller->givePermissionTo([
+            'voir-creances',
+            'envoyer-relances',
+        ]);
+
+        // CAISSIER - Voir et enregistrer paiements
+        $cashier = Role::firstOrCreate(['name' => 'caissier']);
+        $cashier->givePermissionTo([
+            'voir-creances',
+            'enregistrer-paiements-creances',
+        ]);
+
+        $this->command->info('✅ Permissions créances assignées aux rôles avec succès!');
+    }
+}

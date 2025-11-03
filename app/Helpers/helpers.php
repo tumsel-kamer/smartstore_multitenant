@@ -1,57 +1,88 @@
 <?php
 
-use App\Models\Customer;
-
 if (!function_exists('format_currency')) {
     /**
-     * Format a number as currency, using the global currency symbol.
+     * Formater un montant en devise FCFA
      *
-     * @param float|null $amount The amount to format.
+     * @param float|int|null $amount
+     * @param bool $showSymbol
      * @return string
      */
-    function format_currency(?float $amount): string
+    function format_currency($amount, bool $showSymbol = true): string
     {
         if ($amount === null) {
-            return '0,00 ' . config('app_settings.currency_symbol', 'FCFA');
+            $amount = 0;
         }
+
+        $formatted = number_format($amount, 0, ',', ' ');
         
-        return number_format($amount, 2, ',', ' ') . ' ' . config('app_settings.currency_symbol', 'FCFA');
+        return $showSymbol ? $formatted . ' FCFA' : $formatted;
     }
 }
 
-if (!function_exists('format_customer_name')) {
-    function format_customer_name(?Customer $customer): string {
-        return $customer?->name ?: __('N/A');
-    }
-}
-
-// Nouvelles fonctions utilitaires pour la devise
-if (!function_exists('currency_symbol')) {
+if (!function_exists('format_number')) {
     /**
-     * Get the configured currency symbol.
+     * Formater un nombre
      *
-     * @return string
-     */
-    function currency_symbol(): string
-    {
-        return config('app_settings.currency_symbol', 'FCFA');
-    }
-}
-
-if (!function_exists('format_amount_only')) {
-    /**
-     * Format only the amount without currency symbol.
-     *
-     * @param float|null $amount
+     * @param float|int|null $number
      * @param int $decimals
      * @return string
      */
-    function format_amount_only(?float $amount, int $decimals = 2): string
+    function format_number($number, int $decimals = 0): string
     {
-        if ($amount === null) {
-            return number_format(0, $decimals, ',', ' ');
+        if ($number === null) {
+            $number = 0;
         }
+
+        return number_format($number, $decimals, ',', ' ');
+    }
+}
+
+if (!function_exists('format_percentage')) {
+    /**
+     * Formater un pourcentage
+     *
+     * @param float|int|null $value
+     * @param int $decimals
+     * @return string
+     */
+    function format_percentage($value, int $decimals = 2): string
+    {
+        if ($value === null) {
+            $value = 0;
+        }
+
+        return number_format($value, $decimals, ',', ' ') . '%';
+    }
+}
+
+if (!function_exists('status_badge')) {
+    /**
+     * Générer un badge HTML pour un statut
+     *
+     * @param string $status
+     * @param array $statusConfig
+     * @return string
+     */
+    function status_badge(string $status, array $statusConfig = []): string
+    {
+        $defaultConfig = [
+            'pending' => ['label' => 'En attente', 'class' => 'warning'],
+            'partial' => ['label' => 'Partiel', 'class' => 'info'],
+            'paid' => ['label' => 'Payé', 'class' => 'success'],
+            'overdue' => ['label' => 'En retard', 'class' => 'danger'],
+            'cancelled' => ['label' => 'Annulé', 'class' => 'secondary'],
+        ];
+
+        $config = array_merge($defaultConfig, $statusConfig);
         
-        return number_format($amount, $decimals, ',', ' ');
+        if (!isset($config[$status])) {
+            return '<span class="badge bg-secondary">' . ucfirst($status) . '</span>';
+        }
+
+        $label = $config[$status]['label'] ?? ucfirst($status);
+        $class = $config[$status]['class'] ?? 'secondary';
+
+        return '<span class="badge bg-' . $class . '">' . $label . '</span>';
     }
 }

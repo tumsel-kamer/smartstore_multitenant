@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
-use App\Http\Requests\UpdateRoleRequest;
 use App\Models\Category;
-use GuzzleHttp\RedirectMiddleware;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
@@ -19,7 +17,6 @@ class CategoryController extends Controller
      */
     public function index(): View
     {
-        // Get only parent categories with their children and products count
         $categories = Category::parents()
             ->with(['children.products', 'products'])
             ->withCount('products')
@@ -34,7 +31,6 @@ class CategoryController extends Controller
      */
     public function create(): View
     {
-        // Get only parent categories for the dropdown
         $parentCategories = Category::parents()
             ->active()
             ->orderBy('name')
@@ -44,13 +40,12 @@ class CategoryController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Store a newly created resource in storage (single category).
      */
-     public function store(StoreCategoryRequest $request): RedirectResponse
+    public function store(StoreCategoryRequest $request): RedirectResponse
     {
         $validated = $request->validated();
         
-        // If parent_id is provided, ensure level is set to 2
         if (!empty($validated['parent_id'])) {
             $validated['level'] = 2;
         } else {
@@ -59,11 +54,9 @@ class CategoryController extends Controller
         
         $category = Category::create($validated);
 
-        // Gérer les différentes actions possibles
         $action = $request->input('action', 'save');
         
         if ($action === 'save_and_add_subcategory' && $category->isParent()) {
-            // Rediriger vers le formulaire de création avec la catégorie parente pré-sélectionnée
             return redirect()
                 ->route('categories.create')
                 ->with('success', 'Catégorie "' . $category->name . '" créée avec succès!')
@@ -72,16 +65,129 @@ class CategoryController extends Controller
         }
         
         if ($action === 'save_and_add_another') {
-            // Rediriger vers un nouveau formulaire vierge
             return redirect()
                 ->route('categories.create')
                 ->with('success', 'Catégorie créée avec succès! Vous pouvez en ajouter une autre.');
         }
 
-        // Action par défaut : retourner à la liste
         return redirect()
             ->route('categories.index')
             ->with('success', 'Catégorie créée avec succès!');
+    }
+
+    /**
+     * Store a parent category with multiple subcategories at once
+     */
+    public function storeMultiple(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'parent.name' => 'required|string|max:255',
+            'parent.status' => 'required|in:active,inactive',
+            'parent.description' => 'nullable|string',
+            'subcategories' => 'nullable|array',
+            'subcategories.*.name' => 'required|string|max:255',
+            'subcategories.*.status' => 'required|in:active,inactive',
+            'subcategories.*.description' => 'nullable|string',
+        ]);
+
+        try {
+            \DB::beginTransaction();
+
+            // Créer la catégorie parente
+            $parent = Category::create([
+                'name' => $request->input('parent.name'),
+                'status' => $request->input('parent.status'),
+                'description' => $request->input('parent.description'),
+                'level' => 1,
+                'parent_id' => null,
+            ]);
+
+            // Créer les sous-catégories
+            $subcategoriesCount = 0;
+            if ($request->has('subcategories')) {
+                foreach ($request->input('subcategories') as $subcategory) {
+                    if (!empty($subcategory['name'])) {
+                        Category::create([
+                            'name' => $subcategory['name'],
+                            'status' => $subcategory['status'],
+                            'description' => $subcategory['description'] ?? null,
+                            'parent_id' => $parent->id,
+                            'level' => 2,
+                        ]);
+                        $subcategoriesCount++;
+                    }
+                }
+            }
+
+            \DB::commit();
+
+            $message = $subcategoriesCount > 0 
+                ? "Catégorie \"{$parent->name}\" créée avec {$subcategoriesCount} sous-catégorie(s) !"
+                : "Catégorie \"{$parent->name}\" créée avec succès !";
+
+            return redirect()
+                ->route('categories.index')
+                ->with('success', $message);
+
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Erreur lors de la création : ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Add new subcategories to an existing parent category
+     */
+    public function addSubcategories(Request $request, Category $category): RedirectResponse
+    {
+        // Vérifier que c'est bien une catégorie parente
+        if (!$category->isParent()) {
+            return redirect()
+                ->back()
+                ->with('error', 'Vous ne pouvez ajouter des sous-catégories qu\'à une catégorie principale.');
+        }
+
+        $request->validate([
+            'new_subcategories' => 'required|array|min:1',
+            'new_subcategories.*.name' => 'required|string|max:255',
+            'new_subcategories.*.status' => 'required|in:active,inactive',
+            'new_subcategories.*.description' => 'nullable|string',
+        ]);
+
+        try {
+            \DB::beginTransaction();
+
+            $count = 0;
+            foreach ($request->input('new_subcategories') as $subcategory) {
+                if (!empty($subcategory['name'])) {
+                    Category::create([
+                        'name' => $subcategory['name'],
+                        'status' => $subcategory['status'],
+                        'description' => $subcategory['description'] ?? null,
+                        'parent_id' => $category->id,
+                        'level' => 2,
+                    ]);
+                    $count++;
+                }
+            }
+
+            \DB::commit();
+
+            return redirect()
+                ->route('categories.edit', $category)
+                ->with('success', "{$count} sous-catégorie(s) ajoutée(s) avec succès !");
+
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            
+            return redirect()
+                ->back()
+                ->with('error', 'Erreur lors de l\'ajout : ' . $e->getMessage());
+        }
     }
 
     /**
@@ -93,6 +199,8 @@ class CategoryController extends Controller
             ->where('id','!=', $category->id)
             ->orderBy('name')
             ->get();
+
+        $category->load('children.products');
 
         return view('categories.edit', compact('category', 'parentCategories'));
     }
@@ -116,7 +224,6 @@ class CategoryController extends Controller
     {
         $validated = $request->validated();
         
-        // Prevent circular reference
         if (!empty($validated['parent_id']) && $validated['parent_id'] == $category->id) {
             return redirect()
                 ->back()
@@ -124,7 +231,6 @@ class CategoryController extends Controller
                 ->with('error', 'Une catégorie ne peut pas être son propre parent.');
         }
         
-        // Check if this category has children and we're trying to make it a child
         if (!empty($validated['parent_id']) && $category->hasChildren()) {
             return redirect()
                 ->back()
@@ -144,14 +250,12 @@ class CategoryController extends Controller
      */
     public function destroy(Category $category): RedirectResponse
     {
-        // Check if category has children
         if ($category->hasChildren()) {
             return redirect()
                 ->route('categories.index')
                 ->with('error', 'Impossible de supprimer cette catégorie car elle contient des sous-catégories.');
         }
         
-        // Check if category has products
         if ($category->products()->count() > 0) {
             return redirect()
                 ->route('categories.index')
@@ -185,10 +289,7 @@ class CategoryController extends Controller
     }
 
     /**
-     * Get all parent categories (categories without parent)
-     * Used for cascading selects in product forms
-     * 
-     * @return JsonResponse
+     * Get all parent categories
      */
     public function getParentCategories(): JsonResponse
     {
@@ -203,10 +304,6 @@ class CategoryController extends Controller
 
     /**
      * Get child categories for a specific parent
-     * Used for cascading selects in product forms
-     * 
-     * @param Category $parent
-     * @return JsonResponse
      */
     public function getChildCategories(Category $parent): JsonResponse
     {
@@ -221,9 +318,6 @@ class CategoryController extends Controller
 
     /**
      * Get complete category hierarchy
-     * Returns parent categories with their children
-     * 
-     * @return JsonResponse
      */
     public function getCategoryHierarchy(): JsonResponse
     {
