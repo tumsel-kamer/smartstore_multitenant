@@ -20,6 +20,18 @@ if (!function_exists('format_currency')) {
     }
 }
 
+if (!function_exists('currency_symbol')) {
+    /**
+     * Retourner le symbole de la devise
+     *
+     * @return string
+     */
+    function currency_symbol(): string
+    {
+        return 'FCFA';
+    }
+}
+
 if (!function_exists('format_number')) {
     /**
      * Formater un nombre

@@ -315,49 +315,83 @@ class ExpenseController extends Controller
     }
 
     /**
-     * Export PDF
+     * Export PDF - Fixed version
      */
-    public function exportPdf(Request $request) : mixed
+    public function exportPdf(Request $request): mixed
     {
-        $year = $request->get('year', now()->year);
-        $month = $request->get('month'); // Can be null
-
+        // Get filters
         $query = Expense::with('expenseCategory')
-            ->where('user_id', auth()->id())
-            ->whereYear('expense_date', $year);
+            ->where('user_id', auth()->id());
 
-        // Conditionally add month filter
-        if ($month) {
-            $query->whereMonth('expense_date', $month);
+        // Apply date filters
+        if ($request->filled('date_from')) {
+            $query->whereDate('expense_date', '>=', $request->date_from);
         }
-        
+        if ($request->filled('date_to')) {
+            $query->whereDate('expense_date', '<=', $request->date_to);
+        }
+
+        // Apply category filter
+        if ($request->filled('category')) {
+            $query->where('expense_category_id', $request->category);
+        }
+
+        // Apply search filter
+        if ($request->filled('search')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('description', 'like', '%' . $request->search . '%')
+                ->orWhere('vendor_name', 'like', '%' . $request->search . '%')
+                ->orWhere('receipt_number', 'like', '%' . $request->search . '%');
+            });
+        }
+
         $expenses = $query->orderBy('expense_date', 'desc')->get();
 
-        // Calculate summary data
+        // Calculate statistics
         $totalAmount = $expenses->sum('amount');
         $totalCount = $expenses->count();
-        $summaryByCategory = $expenses->groupBy('expenseCategory.name')
-            ->map(function ($group) {
+        $averageAmount = $totalCount > 0 ? $totalAmount / $totalCount : 0;
+
+        // Group by category for summary
+        $byCategory = $expenses->groupBy('expense_category_id')
+            ->map(function ($categoryExpenses) {
                 return [
-                    'name' => $group->first()->category_name,
-                    'total' => $group->sum('amount'),
-                    'count' => $group->count(),
+                    'category' => $categoryExpenses->first()->expenseCategory->name ?? 'N/A',
+                    'total' => $categoryExpenses->sum('amount'),
+                    'count' => $categoryExpenses->count(),
                 ];
-            })->sortByDesc('total');
+            })
+            ->sortByDesc('total')
+            ->values();
 
-        // Prepare dynamic title and filename
-        $filename = 'expenses-' . $year . '.pdf';
-        $periodTitle = "the year {$year}";
+        // Prepare statistics array for the view
+        $stats = [
+            'total' => $totalAmount,
+            'count' => $totalCount,
+            'average' => $averageAmount,
+            'date_from' => $request->date_from,
+            'date_to' => $request->date_to,
+        ];
 
-        if ($month) {
-            $monthName = Carbon::create()->month($month)->translatedFormat('F');
-            $periodTitle = "{$monthName} {$year}";
-            $filename = 'expenses-' . $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT) . '.pdf';
-        }
+        // Generate filename
+        $filename = 'depenses_' . now()->format('Y-m-d_His') . '.pdf';
 
-        $data = compact('expenses', 'year', 'month', 'periodTitle', 'totalAmount', 'totalCount', 'summaryByCategory');
+        // Prepare data for view
+        $data = compact('expenses', 'stats', 'byCategory');
 
+        // Load view and generate PDF
         $pdf = Pdf::loadView('expenses.export.pdf', $data);
+
+        // Optional: Set paper size and orientation
+        $pdf->setPaper('a4', 'portrait');
+
+        // Options DomPDF pour améliorer le rendu
+        $pdf->setOptions([
+            'defaultFont' => 'DejaVu Sans',
+            'isHtml5ParserEnabled' => true,
+            'isRemoteEnabled' => false,
+            'chroot' => public_path(),
+        ]);
 
         return $pdf->download($filename);
     }
