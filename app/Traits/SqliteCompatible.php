@@ -1,5 +1,4 @@
 <?php
-// App/Traits/SqliteCompatible.php
 
 namespace App\Traits;
 
@@ -8,305 +7,186 @@ use Illuminate\Support\Facades\DB;
 trait SqliteCompatible
 {
     /**
-     * Get database connection type
+     * Get the database driver name
      */
-    public function getDatabaseType(): string
+    protected function getDatabaseDriver(): string
     {
-        return config('database.default');
+        return DB::connection()->getDriverName();
     }
 
     /**
      * Check if using SQLite
      */
-    public function isSqlite(): bool
+    protected function isSqlite(): bool
     {
-        return $this->getDatabaseType() === 'sqlite';
+        return $this->getDatabaseDriver() === 'sqlite';
     }
 
     /**
      * Check if using MySQL
      */
-    public function isMysql(): bool
+    protected function isMysql(): bool
     {
-        return $this->getDatabaseType() === 'mysql';
+        return in_array($this->getDatabaseDriver(), ['mysql', 'mariadb']);
     }
 
     /**
      * Check if using PostgreSQL
      */
-    public function isPgsql(): bool
+    protected function isPostgres(): bool
     {
-        return $this->getDatabaseType() === 'pgsql';
+        return $this->getDatabaseDriver() === 'pgsql';
     }
 
     /**
-     * Get month expression compatible with database
+     * Get the YEAR expression for the current database
      */
-    public function getMonthExpression($column)
+    protected function yearExpression(string $column): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw('CAST(strftime("%m", ' . $column . ') AS INTEGER)');
-            case 'pgsql':
-                return DB::raw('EXTRACT(MONTH FROM ' . $column . ')');
-            case 'mysql':
-            default:
-                return DB::raw('MONTH(' . $column . ')');
-        }
-    }
-    
-    /**
-     * Get year expression compatible with database
-     */
-    public function getYearExpression($column)
-    {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw('strftime("%Y", ' . $column . ')');
-            case 'pgsql':
-                return DB::raw('EXTRACT(YEAR FROM ' . $column . ')');
-            case 'mysql':
-            default:
-                return DB::raw('YEAR(' . $column . ')');
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "strftime('%Y', {$column})",
+            'pgsql' => "EXTRACT(YEAR FROM {$column})",
+            default => "YEAR({$column})", // MySQL, MariaDB
+        };
     }
 
     /**
-     * Get day expression compatible with database
+     * Get the MONTH expression for the current database
      */
-    public function getDayExpression($column)
+    protected function monthExpression(string $column): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw('CAST(strftime("%d", ' . $column . ') AS INTEGER)');
-            case 'pgsql':
-                return DB::raw('EXTRACT(DAY FROM ' . $column . ')');
-            case 'mysql':
-            default:
-                return DB::raw('DAY(' . $column . ')');
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "strftime('%m', {$column})",
+            'pgsql' => "EXTRACT(MONTH FROM {$column})",
+            default => "MONTH({$column})", // MySQL, MariaDB
+        };
     }
 
     /**
-     * Get date format expression compatible with database
+     * Get the DAY expression for the current database
      */
-    public function getDateFormatExpression($column, $format = 'Y-m-d')
+    protected function dayExpression(string $column): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                // SQLite strftime format conversion
-                $sqliteFormat = str_replace(
-                    ['Y', 'm', 'd', 'H', 'i', 's'],
-                    ['%Y', '%m', '%d', '%H', '%M', '%S'],
-                    $format
-                );
-                return DB::raw('strftime("' . $sqliteFormat . '", ' . $column . ')');
-            case 'pgsql':
-                // PostgreSQL TO_CHAR format
-                $pgsqlFormat = str_replace(
-                    ['Y', 'm', 'd', 'H', 'i', 's'],
-                    ['YYYY', 'MM', 'DD', 'HH24', 'MI', 'SS'],
-                    $format
-                );
-                return DB::raw('TO_CHAR(' . $column . ', \'' . $pgsqlFormat . '\')');
-            case 'mysql':
-            default:
-                // MySQL DATE_FORMAT
-                $mysqlFormat = str_replace(
-                    ['Y', 'm', 'd', 'H', 'i', 's'],
-                    ['%Y', '%m', '%d', '%H', '%i', '%s'],
-                    $format
-                );
-                return DB::raw('DATE_FORMAT(' . $column . ', "' . $mysqlFormat . '")');
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "strftime('%d', {$column})",
+            'pgsql' => "EXTRACT(DAY FROM {$column})",
+            default => "DAY({$column})", // MySQL, MariaDB
+        };
     }
 
     /**
-     * Add year condition compatible with database
+     * Get the DATE expression for the current database
      */
-    public function whereYearCompatible($query, $column, $year)
+    protected function dateExpression(string $column): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return $query->whereRaw('strftime("%Y", ' . $column . ') = ?', [(string)$year]);
-            case 'pgsql':
-                return $query->whereRaw('EXTRACT(YEAR FROM ' . $column . ') = ?', [(string)$year]);
-            case 'mysql':
-            default:
-                return $query->whereYear($column, $year);
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "DATE({$column})",
+            'pgsql' => "{$column}::DATE",
+            default => "DATE({$column})", // MySQL, MariaDB
+        };
     }
 
     /**
-     * Add month condition compatible with database
+     * Get the WEEK expression for the current database
      */
-    public function whereMonthCompatible($query, $column, $month)
+    protected function weekExpression(string $column): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return $query->whereRaw('CAST(strftime("%m", ' . $column . ') AS INTEGER) = ?', [(int)$month]);
-            case 'pgsql':
-                return $query->whereRaw('EXTRACT(MONTH FROM ' . $column . ') = ?', [(int)$month]);
-            case 'mysql':
-            default:
-                return $query->whereMonth($column, $month);
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "strftime('%W', {$column})",
+            'pgsql' => "EXTRACT(WEEK FROM {$column})",
+            default => "WEEK({$column})", // MySQL, MariaDB
+        };
     }
 
     /**
-     * Add date range condition compatible with database
+     * Get the QUARTER expression for the current database
      */
-    public function whereDateRangeCompatible($query, $column, $startDate, $endDate)
+    protected function quarterExpression(string $column): string
     {
-        return $query->whereBetween($column, [$startDate, $endDate]);
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "CAST((CAST(strftime('%m', {$column}) AS INTEGER) + 2) / 3 AS INTEGER)",
+            'pgsql' => "EXTRACT(QUARTER FROM {$column})",
+            default => "QUARTER({$column})", // MySQL, MariaDB
+        };
     }
 
     /**
-     * Get group by month expression for charts and reports
+     * Get the HOUR expression for the current database
      */
-    public function getGroupByMonthExpression($column, $alias = 'period')
+    protected function hourExpression(string $column): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw('strftime("%Y-%m", ' . $column . ') as ' . $alias);
-            case 'pgsql':
-                return DB::raw('TO_CHAR(' . $column . ', \'YYYY-MM\') as ' . $alias);
-            case 'mysql':
-            default:
-                return DB::raw('DATE_FORMAT(' . $column . ', "%Y-%m") as ' . $alias);
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "strftime('%H', {$column})",
+            'pgsql' => "EXTRACT(HOUR FROM {$column})",
+            default => "HOUR({$column})", // MySQL, MariaDB
+        };
     }
 
     /**
-     * Get group by year expression
+     * Get DATE_ADD expression for the current database
+     * 
+     * @param string $column The date column
+     * @param int $value The value to add
+     * @param string $unit The unit (day, month, year, hour, minute)
      */
-    public function getGroupByYearExpression($column, $alias = 'year')
+    protected function dateAddExpression(string $column, int $value, string $unit = 'day'): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw('strftime("%Y", ' . $column . ') as ' . $alias);
-            case 'pgsql':
-                return DB::raw('EXTRACT(YEAR FROM ' . $column . ') as ' . $alias);
-            case 'mysql':
-            default:
-                return DB::raw('YEAR(' . $column . ') as ' . $alias);
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "DATE({$column}, '+{$value} {$unit}')",
+            'pgsql' => "{$column} + INTERVAL '{$value} {$unit}'",
+            default => "DATE_ADD({$column}, INTERVAL {$value} " . strtoupper($unit) . ")", // MySQL
+        };
     }
 
     /**
-     * Get current timestamp expression
+     * Get DATE_SUB expression for the current database
+     * 
+     * @param string $column The date column
+     * @param int $value The value to subtract
+     * @param string $unit The unit (day, month, year, hour, minute)
      */
-    public function getCurrentTimestampExpression()
+    protected function dateSubExpression(string $column, int $value, string $unit = 'day'): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw("datetime('now')");
-            case 'pgsql':
-                return DB::raw('CURRENT_TIMESTAMP');
-            case 'mysql':
-            default:
-                return DB::raw('NOW()');
-        }
+        return match ($this->getDatabaseDriver()) {
+            'sqlite' => "DATE({$column}, '-{$value} {$unit}')",
+            'pgsql' => "{$column} - INTERVAL '{$value} {$unit}'",
+            default => "DATE_SUB({$column}, INTERVAL {$value} " . strtoupper($unit) . ")", // MySQL
+        };
     }
 
     /**
-     * Get date subtraction expression
+     * Get CONCAT expression for the current database
      */
-    public function getDateSubtractExpression($column, $days)
+    protected function concatExpression(array $columns): string
     {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw("datetime(" . $column . ", '-" . $days . " days')");
-            case 'pgsql':
-                return DB::raw($column . " - INTERVAL '" . $days . " days'");
-            case 'mysql':
-            default:
-                return DB::raw('DATE_SUB(' . $column . ', INTERVAL ' . $days . ' DAY)');
+        if ($this->isPostgres() || $this->isSqlite()) {
+            return implode(' || ', $columns);
         }
+        
+        return 'CONCAT(' . implode(', ', $columns) . ')';
     }
 
     /**
-     * Get limit/offset syntax compatible with database
+     * Get IF/CASE expression for the current database
      */
-    public function getLimitOffsetSyntax($limit, $offset = 0)
+    protected function ifExpression(string $condition, string $trueValue, string $falseValue): string
     {
-        $connection = $this->getDatabaseType();
-        
-        if ($connection === 'pgsql') {
-            return "LIMIT {$limit} OFFSET {$offset}";
+        if ($this->isSqlite() || $this->isPostgres()) {
+            return "CASE WHEN {$condition} THEN {$trueValue} ELSE {$falseValue} END";
         }
         
-        return "LIMIT {$offset}, {$limit}";
+        return "IF({$condition}, {$trueValue}, {$falseValue})";
     }
 
     /**
-     * Execute raw query with database-specific adaptations
+     * Get GROUP_CONCAT/STRING_AGG expression for the current database
      */
-    public function executeCompatibleQuery($query, $bindings = [])
+    protected function groupConcatExpression(string $column, string $separator = ','): string
     {
-        $connection = $this->getDatabaseType();
-        
-        // Adapte les requêtes spécifiques si nécessaire
-        if ($connection === 'pgsql') {
-            // PostgreSQL nécessite souvent des adaptations spécifiques
-            $query = str_replace('`', '"', $query); // Remplace les backticks par des doubles quotes
-        }
-        
-        return DB::select($query, $bindings);
-    }
-
-    /**
-     * Get database-specific random function
-     */
-    public function getRandomFunction()
-    {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-                return DB::raw('RANDOM()');
-            case 'pgsql':
-                return DB::raw('RANDOM()');
-            case 'mysql':
-            default:
-                return DB::raw('RAND()');
-        }
-    }
-
-    /**
-     * Get database-specific string concatenation operator
-     */
-    public function getConcatOperator()
-    {
-        $connection = $this->getDatabaseType();
-        
-        switch ($connection) {
-            case 'sqlite':
-            case 'pgsql':
-                return '||';
-            case 'mysql':
-            default:
-                return 'CONCAT';
-        }
+        return match ($this->getDatabaseDriver()) {
+            'pgsql' => "STRING_AGG({$column}, '{$separator}')",
+            'sqlite' => "GROUP_CONCAT({$column}, '{$separator}')",
+            default => "GROUP_CONCAT({$column} SEPARATOR '{$separator}')", // MySQL
+        };
     }
 }
