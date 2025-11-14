@@ -5,6 +5,7 @@ namespace App\Notifications\Channels;
 use App\Models\User;
 use Illuminate\Notifications\Notification;
 use GuzzleHttp\Client;
+use Illuminate\Support\Facades\Log;
 
 class WhatsAppConnectChannel
 {
@@ -53,7 +54,7 @@ class WhatsAppConnectChannel
 
         // Vous pouvez ajouter une logique de journalisation ou de gestion des erreurs ici
         if ($response->getStatusCode() !== 200) {
-            \Log::error('Failed to send WhatsApp message: ' . $response->getBody());
+            Log::error('Failed to send WhatsApp message: ' . $response->getBody());
         }
     }
 }
