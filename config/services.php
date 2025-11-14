@@ -35,5 +35,9 @@ return [
         ],
     ],
 
-];
+    'whatsapp_connect' => [
+        'api_key' => env('WHATSAPP_CONNECT_API_KEY'),
+        'sender_id' => env('WHATSAPP_CONNECT_SENDER_ID'),
+    ],
 
+];

@@ -193,6 +193,17 @@ class Customer extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    /**
+     * Route notifications for the WhatsApp channel.
+     *
+     * @param  \Illuminate\Notifications\Notification  $notification
+     * @return string|null
+     */
+    public function routeNotificationForWhatsApp(): ?string
+    {
+        return $this->phone; // Ou $this->mobile, selon le champ que vous utilisez pour WhatsApp
+    }
+
     // =====================================================
     // RELATIONS CRÉANCES
     // =====================================================

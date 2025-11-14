@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use App\Models\Order;
+use App\Notifications\Channels\WhatsAppConnectChannel;
 
 class OrderConfirmationNotification extends Notification implements ShouldQueue
 {
@@ -32,8 +33,7 @@ class OrderConfirmationNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        // You can add more channels here, like 'database' or 'sms'
-        return ['mail', 'database'];
+        return ['mail', 'database', WhatsAppConnectChannel::class];
     }
 
     /**
@@ -71,6 +71,38 @@ class OrderConfirmationNotification extends Notification implements ShouldQueue
             'order_id' => $this->order->id,
             'amount' => $this->order->total_amount,
             'message' => 'Votre commande #' . $this->order->id . ' a été confirmée.',
+        ];
+    }
+
+    /**
+     * Get the WhatsApp representation of the notification.
+     *
+     * @param  object  $notifiable
+     * @return array<string, mixed>
+     */
+    public function toWhatsApp(object $notifiable): array
+    {
+        return [
+            'template_name' => 'order_confirmation', // Nom du template WhatsApp pré-approuvé
+            'language_code' => 'fr',
+            'components' => [
+                [
+                    'type' => 'body',
+                    'parameters' => [
+                        ['type' => 'text', 'text' => $notifiable->name],
+                        ['type' => 'text', 'text' => $this->order->id],
+                        ['type' => 'text', 'text' => number_format($this->order->total_amount, 0, ',', ' ') . ' FCFA'],
+                    ],
+                ],
+                [
+                    'type' => 'button',
+                    'sub_type' => 'url',
+                    'index' => 0,
+                    'parameters' => [
+                        ['type' => 'text', 'text' => route('orders.show', $this->order->id)],
+                    ],
+                ],
+            ],
         ];
     }
 }
