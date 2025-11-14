@@ -18,12 +18,15 @@ class BankDeposit extends Model
         'reference',
         'amount',
         'deposit_date',
-        'deposit_method',
+        'method',              // Une seule colonne pour la méthode
         'check_number',
         'description',
         'status',
         'notes',
         'attachment',
+        'proof_document',
+        'deposited_by',
+        'verified_by',
     ];
 
     protected $casts = [
@@ -46,5 +49,15 @@ class BankDeposit extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function depositor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deposited_by');
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
     }
 }

@@ -62,7 +62,7 @@ class BankDepositController extends Controller
                 'amount' => $validated['amount'],
                 'deposit_date' => $validated['deposit_date'],
                 'description' => $validated['description'] ?? null,
-                'method' => $validated['payment_method'],
+                'method' => $validated['payment_method'], // Une seule colonne maintenant
                 'proof_document' => $proofDocumentPath,
                 // Générer une référence unique
                 'reference' => 'DEP' . date('YmdHis') . str_pad(rand(1, 999), 3, '0', STR_PAD_LEFT),
@@ -189,7 +189,7 @@ class BankDepositController extends Controller
                 'amount' => $validated['amount'],
                 'deposit_date' => $validated['deposit_date'],
                 'description' => $validated['description'] ?? null,
-                'method' => $validated['payment_method'], 
+                'method' => $validated['payment_method'], // Une seule colonne maintenant
                 'status' => $validated['status'],
                 'proof_document' => $proofDocumentPath,
             ];
