@@ -19,6 +19,7 @@ return new class extends Migration
             $table->integer('stock')->default(0);
             $table->integer('min_stock')->default(0);
             $table->integer('max_stock')->default(0);
+            $table->date('stock_entry_date')->nullable();
             $table->foreignId('category_id')->constrained()->onDelete('cascade');
             $table->string('brand')->nullable();
             $table->string('model')->nullable();
