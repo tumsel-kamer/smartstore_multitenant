@@ -19,16 +19,16 @@ class WhatsAppConnectChannel
      * Send the given notification.
      *
      * @param  mixed  $notifiable
-     * @param  \Illuminate\Notifications\Notification  $notification
+     * @param  mixed  $notification
      * @return void
      */
-    public function send($notifiable, Notification $notification)
+    public function send($notifiable, $notification)
     {
         if (! $to = $notifiable->routeNotificationFor('whatsapp')) {
             return;
         }
 
-        $message = $notification->toWhatsApp($notifiable);
+        $message = method_exists($notification, 'toWhatsApp') ? $notification->toWhatsApp($notifiable) : [];
 
         // Assurez-vous que le numéro de téléphone est au format international sans '+'
         $phoneNumber = preg_replace('/[^0-9]/', '', $to);
