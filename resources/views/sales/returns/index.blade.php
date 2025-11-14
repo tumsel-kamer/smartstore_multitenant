@@ -235,6 +235,29 @@
                                                 <i class="fas fa-eye"></i>
                                             </a>
                                             @endcan
+
+                                            {{-- Boutons de modification et suppression pour les retours en attente --}}
+                                            @if($return->status === 'pending')
+                                                @can('modifier-retours-ventes', $return)
+                                                <a href="{{ route('sales.returns.edit', $return) }}" 
+                                                   class="btn btn-outline-primary btn-sm" title="Modifier le retour">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>    
+                                                @endcan
+                                                @can('supprimer-retours-ventes', $return)
+                                                <form method="POST" action="{{ route('sales.returns.destroy', $return) }}" 
+                                                      class="d-inline">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm" 
+                                                            title="Supprimer le retour" 
+                                                            onclick="return confirm('Êtes-vous sûr de vouloir supprimer ce retour ?')">
+                                                        <i class="fas fa-trash-alt"></i>
+                                                    </button>
+                                                </form>
+                                                @endcan
+                                            @endif
+                                            {{-- Menu déroulant pour changer le statut --}}
                                             @can('modifier-retours-ventes', $return)
                                             @if($return->status === 'pending') {{-- La logique métier reste --}}
                                                 <div class="btn-group" role="group">

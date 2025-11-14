@@ -29,7 +29,10 @@ class DatabaseSeeder extends Seeder
 
             // Sales
             SalesTableSeeder::class,
+
+            // Sales Returns
             SaleReturnsTableSeeder::class,
+            SaleReturnReasonsSeeder::class,
 
             // Receivables
             ReceivableTableSeeder::class,

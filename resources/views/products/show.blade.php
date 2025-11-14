@@ -23,6 +23,18 @@
                     <hr>
                     <p><strong>Description:</strong></p>
                     <p>{{ $product->description ?: 'N/A' }}</p>
+
+                    <div class="mt-4">
+                        <h5>Actions WhatsApp</h5>
+                        <div class="d-flex gap-2">
+                            <a href="{{ App\Helpers\WhatsAppHelper::contactLink(config('app.store_phone'), 'Bonjour, je suis intéressé par le produit : ' . $product->name . ' (SKU: ' . $product->sku . ')') }}" target="_blank" class="btn btn-success">
+                                <i class="fab fa-whatsapp me-2"></i>Contacter via WhatsApp
+                            </a>
+                            <a href="{{ App\Helpers\WhatsAppHelper::shareLink('Découvrez ce produit sur SmartStore : ' . $product->name, route('products.show', $product)) }}" target="_blank" class="btn btn-info text-white">
+                                <i class="fab fa-whatsapp me-2"></i>Partager sur WhatsApp
+                            </a>
+                        </div>
+                    </div>
                 </div>
                 <div class="col-md-6">
                     <ul class="list-group list-group-flush">

@@ -63,6 +63,15 @@ Route::middleware('can:gerer-retours')->group(function () {
     
     Route::prefix('sales/returns')->name('sales.returns.')->group(function () {
         
+        // === ROUTES POUR LA RECHERCHE ===
+        // Recherche de ventes pour retours
+        Route::post('search-sales', [SaleReturnController::class, 'searchSales'])
+            ->name('searchSales');
+        
+        // Détails d'une vente pour retour
+        Route::get('sale-details/{sale}', [SaleReturnController::class, 'getSaleDetails'])
+            ->name('saleDetails');
+        
         // Reports routes
         Route::get('reports', [SaleReturnController::class, 'reports'])
             ->name('reports');
@@ -166,14 +175,16 @@ Route::middleware('can:supprimer-ventes')->group(function () {
  * - DELETE /sales/{sale} ..................... Delete sale
  * 
  * Sales Returns Routes:
- * - GET    /sales/returns/reports ............ Returns reports
- * - GET    /sales/returns/reports/export ..... Export reports as PDF
- * - GET    /sales/returns/pending ............ List pending returns
- * - PATCH  /sales/returns/{return}/status .... Update return status
- * - POST   /sales/returns/bulk-update ........ Bulk update returns
- * - GET    /sales/returns .................... List all returns
- * - GET    /sales/returns/create ............. Create new return form
- * - POST   /sales/returns .................... Store new return
- * - GET    /sales/returns/{return} ........... Show return details
- * - DELETE /sales/returns/{return} ........... Delete return
+ * - POST   /sales/returns/search-sales ..... Recherche de ventes pour retours
+ * - GET    /sales/returns/sale-details/{sale} ... Détails d'une vente pour retour
+ * - GET    /sales/returns/reports ........... Rapports des retours
+ * - GET    /sales/returns/reports/export .... Export PDF des rapports
+ * - GET    /sales/returns/pending ........... Liste des retours en attente
+ * - PATCH  /sales/returns/{return}/status ... Mettre à jour le statut d'un retour
+ * - POST   /sales/returns/bulk-update ....... Mise à jour groupée des retours
+ * - GET    /sales/returns ................... Liste de tous les retours
+ * - GET    /sales/returns/create ............ Formulaire de création
+ * - POST   /sales/returns ................... Créer un retour
+ * - GET    /sales/returns/{return} .......... Détails d'un retour
+ * - DELETE /sales/returns/{return} .......... Supprimer un retour
  */

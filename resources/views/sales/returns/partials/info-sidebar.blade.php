@@ -61,19 +61,3 @@
         </a>
     </div>
 </div>
-```
-
----
-
-## 🗂️ **Structure Complète des Fichiers à Créer**
-```
-resources/
-└── views/
-    ├── partials/
-    │   ├── validation-errors.blade.php     ← CRÉER
-    │   └── session-alerts.blade.php        ← CRÉER
-    └── sales/
-        └── returns/
-            ├── create.blade.php                (existe déjà)
-            └── partials/
-                └── info-sidebar.blade.php      ← CRÉER

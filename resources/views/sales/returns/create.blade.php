@@ -144,6 +144,9 @@
 
 @push('scripts')
 <script>
+// Ajoutez ceci en haut du script
+console.log('SaleReturnForm loaded at: {{ now() }}');
+
 class SaleReturnForm {
     constructor() {
         this.saleIdInput = document.getElementById('sale_id');
@@ -157,12 +160,14 @@ class SaleReturnForm {
         this.saleItems = document.getElementById('saleItems');
         this.selectedSaleId = document.getElementById('selectedSaleId');
         
+        // Base URL pour les appels API (fonctionne en web et Electron)
+        this.baseUrl = window.location.origin;
+        
         this.initEventListeners();
         this.loadPreselectedSale();
     }
 
     initEventListeners() {
-        // Recherche par ID
         this.loadSaleByIdBtn?.addEventListener('click', () => this.loadSaleById());
         this.saleIdInput?.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') {
@@ -171,7 +176,6 @@ class SaleReturnForm {
             }
         });
 
-        // Recherche par critères variés
         this.searchSalesBtn?.addEventListener('click', () => this.searchSales());
         this.searchTermInput?.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') {
@@ -180,7 +184,6 @@ class SaleReturnForm {
             }
         });
 
-        // Recherche par date
         this.saleDateInput?.addEventListener('change', () => {
             if (this.saleDateInput.value) {
                 this.searchSales();
@@ -195,12 +198,10 @@ class SaleReturnForm {
             sale_id: this.saleIdInput?.value || ''
         };
 
-        // Supprimer les champs vides
         Object.keys(searchData).forEach(key => {
             if (!searchData[key]) delete searchData[key];
         });
 
-        // Si aucun critère de recherche, afficher un message
         if (Object.keys(searchData).length === 0) {
             this.showSalesListMessage('Veuillez saisir au moins un critère de recherche');
             return;
@@ -209,13 +210,13 @@ class SaleReturnForm {
         this.setSearchLoadingState(true);
 
         try {
-            const response = await fetch(`{{ route('api.sales.search') }}`, {
+            const response = await fetch(`${this.baseUrl}/sales/returns/search-sales`, {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
                 },
                 body: JSON.stringify(searchData)
             });
@@ -237,6 +238,64 @@ class SaleReturnForm {
             this.showSalesListMessage('Erreur lors de la recherche des ventes. Veuillez réessayer.');
         } finally {
             this.setSearchLoadingState(false);
+        }
+    }
+
+    async loadSaleById() {
+        const saleId = this.saleIdInput?.value;
+        if (!saleId) {
+            this.showError('Veuillez saisir un ID de vente');
+            return;
+        }
+        await this.loadSaleDetails(saleId);
+    }
+
+    async loadSaleDetails(saleId = null) {
+        const targetSaleId = saleId || this.saleIdInput?.value;
+        if (!targetSaleId) {
+            this.hideSaleDetails();
+            return;
+        }
+
+        this.setLoadingState(true);
+
+        try {
+            const response = await fetch(`${this.baseUrl}/sales/returns/sale-details/${targetSaleId}`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                }
+            });
+            
+            if (!response.ok) {
+                if (response.status === 404) {
+                    throw new Error('Vente non trouvée. Veuillez vérifier l\'ID de la vente.');
+                }
+                throw new Error(`Erreur HTTP! statut: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            
+            if (!result.success) {
+                throw new Error(result.message || 'Échec du chargement des détails de la vente');
+            }
+
+            if (!result.sale.can_be_returned) {
+                throw new Error('Cette vente ne peut pas être retournée (statut non complet ou délai dépassé).');
+            }
+
+            this.populateSaleDetails(result.sale);
+            this.populateSaleItems(result.items);
+            this.showSaleDetails();
+
+        } catch (error) {
+            console.error('Erreur lors du chargement des détails de la vente:', error);
+            this.showError(error.message || 'Erreur lors du chargement des détails de la vente. Veuillez réessayer.');
+            this.hideSaleDetails();
+        } finally {
+            this.setLoadingState(false);
         }
     }
 
@@ -274,9 +333,12 @@ class SaleReturnForm {
                             </div>
                         </div>
                         <div class="col-md-4 text-end">
-                            <button type="button" class="btn btn-sm btn-outline-primary select-sale-btn">
-                                <i class="fas fa-check me-1"></i>Sélectionner
-                            </button>
+                            ${sale.can_be_returned 
+                                ? `<button type="button" class="btn btn-sm btn-outline-primary select-sale-btn">
+                                    <i class="fas fa-check me-1"></i>Sélectionner
+                                   </button>`
+                                : `<span class="badge bg-secondary">Non retournable</span>`
+                            }
                         </div>
                     </div>
                 </div>
@@ -285,7 +347,6 @@ class SaleReturnForm {
 
         this.salesList.innerHTML = html;
 
-        // Ajouter les écouteurs d'événements aux boutons de sélection
         this.salesList.querySelectorAll('.select-sale-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const saleItem = e.target.closest('.sale-item');
@@ -306,67 +367,16 @@ class SaleReturnForm {
                 <p>${message}</p>
             </div>
         `;
+        
+        if (this.resultsCount) {
+            this.resultsCount.textContent = 'Aucune recherche effectuée';
+        }
     }
 
     async selectSale(saleId) {
         this.saleIdInput.value = saleId;
         await this.loadSaleDetails(saleId);
-        
-        // Défiler vers les détails de la vente
-        this.saleDetails.scrollIntoView({ behavior: 'smooth' });
-    }
-
-    async loadSaleById() {
-        const saleId = this.saleIdInput?.value;
-        if (!saleId) {
-            this.showError('Veuillez saisir un ID de vente');
-            return;
-        }
-        await this.loadSaleDetails(saleId);
-    }
-
-    async loadSaleDetails(saleId = null) {
-        const targetSaleId = saleId || this.saleIdInput?.value;
-        if (!targetSaleId) {
-            this.hideSaleDetails();
-            return;
-        }
-
-        this.setLoadingState(true);
-
-        try {
-            const response = await fetch(`{{ url('/api/sales') }}/${targetSaleId}/details`, {
-                method: 'GET',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                }
-            });
-            
-            if (!response.ok) {
-                if (response.status === 404) {
-                    throw new Error('Vente non trouvée. Veuillez vérifier l\'ID de la vente.');
-                }
-                throw new Error(`Erreur HTTP! statut: ${response.status}`);
-            }
-            
-            const result = await response.json();
-            
-            if (!result.success) {
-                throw new Error(result.message || 'Échec du chargement des détails de la vente');
-            }
-
-            this.populateSaleDetails(result.sale);
-            this.populateSaleItems(result.items);
-            this.showSaleDetails();
-
-        } catch (error) {
-            console.error('Erreur lors du chargement des détails de la vente:', error);
-            this.showError(error.message || 'Erreur lors du chargement des détails de la vente. Veuillez réessayer.');
-        } finally {
-            this.setLoadingState(false);
-        }
+        this.saleDetails?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     populateSaleDetails(saleData) {
@@ -382,7 +392,7 @@ class SaleReturnForm {
         }
         if (elements.saleNumber) elements.saleNumber.textContent = `#${saleData.id}`;
         if (elements.saleDate) elements.saleDate.textContent = new Date(saleData.created_at).toLocaleDateString('fr-FR');
-        if (elements.saleTotal) elements.saleTotal.textContent = `${this.formatCurrency(saleData.total_amount)}`;
+        if (elements.saleTotal) elements.saleTotal.textContent = this.formatCurrency(saleData.total_amount);
         if (elements.customerName) elements.customerName.textContent = saleData.customer_name || 'Client anonyme';
     }
 
@@ -446,11 +456,12 @@ class SaleReturnForm {
                                 class="form-select form-select-sm reason-select" 
                                 ${!isReturnable ? 'disabled' : ''}>
                             <option value="">-- Choisir une raison --</option>
-                            <option value="Produit défectueux">Produit défectueux</option>
-                            <option value="Erreur de commande">Erreur de commande</option>
-                            <option value="Changement d'avis client">Changement d'avis client</option>
-                            <option value="Produit endommagé">Produit endommagé</option>
-                            <option value="Autre">Autre</option>
+                            <option value="defective">Produit défectueux</option>
+                            <option value="wrong_item">Mauvais article</option>
+                            <option value="damaged">Produit endommagé</option>
+                            <option value="not_as_described">Non conforme à la description</option>
+                            <option value="customer_change_mind">Client a changé d'avis</option>
+                            <option value="other">Autre</option>
                         </select>
                     </div>
                 </div>
@@ -458,7 +469,6 @@ class SaleReturnForm {
             </div>
         `;
 
-        // Ajouter un écouteur d'événement pour la validation de la quantité
         const quantityInput = cardDiv.querySelector('.quantity-return-input');
         const reasonSelect = cardDiv.querySelector('.reason-select');
         
@@ -473,7 +483,6 @@ class SaleReturnForm {
                     reasonSelect.classList.remove('is-invalid');
                 }
                 
-                // Valider par rapport à la quantité disponible
                 if (qty > availableQuantity) {
                     quantityInput.value = availableQuantity;
                     this.showNotification(`Quantité maximale: ${availableQuantity}`, 'warning');
@@ -496,7 +505,7 @@ class SaleReturnForm {
         if (!this.loadSaleByIdBtn) return;
 
         if (isLoading) {
-            this.loadSaleByIdBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Chargement...';
+            this.loadSaleByIdBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
             this.loadSaleByIdBtn.disabled = true;
         } else {
             this.loadSaleByIdBtn.innerHTML = '<i class="fas fa-search"></i>';
@@ -525,7 +534,6 @@ class SaleReturnForm {
     }
 
     showError(message) {
-        // Supprimer les alertes d'erreur existantes
         document.querySelectorAll('.alert-danger.dynamic-alert').forEach(el => el.remove());
 
         const alertDiv = document.createElement('div');
@@ -535,7 +543,6 @@ class SaleReturnForm {
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
 
-        // Insérer en haut du conteneur
         const container = document.querySelector('.container-fluid .row .col-12');
         if (container) {
             container.insertBefore(alertDiv, container.children[1]);
@@ -560,7 +567,6 @@ class SaleReturnForm {
 
         document.body.appendChild(alertDiv);
 
-        // Suppression automatique après 4 secondes
         setTimeout(() => {
             if (alertDiv.parentNode) {
                 alertDiv.remove();
@@ -594,7 +600,6 @@ class SaleReturnForm {
         let hasValidReturns = false;
         let isValid = true;
 
-        // Vérifier chaque article
         for (let i = 0; i < quantityInputs.length; i++) {
             const quantityInput = quantityInputs[i];
             const reasonSelect = reasonSelects[i];
@@ -603,7 +608,6 @@ class SaleReturnForm {
             if (quantity > 0) {
                 hasValidReturns = true;
                 
-                // Vérifier si la raison est fournie
                 if (!reasonSelect.value) {
                     reasonSelect.classList.add('is-invalid');
                     isValid = false;
@@ -622,11 +626,9 @@ class SaleReturnForm {
     }
 }
 
-// Initialiser quand le DOM est prêt
 document.addEventListener('DOMContentLoaded', () => {
     window.saleReturnForm = new SaleReturnForm();
     
-    // Validation du formulaire avant soumission
     document.getElementById('returnForm')?.addEventListener('submit', (e) => {
         if (!window.saleReturnForm.validateForm()) {
             e.preventDefault();

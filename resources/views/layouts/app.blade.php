@@ -9,7 +9,8 @@
     <title>{{ config('app.name', 'BestComputer') }} - @yield('title', 'Tableau de Bord')</title>
 
     <!-- Styles Locaux -->
-    <!--- link href="{{ asset('css/bootstrap.min.css') }}" rel="stylesheet" -->
+    <link href="{{ asset('css/fontawesome.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/bootstrap.min.css') }}" rel="stylesheet">
 
     <!-- Bootstrap CSS CDN -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -19,14 +20,14 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Styles Locaux -->
-    <!--<link rel="stylesheet" href="{{ asset('css/fontawesome.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/all.min.css') }}">-->
+    <link rel="stylesheet" href="{{ asset('css/fontawesome.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/all.min.css') }}">
 
     <!-- Fonts Locaux -->
-    <!-- <link href="{{ asset('fonts/nunito.css') }}" rel="stylesheet"> -->
+    <link href="{{ asset('fonts/nunito.css') }}" rel="stylesheet">
 
     <!-- Chart.js Local -->
-    <!--<script src="{{ asset('js/chart.min.js') }}"></script>-->
+    <script src="{{ asset('js/chart.min.js') }}"></script>
 
     <!-- Styles des menus -->
     <link href="{{ asset('css/menu-styles.css') }}" rel="stylesheet">

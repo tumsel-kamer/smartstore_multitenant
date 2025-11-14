@@ -406,6 +406,19 @@
     .remove-btn:hover {
         transform: scale(1.1);
     }
+    
+    /* Fix z-index for modal - doit être supérieur à celui de la navbar (1030) et des dropdowns (10000) */
+    #deleteModal.modal {
+        z-index: 10600 !important;
+    }
+    
+    #deleteModal ~ .modal-backdrop {
+        z-index: 10599 !important;
+    }
+    
+    .modal-backdrop.show {
+        z-index: 10599 !important;
+    }
 </style>
 @endpush
 

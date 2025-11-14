@@ -20,10 +20,10 @@ class SaleReturnController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('can:voir-retours-ventes')->only(['index', 'pending', 'show', 'reports', 'getSaleDetails', 'getReturnStatistics']);
+        $this->middleware('can:voir-retours-ventes')->only(['index', 'pending', 'show', 'reports', 'getSaleDetails', 'getReturnStatistics', 'searchSales']);
         $this->middleware('can:creer-retours-ventes')->only(['create', 'store']);
         $this->middleware('can:modifier-retours-ventes')->only(['updateStatus', 'bulkUpdate']);
-        // Il n'y a pas de méthode destroy, donc pas de permission 'supprimer-retours-ventes' ici.
+        $this->middleware('can:supprimer-retours-ventes')->only(['destroy']);
     }
 
     public function index(Request $request)
@@ -68,6 +68,68 @@ class SaleReturnController extends Controller
             'estimatedValue',
             'oldestDays',
         ));
+    }
+
+    // Ajoutez ces méthodes dans votre SaleReturnController existant
+
+    /**
+     * Recherche des ventes pour les retours
+     */
+    public function searchSales(Request $request)
+    {
+        try {
+            $query = Sale::with(['customer', 'items.product'])
+                ->where('status', 'completed') // Seulement les ventes complétées
+                ->orderBy('created_at', 'desc');
+
+            // Recherche par ID de vente
+            if ($request->filled('sale_id')) {
+                $query->where('id', $request->sale_id);
+            }
+
+            // Recherche par date
+            if ($request->filled('sale_date')) {
+                $query->whereDate('created_at', $request->sale_date);
+            }
+
+            // Recherche par terme (client, produit, SKU)
+            if ($request->filled('search_term')) {
+                $searchTerm = '%' . $request->search_term . '%';
+                $query->where(function($q) use ($searchTerm) {
+                    $q->whereHas('customer', function($customerQuery) use ($searchTerm) {
+                        $customerQuery->where('name', 'like', $searchTerm);
+                    })
+                    ->orWhereHas('items.product', function($productQuery) use ($searchTerm) {
+                        $productQuery->where('name', 'like', $searchTerm)
+                                    ->orWhere('sku', 'like', $searchTerm);
+                    });
+                });
+            }
+
+            $sales = $query->limit(20)->get();
+
+            return response()->json([
+                'success' => true,
+                'sales' => $sales->map(function($sale) {
+                    return [
+                        'id' => $sale->id,
+                        'reference' => $sale->reference,
+                        'total_amount' => $sale->total_amount,
+                        'created_at' => $sale->created_at,
+                        'customer_name' => $sale->customer->name ?? 'Client anonyme',
+                        'items_count' => $sale->items->count(),
+                        'can_be_returned' => $sale->canBeReturned(),
+                    ];
+                })
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Erreur recherche ventes: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la recherche des ventes'
+            ], 500);
+        }
     }
 
     public function create(Request $request)
@@ -206,6 +268,131 @@ class SaleReturnController extends Controller
             ]);
             
             return back()->withErrors(['error' => $e->getMessage()])->withInput();
+        }
+    }
+
+    public function edit(SaleReturn $return)
+    {
+        $return->load(['sale.items.product', 'product', 'saleItem']);
+        
+        // Vérifier si le retour peut être modifié (seulement les retours en attente)
+        if ($return->status !== SaleReturnStatus::PENDING) {
+            return redirect()->route('sales.returns.show', $return)
+                ->with('error', 'Seuls les retours en attente peuvent être modifiés.');
+        }
+
+        return view('sales.returns.edit', compact('return'));
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, SaleReturn $return)
+    {
+        // Vérifier si le retour peut être modifié
+        if ($return->status !== SaleReturnStatus::PENDING) {
+            return back()->withErrors(['error' => 'Seuls les retours en attente peuvent être modifiés.']);
+        }
+
+        $request->validate([
+            'quantity_returned' => 'required|integer|min:1',
+            'reason' => 'required|string|max:255',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $oldQuantity = $return->quantity_returned;
+            $newQuantity = (int) $request->quantity_returned;
+
+            // Vérifier la quantité disponible
+            $existingReturns = SaleReturn::where('sale_item_id', $return->sale_item_id)
+                ->where('status', '!=', SaleReturnStatus::REJECTED)
+                ->where('id', '!=', $return->id) // Exclure le retour actuel
+                ->select(DB::raw('SUM(quantity_returned) as total_returned'))
+                ->first();
+
+            $alreadyReturned = $existingReturns->total_returned ?? 0;
+            $saleItem = $return->saleItem;
+
+            if (($alreadyReturned + $newQuantity) > $saleItem->quantity) {
+                $available = $saleItem->quantity - $alreadyReturned;
+                throw new \Exception("Quantité de retour trop élevée. Quantité disponible pour retour : {$available}");
+            }
+
+            // Calculer le nouveau montant de remboursement
+            $refundAmount = $saleItem->unit_price * $newQuantity;
+
+            // Mettre à jour le retour
+            $return->update([
+                'quantity_returned' => $newQuantity,
+                'refund_amount' => $refundAmount,
+                'reason' => $request->reason,
+            ]);
+
+            DB::commit();
+
+            Log::info("Retour modifié", [
+                'return_id' => $return->id,
+                'old_quantity' => $oldQuantity,
+                'new_quantity' => $newQuantity,
+                'user_id' => Auth::id()
+            ]);
+
+            return redirect()->route('sales.returns.show', $return)
+                ->with('success', 'Retour modifié avec succès!');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Erreur lors de la modification du retour", [
+                'error' => $e->getMessage(),
+                'return_id' => $return->id,
+                'user_id' => Auth::id()
+            ]);
+            
+            return back()->withErrors(['error' => $e->getMessage()])->withInput();
+        }
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(SaleReturn $return)
+    {
+        DB::beginTransaction();
+        try {
+            // Vérifier si le retour peut être supprimé (seulement les retours en attente)
+            if ($return->status !== SaleReturnStatus::PENDING) {
+                return back()->withErrors(['error' => 'Seuls les retours en attente peuvent être supprimés.']);
+            }
+
+            $returnId = $return->id;
+            $saleId = $return->sale_id;
+            $productName = $return->product->name;
+
+            // Supprimer le retour
+            $return->delete();
+
+            DB::commit();
+
+            Log::info("Retour supprimé", [
+                'return_id' => $returnId,
+                'sale_id' => $saleId,
+                'product_name' => $productName,
+                'user_id' => Auth::id()
+            ]);
+
+            return redirect()->route('sales.returns.index')
+                ->with('success', 'Retour supprimé avec succès!');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Erreur lors de la suppression du retour", [
+                'error' => $e->getMessage(),
+                'return_id' => $return->id,
+                'user_id' => Auth::id()
+            ]);
+            
+            return back()->withErrors(['error' => 'Erreur lors de la suppression du retour.']);
         }
     }
 
@@ -373,38 +560,48 @@ class SaleReturnController extends Controller
         }
     }
 
+    /**
+     * Détails d'une vente pour création de retour
+     */
     public function getSaleDetails($saleId)
     {
         try {
-            $sale = Sale::with(['items.product', 'returns'])->findOrFail($saleId);
-            
-            // Calculate already returned quantities for each sale item
+            $sale = Sale::with(['items.product', 'returns'])
+                ->where('status', 'completed')
+                ->findOrFail($saleId);
+
+            // Calculer les quantités déjà retournées
             $existingReturns = SaleReturn::where('sale_id', $sale->id)
                 ->where('status', '!=', SaleReturnStatus::REJECTED)
                 ->select('sale_item_id', DB::raw('SUM(quantity_returned) as total_returned'))
-                ->groupBy('sale_item_id')->get()->keyBy('sale_item_id');
+                ->groupBy('sale_item_id')
+                ->get()
+                ->keyBy('sale_item_id');
 
             $items = $sale->items->map(function ($item) use ($existingReturns) {
                 $alreadyReturned = $existingReturns->get($item->id)->total_returned ?? 0;
-                 return [
+                
+                return [
                     'id' => $item->id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product->name,
-                    'product_code' => $item->product->code ?? '',
+                    'product_sku' => $item->product->sku ?? '',
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price,
-                    'already_returned' => ($existingReturns->get($item->id)->total_returned ?? 0),
-                    'available_for_return' => $item->available_for_return
-                 ];
+                    'already_returned' => $alreadyReturned,
+                    'available_for_return' => max(0, $item->quantity - $alreadyReturned)
+                ];
             });
 
             return response()->json([
                 'success' => true,
                 'sale' => [
                     'id' => $sale->id,
+                    'reference' => $sale->reference,
                     'total_amount' => $sale->total_amount,
-                    'created_at' => $sale->created_at->format('d/m/Y H:i'),
-                    'customer_name' => $sale->customer->name ?? 'Client anonyme'
+                    'created_at' => $sale->created_at,
+                    'customer_name' => $sale->customer->name ?? 'Client anonyme',
+                    'can_be_returned' => $sale->canBeReturned()
                 ],
                 'items' => $items
             ]);
@@ -412,7 +609,7 @@ class SaleReturnController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Vente introuvable ou erreur lors du chargement.'
+                'message' => 'Vente introuvable ou erreur lors du chargement'
             ], 404);
         }
     }

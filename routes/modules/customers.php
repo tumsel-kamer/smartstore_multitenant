@@ -16,13 +16,16 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// ✅ ROUTES DE CRÉATION RAPIDE (DOIT ÊTRE EN PREMIER)
+Route::post('customers/quick-store', [CustomerController::class, 'quickStore'])->name('customers.quick-store');
+
 // Customer Import/Export Routes (must be BEFORE resource routes)
 Route::get('customers/import', [CustomerController::class, 'import'])->name('customers.import');
 Route::post('customers/import', [CustomerController::class, 'handleImport'])->name('customers.handleImport');
 Route::get('export/excel', [CustomerController::class, 'exportExcel'])->name('export.excel');
 Route::get('customers/export', [CustomerController::class, 'export'])->name('customers.export');
 
-// ✅ AJOUT DE LA ROUTE POUR LE TEMPLATE D'IMPORTATION
+// ✅ ROUTE POUR LE TEMPLATE D'IMPORTATION
 Route::get('customers/download-template', [CustomerController::class, 'downloadTemplate'])->name('customers.download-template');
 
 // Customer Search/Stats Routes 

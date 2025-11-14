@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerGroup;
 use App\Models\Customer;
 use App\Models\User;
+use App\Enums\CustomerStatus; // ✅ IMPORTANT
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\StoreCustomerPaymentRequest;
 use App\Http\Requests\UpdateCustomerRequest;
@@ -12,8 +13,8 @@ use App\Notifications\PaymentReminderNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
-use App\Exports\CustomersTemplateExport; // Add this line
-use Maatwebsite\Excel\Facades\Excel; // Add this line
+use App\Exports\CustomersTemplateExport;
+use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Illuminate\View\View;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,7 @@ class CustomerController extends Controller
         // Ajout des permissions pour les nouvelles fonctionnalités
         $this->middleware('auth');
         $this->middleware('can:voir-clients')->only(['index', 'show', 'search', 'quickStats', 'getCustomerStats', 'searchApi']);
+        $this->middleware('can:creer-clients')->only(['create', 'store', 'quickStore']);
         $this->middleware('can:creer-clients')->only(['create', 'store']);
         $this->middleware('can:modifier-clients')->only(['edit', 'update', 'updateStatus']);
         $this->middleware('can:supprimer-clients')->only('destroy');
@@ -186,14 +188,30 @@ class CustomerController extends Controller
         ]);
 
         try {
-            $customer = Customer::create([
-                'name' => $request->name,
+            // Déterminer le type en fonction des données fournies
+            $type = $request->filled('company') ? 'company' : 'individual';
+            
+            $customerData = [
+                'type' => $type,
                 'email' => $request->email,
                 'phone' => $request->phone,
-                'company' => $request->company,
                 'address' => $request->address,
-                'active' => true,
-            ]);
+                'status' => CustomerStatus::ACTIVE, // Utiliser l'enum
+            ];
+
+            // Remplir les champs selon le type
+            if ($type === 'company') {
+                $customerData['company_name'] = $request->company ?: $request->name;
+                $customerData['name'] = $request->company ?: $request->name;
+            } else {
+                // Pour un particulier, diviser le nom si possible
+                $nameParts = explode(' ', trim($request->name), 2);
+                $customerData['first_name'] = $nameParts[0];
+                $customerData['last_name'] = $nameParts[1] ?? '';
+                $customerData['name'] = $request->name;
+            }
+
+            $customer = Customer::create($customerData);
 
             return response()->json([
                 'success' => true,
@@ -202,13 +220,24 @@ class CustomerController extends Controller
                     'name' => $customer->name,
                     'email' => $customer->email,
                     'phone' => $customer->phone,
-                    'company' => $customer->company,
+                    'company' => $customer->company_name,
                     'address' => $customer->address
                 ],
                 'message' => 'Client créé avec succès'
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur de validation',
+                'errors' => $e->errors()
+            ], 422);
+            
         } catch (\Exception $e) {
+            \Log::error('Erreur quickStore customer: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString()
+            ]);
+            
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la création du client: ' . $e->getMessage()

@@ -197,9 +197,21 @@ class Sale extends Model
      */
     public function canBeReturned(): bool
     {
+        // Vérifier le statut
+        if ($this->status !== 'completed') {
+            return false;
+        }
+
         // Politique de retour de 30 jours
-        return $this->created_at->diffInDays(now()) <= 30 && 
-               $this->status === 'completed';
+        $returnPeriod = 30; // jours
+        $isWithinReturnPeriod = $this->created_at->diffInDays(now()) <= $returnPeriod;
+        
+        // Vérifier s'il reste des articles à retourner
+        $hasReturnableItems = $this->items->some(function ($item) {
+            return $item->available_for_return > 0;
+        });
+
+        return $isWithinReturnPeriod && $hasReturnableItems;
     }
 
     /**
