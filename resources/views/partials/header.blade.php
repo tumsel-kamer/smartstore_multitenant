@@ -2,12 +2,6 @@
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark" id="main-navbar">
     <div class="container-fluid">
         <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ route('dashboard') }}">
-            @php
-                // Récupérer les informations du magasin depuis .env
-                $storeName = env('STORE_NAME', config('app.name', 'BestComputer'));
-                $storeLogo = env('STORE_LOGO', env('ACTIVE_STORE_LOGO', 'images/bestcomputer-logo.jpg'));
-            @endphp
-            
             @if ($storeLogo && file_exists(public_path($storeLogo)))
                 <img src="{{ asset($storeLogo) }}" 
                      alt="{{ $storeName }}" 
@@ -29,7 +23,6 @@
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
-
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 <!-- 1. Tableau de bord -->
