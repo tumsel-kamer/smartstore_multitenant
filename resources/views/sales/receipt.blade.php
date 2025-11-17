@@ -124,10 +124,19 @@
 </head>
 <body>
     <div class="header">
-        <div class="company-name">{{ config('app.name', 'Mon Entreprise') }}</div>
-        <div>Votre adresse d'entreprise</div>
-        <div>Téléphone: +XXX XX XX XX XX</div>
-        <div>Email: contact@entreprise.com</div>
+        @php
+            // Récupérer les informations du magasin de l'utilisateur connecté
+            $store = $sale->user->store ?? null;
+            $storeName = $store ? $store->name : env('STORE_NAME', config('app.name', 'SmartStore'));
+            $storeAddress = $store ? $store->address : env('STORE_ADDRESS', 'Votre adresse d\'entreprise');
+            $storePhone = $store ? $store->phone : env('STORE_PHONE', '+XXX XX XX XX XX');
+            $storeEmail = $store ? $store->email : env('STORE_EMAIL', 'contact@entreprise.com');
+        @endphp
+        
+        <div class="company-name">{{ $storeName }}</div>
+        <div>{{ $storeAddress }}</div>
+        <div>Téléphone: {{ $storePhone }}</div>
+        <div>Email: {{ $storeEmail }}</div>
     </div>
 
     <div class="receipt-title">REÇU DE VENTE</div>
@@ -181,13 +190,19 @@
     </table>
 
     <div class="totals">
-        @if($sale->subtotal_amount && $sale->tax_amount)
+        @if($sale->subtotal && $sale->tax_amount)
             <div class="total-row">
                 <span>Sous-total:</span>
-                <span>{{ format_currency($sale->subtotal_amount) }}</span>
+                <span>{{ format_currency($sale->subtotal) }}</span>
             </div>
+            @if($sale->discount_amount > 0)
+                <div class="total-row">
+                    <span>Remise:</span>
+                    <span>- {{ format_currency($sale->discount_amount) }}</span>
+                </div>
+            @endif
             <div class="total-row">
-                <span>TVA:</span>
+                <span>TVA ({{ $sale->user->store->tax_rate ?? 19.25 }}%):</span>
                 <span>{{ format_currency($sale->tax_amount) }}</span>
             </div>
         @endif
@@ -225,7 +240,7 @@
     <div class="footer">
         <p>Merci de votre visite !</p>
         <p>Reçu généré le {{ now()->format('d/m/Y à H:i') }}</p>
-        <p>{{ config('app.name') }} - Tous droits réservés</p>
+        <p>{{ $storeName }} - Tous droits réservés</p>
     </div>
 
     <script>

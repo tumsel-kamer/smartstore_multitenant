@@ -7,6 +7,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\StoreController;
 use App\Http\Controllers\CustomerController;
 
 /*
@@ -30,19 +31,20 @@ require __DIR__.'/auth.php';
 // =========================================
 // 3. ROUTES AUTHENTIFIÉES
 // =========================================
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'verified'])->group(function () {
     
-    // Dashboard - DOIT être défini avant les modules
-    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    // Routes qui ne nécessitent PAS de boutique active
+    $moduleFilesWithoutStore = ['stores.php', 'profile.php'];
+    foreach ($moduleFilesWithoutStore as $file) {
+        require __DIR__ . '/modules/' . $file;
+    }
     
-    // Chargement des modules de manière sécurisée
-    $modulesPath = __DIR__ . '/modules';
-    
-    if (is_dir($modulesPath)) {
+    // Routes qui NÉCESSITENT une boutique active
+    Route::middleware(['ensure.store'])->group(function () {
+        Route::get('/dashboard', DashboardController::class)->name('dashboard');
+        
         $moduleFiles = [
-            'profile.php',          // Profil utilisateur
             'settings.php',         // ✅ MISE À JOUR
-            'stores.php',           // ✅ NOUVEAU - Gestion des boutiques
             'admin.php',            // Administration
             'customers.php',        // Clients et groupes
             'products.php',         // ✅ MISE À JOUR - Produits et catégories
@@ -57,17 +59,16 @@ Route::middleware(['auth'])->group(function () {
             'reports.php',          // ✅ MISE À JOUR - Rapports complets
         ];
         
+        $modulesPath = __DIR__ . '/modules';
         foreach ($moduleFiles as $file) {
             $filePath = $modulesPath . '/' . $file;
             if (file_exists($filePath)) {
                 require $filePath;
             } else {
-                \Log::warning("Module de routes manquant: {$file}");
+                \Log::warning("Fichier de routes du module manquant: {$file}");
             }
         }
-    } else {
-        \Log::error("Le dossier routes/modules n'existe pas!");
-    }
+    });
 });
 
 // =========================================
@@ -186,4 +187,6 @@ if (config('app.debug')) {
             ], 500);
         }
     });
+
+    
 }

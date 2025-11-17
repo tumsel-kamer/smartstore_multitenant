@@ -34,42 +34,72 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-<style>
+    <style>
     /* ============================================================
-    FIX DROPDOWNS
+    FIX MODALS - Modal et backdrop doivent être au-dessus de tout
     ============================================================ */
+        .modal {
+            z-index: 1055 !important;
+        }
 
-    .navbar {
-        position: sticky;
-        top: 0;
-        z-index: 1030;
-    }
+        .modal-backdrop {
+            z-index: 1050 !important;
+        }
 
-    .dropdown-menu {
-        z-index: 10000 !important;
-    }
+        /* S'assurer que le modal est bien visible */
+        .modal.show {
+            display: block !important;
+            opacity: 1 !important;
+        }
 
-    /* 🔥 Assurer que .show est visible */
-    .dropdown-menu.show {
-        display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-    }
+        .modal-dialog {
+            z-index: 1056 !important;
+            position: relative;
+        }
 
-    main {
-        position: relative;
-        z-index: 1;
-    }
+        /* Navbar et dropdowns en dessous des modals */
+        .navbar {
+            position: sticky;
+            top: 0;
+            z-index: 1030 !important;
+        }
 
-    .card {
-        position: relative;
-    }
+        .dropdown-menu {
+            z-index: 1040 !important;
+        }
 
-    .modal,
-    .modal-backdrop {
-        z-index: 10500 !important;
-    }
-</style>
+        .dropdown-menu.show {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+
+        /* Contenu principal */
+        main {
+            position: relative;
+            z-index: 1 !important;
+        }
+
+        .card {
+            position: relative;
+            z-index: auto !important;
+        }
+
+        /* Toast container au-dessus des modals */
+        .toast-container {
+            z-index: 1060 !important;
+        }
+
+        /* Hiérarchie complète des z-index:
+        1. Toast notifications: 1060
+        2. Modal dialog: 1056
+        3. Modal overlay: 1055
+        4. Modal backdrop: 1050
+        5. Dropdown menus: 1040
+        6. Navbar sticky: 1030
+        7. Page content: 1
+        */
+    </style>
 
     @stack('styles')
     
@@ -82,6 +112,8 @@
             console.log('🖥️ Application exécutée dans Electron');
         }
     </script>
+    <!-- Alpine.js pour les composants interactifs -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light">
     <div id="app">
@@ -100,11 +132,11 @@
         @include('partials.footer')
     </div>
 
-    {{-- Scripts Bootstrap Local --}}
-    {{-- script src="{{ asset('js/bootstrap.bundle.min.js') }}"> --}}
+    {{-- Scripts Bootstrap Local (commenté) --}}
+    {{-- <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script> --}}
+    
     {{-- Scripts Bootstrap CDN --}}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-
 
     {{-- Scripts spécifiques à la page --}}
     @stack('scripts')
@@ -119,150 +151,150 @@
     @endauth
 
     <!-- Script pour la gestion avancée des dropdowns -->
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        console.log('🚀 Gestionnaire dropdowns - Solution FINALE v13');
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('🚀 Gestionnaire dropdowns - Solution FINALE v13');
 
-        // ============================================================
-        // DÉSACTIVER le comportement par défaut de Bootstrap
-        // ============================================================
-        const style = document.createElement('style');
-        style.textContent = `
-            .dropdown-menu { 
-                display: none !important; 
+            // ============================================================
+            // DÉSACTIVER le comportement par défaut de Bootstrap
+            // ============================================================
+            const style = document.createElement('style');
+            style.textContent = `
+                .dropdown-menu { 
+                    display: none !important; 
+                }
+                .dropdown-menu.show { 
+                    display: block !important; 
+                    visibility: visible !important;
+                    opacity: 1 !important;
+                }
+            `;
+            document.head.appendChild(style);
+
+            // ============================================================
+            // GESTION MANUELLE des dropdowns
+            // ============================================================
+            let currentOpenMenu = null;
+            let currentOpenToggle = null;
+
+            // Fonction pour fermer tous les menus
+            function closeAllDropdowns() {
+                document.querySelectorAll('.dropdown-menu.show').forEach(menu => {
+                    menu.classList.remove('show');
+                    menu.style.display = 'none';
+                    console.log('❌ Menu fermé');
+                });
+                
+                document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(toggle => {
+                    toggle.setAttribute('aria-expanded', 'false');
+                });
+                
+                currentOpenMenu = null;
+                currentOpenToggle = null;
             }
-            .dropdown-menu.show { 
-                display: block !important; 
-                visibility: visible !important;
-                opacity: 1 !important;
+
+            // Fonction pour ouvrir un menu
+            function openDropdown(toggle) {
+                // Fermer l'ancien menu
+                if (currentOpenToggle && currentOpenToggle !== toggle) {
+                    closeAllDropdowns();
+                }
+
+                const menu = toggle.nextElementSibling;
+                if (!menu || !menu.classList.contains('dropdown-menu')) {
+                    console.warn('⚠️ Menu dropdown introuvable');
+                    return;
+                }
+
+                // Ouvrir le nouveau menu
+                menu.classList.add('show');
+                menu.style.display = 'block';
+                toggle.setAttribute('aria-expanded', 'true');
+
+                // Positionner le menu
+                requestAnimationFrame(() => {
+                    const rect = toggle.getBoundingClientRect();
+                    menu.style.position = 'fixed';
+                    menu.style.top = (rect.bottom + 4) + 'px';
+                    menu.style.left = rect.left + 'px';
+                    menu.style.zIndex = '10000';
+                });
+
+                currentOpenMenu = menu;
+                currentOpenToggle = toggle;
+
+                console.log('✅ Menu ouvert:', toggle.textContent.trim());
             }
-        `;
-        document.head.appendChild(style);
 
-        // ============================================================
-        // GESTION MANUELLE des dropdowns
-        // ============================================================
-        let currentOpenMenu = null;
-        let currentOpenToggle = null;
-
-        // Fonction pour fermer tous les menus
-        function closeAllDropdowns() {
-            document.querySelectorAll('.dropdown-menu.show').forEach(menu => {
-                menu.classList.remove('show');
-                menu.style.display = 'none';
-                console.log('❌ Menu fermé');
-            });
-            
+            // ============================================================
+            // ÉCOUTER les clics sur les toggles
+            // ============================================================
             document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(toggle => {
-                toggle.setAttribute('aria-expanded', 'false');
-            });
-            
-            currentOpenMenu = null;
-            currentOpenToggle = null;
-        }
+                toggle.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    console.log('🔵 Click sur:', this.textContent.trim());
 
-        // Fonction pour ouvrir un menu
-        function openDropdown(toggle) {
-            // Fermer l'ancien menu
-            if (currentOpenToggle && currentOpenToggle !== toggle) {
-                closeAllDropdowns();
-            }
-
-            const menu = toggle.nextElementSibling;
-            if (!menu || !menu.classList.contains('dropdown-menu')) {
-                console.warn('⚠️ Menu dropdown introuvable');
-                return;
-            }
-
-            // Ouvrir le nouveau menu
-            menu.classList.add('show');
-            menu.style.display = 'block';
-            toggle.setAttribute('aria-expanded', 'true');
-
-            // Positionner le menu
-            requestAnimationFrame(() => {
-                const rect = toggle.getBoundingClientRect();
-                menu.style.position = 'fixed';
-                menu.style.top = (rect.bottom + 4) + 'px';
-                menu.style.left = rect.left + 'px';
-                menu.style.zIndex = '10000';
+                    // Toggle : si déjà ouvert, fermer, sinon ouvrir
+                    if (currentOpenToggle === this) {
+                        closeAllDropdowns();
+                    } else {
+                        openDropdown(this);
+                    }
+                });
             });
 
-            currentOpenMenu = menu;
-            currentOpenToggle = toggle;
-
-            console.log('✅ Menu ouvert:', toggle.textContent.trim());
-        }
-
-        // ============================================================
-        // ÉCOUTER les clics sur les toggles
-        // ============================================================
-        document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(toggle => {
-            toggle.addEventListener('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                
-                console.log('🔵 Click sur:', this.textContent.trim());
-
-                // Toggle : si déjà ouvert, fermer, sinon ouvrir
-                if (currentOpenToggle === this) {
-                    closeAllDropdowns();
-                } else {
-                    openDropdown(this);
+            // ============================================================
+            // EMPÊCHER la fermeture lors de clics dans le menu
+            // ============================================================
+            document.addEventListener('click', function(e) {
+                // Si on clique dans un menu, ne rien faire
+                if (e.target.closest('.dropdown-menu')) {
+                    console.log('🛡️ Clic dans le menu, pas de fermeture');
+                    
+                    // Sauf si c'est un vrai lien de navigation
+                    const link = e.target.closest('a.dropdown-item');
+                    if (link && link.href && !link.href.includes('#')) {
+                        console.log('🔗 Navigation détectée, fermeture du menu');
+                        closeAllDropdowns();
+                    }
+                    return;
                 }
-            });
-        });
 
-        // ============================================================
-        // EMPÊCHER la fermeture lors de clics dans le menu
-        // ============================================================
-        document.addEventListener('click', function(e) {
-            // Si on clique dans un menu, ne rien faire
-            if (e.target.closest('.dropdown-menu')) {
-                console.log('🛡️ Clic dans le menu, pas de fermeture');
-                
-                // Sauf si c'est un vrai lien de navigation
-                const link = e.target.closest('a.dropdown-item');
-                if (link && link.href && !link.href.includes('#')) {
-                    console.log('🔗 Navigation détectée, fermeture du menu');
+                // Si on clique sur un toggle, ne rien faire (déjà géré plus haut)
+                if (e.target.closest('[data-bs-toggle="dropdown"]')) {
+                    return;
+                }
+
+                // Sinon, fermer tous les menus
+                if (currentOpenMenu) {
+                    console.log('👆 Clic extérieur, fermeture des menus');
                     closeAllDropdowns();
                 }
-                return;
-            }
+            });
 
-            // Si on clique sur un toggle, ne rien faire (déjà géré plus haut)
-            if (e.target.closest('[data-bs-toggle="dropdown"]')) {
-                return;
-            }
-
-            // Sinon, fermer tous les menus
-            if (currentOpenMenu) {
-                console.log('👆 Clic extérieur, fermeture des menus');
-                closeAllDropdowns();
-            }
-        });
-
-        // ============================================================
-        // DÉSACTIVER Bootstrap Dropdown complètement
-        // ============================================================
-        if (typeof bootstrap !== 'undefined' && bootstrap.Dropdown) {
-            // Remplacer les méthodes Bootstrap par des no-ops
-            const originalInit = bootstrap.Dropdown;
-            bootstrap.Dropdown = function() {
-                console.log('⛔ Bootstrap Dropdown désactivé');
-                return {
-                    show: () => {},
-                    hide: () => {},
-                    toggle: () => {},
-                    dispose: () => {}
+            // ============================================================
+            // DÉSACTIVER Bootstrap Dropdown complètement
+            // ============================================================
+            if (typeof bootstrap !== 'undefined' && bootstrap.Dropdown) {
+                // Remplacer les méthodes Bootstrap par des no-ops
+                const originalInit = bootstrap.Dropdown;
+                bootstrap.Dropdown = function() {
+                    console.log('⛔ Bootstrap Dropdown désactivé');
+                    return {
+                        show: () => {},
+                        hide: () => {},
+                        toggle: () => {},
+                        dispose: () => {}
+                    };
                 };
-            };
-            bootstrap.Dropdown.getInstance = () => null;
-            bootstrap.Dropdown.getOrCreateInstance = () => null;
-        }
+                bootstrap.Dropdown.getInstance = () => null;
+                bootstrap.Dropdown.getOrCreateInstance = () => null;
+            }
 
-        console.log('✅ Dropdowns manuels initialisés:', document.querySelectorAll('[data-bs-toggle="dropdown"]').length);
-    });
-</script>
+            console.log('✅ Dropdowns manuels initialisés:', document.querySelectorAll('[data-bs-toggle="dropdown"]').length);
+        });
+    </script>
 </body>
 </html>

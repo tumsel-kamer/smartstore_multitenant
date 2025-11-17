@@ -188,7 +188,7 @@ class SaleController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Sale::with(['customer', 'user', 'items'])
+        $query = Sale::with(['customer', 'user.store', 'items'])
             ->withCount(['items as items_count'])
             ->addSelect([
                 'sales.*',
@@ -199,13 +199,31 @@ class SaleController extends Controller
         // Créer une copie de la query pour calculer le total filtré
         $totalQuery = clone $query;
 
+        // FILTRE PAR MAGASIN (si l'utilisateur a la permission)
+        if ($request->filled('store_id') && auth()->user()->can('voir-tous-magasins')) {
+            $query->whereHas('user', function($q) use ($request) {
+                $q->where('store_id', $request->store_id);
+            });
+            $totalQuery->whereHas('user', function($q) use ($request) {
+                $q->where('store_id', $request->store_id);
+            });
+        } elseif (!auth()->user()->can('voir-tous-magasins')) {
+            // Sinon, filtrer par le magasin de l'utilisateur connecté
+            $query->whereHas('user', function($q) {
+                $q->where('store_id', auth()->user()->store_id);
+            });
+            $totalQuery->whereHas('user', function($q) {
+                $q->where('store_id', auth()->user()->store_id);
+            });
+        }
+
         // Filtre par période
         if ($request->filled('period')) {
             switch ($request->period) {
                 case 'today':
                     $query->whereDate('created_at', today());
                     $totalQuery->whereDate('created_at', today());
- break;
+                    break;
                 case 'yesterday':
                     $query->whereDate('created_at', now()->subDay());
                     $totalQuery->whereDate('created_at', now()->subDay());
@@ -251,10 +269,18 @@ class SaleController extends Controller
         // Appliquer la pagination
         $sales = $query->paginate(20)->withQueryString();
 
-        // Calcul des statistiques générales (non filtrées)
-        $todaySales = Sale::whereDate('created_at', today())->sum('total_amount');
-        $todayTransactions = Sale::whereDate('created_at', today())->count();
-        $monthlySales = Sale::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('total_amount');
+        // Calcul des statistiques (filtrées par magasin si nécessaire)
+        $statsQuery = Sale::query();
+        
+        if (!auth()->user()->can('voir-tous-magasins')) {
+            $statsQuery->whereHas('user', function($q) {
+                $q->where('store_id', auth()->user()->store_id);
+            });
+        }
+        
+        $todaySales = (clone $statsQuery)->whereDate('created_at', today())->sum('total_amount');
+        $todayTransactions = (clone $statsQuery)->whereDate('created_at', today())->count();
+        $monthlySales = (clone $statsQuery)->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('total_amount');
         $averageBasket = $todayTransactions > 0 ? $todaySales / $todayTransactions : 0;
 
         // Récupérer tous les clients pour le filtre
@@ -311,6 +337,24 @@ class SaleController extends Controller
             
             $validatedData = $request->validated();
             
+            // Récupérer le taux de TVA du magasin de l'utilisateur ou par défaut
+            $store = Auth::user()->store;
+            $taxRate = $store ? $store->tax_rate : config('app.tax_rate', 19.25);
+            
+            // Calculer les montants
+            $subtotal = $validatedData['subtotal'] ?? $validatedData['subtotal_amount'] ?? 0;
+            $discountAmount = $validatedData['discount_amount'] ?? 0;
+            $discountPercent = $validatedData['discount_percent'] ?? 0;
+            
+            // Appliquer la remise au sous-total
+            $subtotalAfterDiscount = $subtotal - $discountAmount;
+            
+            // Calculer la TVA
+            $taxAmount = $validatedData['tax_amount'] ?? round($subtotalAfterDiscount * ($taxRate / 100), 2);
+            
+            // Calculer le total
+            $totalAmount = $validatedData['total_amount'] ?? ($subtotalAfterDiscount + $taxAmount);
+            
             // Créer la vente
             $sale = Sale::create([
                 'customer_id' => $validatedData['customer_id'] ?? null,
@@ -318,9 +362,12 @@ class SaleController extends Controller
                 'sale_date' => now(),
                 'status' => SaleStatus::Completed,
                 'payment_method' => $validatedData['payment_method'] ?? 'cash',
-                'subtotal_amount' => $validatedData['subtotal_amount'] ?? 0,
-                'tax_amount' => $validatedData['tax_amount'] ?? 0,
-                'total_amount' => $validatedData['total_amount'] ?? 0,
+                'payment_status' => 'paid',
+                'subtotal' => $subtotal,                    // ← Nom correct
+                'discount_amount' => $discountAmount,       // ← AJOUT
+                'discount_percent' => $discountPercent,     // ← AJOUT
+                'tax_amount' => $taxAmount,                 // ← AJOUT
+                'total_amount' => $totalAmount,
                 'notes' => $validatedData['notes'] ?? null,
             ]);
 
@@ -575,15 +622,16 @@ class SaleController extends Controller
      */
     public function generateReceipt(Sale $sale)
     {
-        // Utilise la méthode 'view' de SalePolicy pour le reçu
         $this->authorize('view', $sale);
 
         try {
-            $sale->load('customer', 'items.product');
+            // Charger les relations nécessaires, y compris le magasin de l'utilisateur
+            $sale->load('customer', 'items.product', 'user.store');
+            
             $pdf = PDF::loadView('sales.receipt', compact('sale'));
             $fileName = 'recu_vente_' . $sale->id . '_' . date('Y-m-d') . '.pdf';
             
-            return $pdf->stream($fileName); // Use stream() for previewing in browser
+            return $pdf->stream($fileName);
         } catch (\Exception $e) {
             Log::error('Erreur génération PDF: ' . $e->getMessage(), [
                 'sale_id' => $sale->id,
@@ -601,7 +649,8 @@ class SaleController extends Controller
     {
         $this->authorize('view', $sale);
         
-        $sale->load(['customer', 'items.product', 'user']);
+        // Charger le magasin de l'utilisateur
+        $sale->load(['customer', 'items.product', 'user.store']);
         
         return view('sales.print-receipt', compact('sale'));
     }

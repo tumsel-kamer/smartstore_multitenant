@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Models\Setting;
 use Illuminate\Support\Facades\Log;
-use App\Http\View\Composers\AppComposer;
 use App\Models\Product;
 use Illuminate\Support\Facades\Schema;
 use App\Observers\ProductObserver;
@@ -32,45 +31,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Partager les paramètres globaux depuis la base de données avec mise en cache.
-        try {
-            if (Schema::hasTable('settings')) {
-                $settings = Cache::rememberForever('app_settings', function () {
-                    Log::info('Mise en cache des paramètres de l\'application.');
-                    return Setting::all()->pluck('value', 'key')->all();
-                });
-
-                // Partager les paramètres avec toutes les vues.
-                // View::share est plus performant que View::composer('*') pour des variables simples.
-                View::share('storeName', $settings['store_name'] ?? config('app.name', 'SmartStore Manager'));
-                View::share('storeLogo', $settings['store_logo'] ?? null);
-                View::share('currencySymbol', $settings['currency_symbol'] ?? 'FCFA');
-            }
-        } catch (\Exception $e) {
-            // En cas d'erreur (ex: pendant les migrations), ne pas bloquer l'application
-            Log::error("Impossible de charger les paramètres de l'application: " . $e->getMessage());
-            // Fournir des valeurs par défaut sûres
-            View::share('storeName', config('app.name', 'BestComputer'));
-            View::share('storeLogo', null);
-            View::share('currencySymbol', 'FCFA');
-        }
-
-        // Manually register the guest layout component
+        // Ne PAS charger les settings ici dans boot()
+        // Déplacez ce code vers ViewServiceProvider ou StoreComposer
+        
+        // Garder uniquement ce qui est nécessaire au démarrage
         Blade::component('guest-layout', 'layouts.guest');
-
-        // Enregistrer le middleware API
+        
         $this->app['router']->aliasMiddleware('api.response', \App\Http\Middleware\ApiResponseMiddleware::class);
         
-        // Pour la compatibilité avec les anciennes versions de MySQL.
         Schema::defaultStringLength(191);       
-
         Product::observe(ProductObserver::class);
 
-        // ============================================================
-        // DIRECTIVES BLADE POUR LE FORMATAGE DES MONTANTS
-        // ============================================================
-        
-        // Directive Blade pour formater les montants
+        // Directives Blade
         Blade::directive('currency', function ($expression) {
             return "<?php echo format_currency($expression); ?>";
         });

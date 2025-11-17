@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Carbon\Carbon;
+use App\Models\Scopes\StoreScope;
 use App\Models\ReceivableReminder;
 
 class Receivable extends Model
@@ -61,6 +62,8 @@ class Receivable extends Model
     protected static function boot()
     {
         parent::boot();
+        
+        static::addGlobalScope(new StoreScope);
 
         static::creating(function ($receivable) {
             if (empty($receivable->reference)) {

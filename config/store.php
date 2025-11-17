@@ -1,26 +1,29 @@
 <?php
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Active Store Name
-    |--------------------------------------------------------------------------
-    |
-    | This value is displayed in the header and footer of your application.
-    | You can set this in your .env file as ACTIVE_STORE_NAME.
-    */
-    'name' => env('ACTIVE_STORE_NAME', 'BestComputer'),
 
     /*
     |--------------------------------------------------------------------------
-    | Active Store Logo
+    | Configuration du Magasin Actif
     |--------------------------------------------------------------------------
     |
-    | This value is the path to the store's logo, relative to the public
-    | directory. Set this in your .env file as ACTIVE_STORE_LOGO.
-    | Example: 'images/logo.png'
+    | Ces paramètres définissent les informations du magasin actif.
+    | Ils sont utilisés sur toutes les pages, y compris login/register.
+    |
     */
-    'logo' => env('ACTIVE_STORE_LOGO'),
-    'datetime_format' => 'DD/MM/YYYY HH:mm',
+
+    'name' => env('ACTIVE_STORE_NAME', env('STORE_NAME', 'SmartStore')),
+    
+    'logo' => env('ACTIVE_STORE_LOGO', env('STORE_LOGO')),
+    
+    'address' => env('ACTIVE_STORE_ADDRESS', env('STORE_ADDRESS')),
+    
+    'phone' => env('STORE_PHONE'),
+    
+    'email' => env('STORE_EMAIL'),
+    
+    'currency' => env('STORE_CURRENCY', 'XAF'),
+    
+    'currency_symbol' => env('STORE_CURRENCY_SYMBOL', 'FCFA'),
 
 ];

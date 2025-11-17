@@ -48,7 +48,16 @@
                         @forelse ($deposits as $deposit)
                             <tr>
                                 <td>{{ $deposit->id }}</td>
-                                <td>{{ $deposit->bankAccount->account_name ?? 'N/A' }}</td>
+                                <td>
+                                    @if($deposit->bankAccount)
+                                        {{ $deposit->bankAccount->bank_name }} - {{ $deposit->bankAccount->name }}
+                                        <br>
+                                        <small class="text-muted">{{ $deposit->bankAccount->account_number }}</small>
+                                    @else
+                                        <span class="text-muted">N/A</span>
+                                    @endif
+                                </td>
+
                                 <td>{{ $deposit->deposit_date->format('d/m/Y') }}</td>
                                 <td>{{ number_format($deposit->amount, 2, ',', ' ') }} FCFA</td>
                                 <td>

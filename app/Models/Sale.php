@@ -5,19 +5,22 @@ namespace App\Models;
 use App\Traits\HasOwnershipPermissions;
 use App\Traits\HasLimitedPermissions;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\BelongsToStore;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Scopes\StoreScope;
 
 class Sale extends Model
 {
-    use SoftDeletes, HasOwnershipPermissions, HasLimitedPermissions;
+    use SoftDeletes, HasOwnershipPermissions, HasLimitedPermissions, BelongsToStore;
 
     protected $fillable = [
         'reference',
         'customer_id',
         'user_id',
+        'store_id', 
         'quote_id',
         'sale_date',
         'subtotal',
@@ -272,6 +275,8 @@ class Sale extends Model
     protected static function boot()
     {
         parent::boot();
+        
+        static::addGlobalScope(new StoreScope);
 
         // Générer automatiquement la référence
         static::creating(function ($sale) {

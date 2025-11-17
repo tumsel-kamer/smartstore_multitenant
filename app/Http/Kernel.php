@@ -20,8 +20,6 @@ class Kernel extends HttpKernel
         \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
         \App\Http\Middleware\TrimStrings::class,
         \Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull::class,
-        \App\Http\Middleware\EnsureSessionExists::class,
-        \App\Http\Middleware\DetectElectronMode::class, // ADD THIS LINE
     ];
 
     /**
@@ -34,11 +32,11 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\EncryptCookies::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
+            // \Illuminate\Session\Middleware\AuthenticateSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-            \App\Http\Middleware\VerifyCsrfToken::class, // Fixed: Added missing namespace for SetActiveStore
-            \Illuminate\Routing\Middleware\SubstituteBindings::class, // Fixed: Added missing namespace for SetActiveStore
+            \App\Http\Middleware\VerifyCsrfToken::class,
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\InjectTheme::class,
-            \App\Http\Middleware\SetActiveStore::class,
         ],
 
         'api' => [
@@ -81,6 +79,9 @@ class Kernel extends HttpKernel
         'time.permission' => \App\Http\Middleware\CheckTimeBasedPermission::class,
 
         // Ajoutez le middleware SmartStore
-        'smartstore.permission' => \App\Http\Middleware\SmartStorePermissionCheck::class,
+        //'smartstore.permission' => \App\Http\Middleware\SmartStorePermissionCheck::class,
+        //'ensure.store' => \App\Http\Middleware\EnsureUserHasActiveStore::class,
+        //'store.scope' => \App\Http\Middleware\StoreScopeMiddleware::class,
+
     ];
 }
