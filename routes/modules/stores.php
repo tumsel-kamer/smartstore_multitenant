@@ -1,7 +1,11 @@
 <?php
 /**
  * ================================================================
+<<<<<<< HEAD
  * FICHIER: routes/modules/stores.php (CORRIGÉ COMPLET)
+=======
+ * FICHIER 1: routes/modules/stores.php (CORRIGÉ)
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
  * ================================================================
  */
 
@@ -23,6 +27,7 @@ Route::prefix('stores')->name('stores.')->group(function () {
     // ✅ CHANGER DE MAGASIN ACTIF : Accessible à tous
     Route::post('/{store}/switch', [StoreController::class, 'switch'])->name('switch');
     
+<<<<<<< HEAD
     // ✅ GESTION DES UTILISATEURS D'UN MAGASIN
     Route::middleware('can:gerer-boutiques')->group(function () {
         Route::get('/{store}/users', [StoreController::class, 'users'])->name('users');
@@ -30,6 +35,8 @@ Route::prefix('stores')->name('stores.')->group(function () {
         Route::post('/{store}/users/remove', [StoreController::class, 'removeUser'])->name('users.remove');
     });
     
+=======
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
     // ✅ SYNCHRONISATION depuis .env (admin uniquement)
     Route::middleware('can:gerer-boutiques')->group(function () {
         Route::post('/sync', [StoreController::class, 'syncFromEnv'])->name('sync');
@@ -82,4 +89,8 @@ if (config('app.debug')) {
         
         return view('test-multistore', compact('stats', 'store'));
     })->name('test.multistore');
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c

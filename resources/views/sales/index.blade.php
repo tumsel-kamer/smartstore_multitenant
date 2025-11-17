@@ -1,370 +1,288 @@
 @extends('layouts.app')
 
-@section('title', 'Point de Vente - Historique')
-
 @section('content')
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+<div class="container-fluid px-4 py-6">
+    <!-- En-tête avec filtres -->
+    <div class="flex justify-between items-center mb-6">
         <div>
-            <h1 class="h3 mb-0 text-gray-800">
-                <i class="bi bi-shop"></i> Point de Vente (POS)
-            </h1>
-            <small class="text-muted">Historique des ventes directes</small>
+            <h1 class="text-3xl font-bold text-gray-800">Ventes</h1>
+            <p class="text-gray-600 mt-1">Gérez vos transactions</p>
         </div>
-        <div>
-            <a href="{{ route('sales.create') }}" class="btn btn-success">
-                <i class="bi bi-plus-circle"></i> Nouvelle vente
-            </a>
-        </div>
+        <a href="{{ route('sales.create') }}" class="btn btn-primary">
+            <i class="fas fa-plus mr-2"></i> Nouvelle Vente
+        </a>
     </div>
 
-    <!-- Statistiques rapides POS -->
-    <div class="row mb-4">
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                Ventes aujourd'hui
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ format_currency($todaySales ?? 0) }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="bi bi-cash-coin fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
+    <!-- Statistiques -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-600">Ventes du jour</p>
+                    <p class="text-2xl font-bold text-gray-800">
+                        {{ number_format($todaySales, 0, ',', ' ') }} FCFA
+                    </p>
+                </div>
+                <div class="bg-green-100 p-3 rounded-full">
+                    <i class="fas fa-shopping-cart text-green-600 text-xl"></i>
                 </div>
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                Transactions du jour
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $todayTransactions ?? 0 }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="bi bi-receipt fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-600">Transactions</p>
+                    <p class="text-2xl font-bold text-gray-800">{{ $todayTransactions }}</p>
+                </div>
+                <div class="bg-blue-100 p-3 rounded-full">
+                    <i class="fas fa-receipt text-blue-600 text-xl"></i>
                 </div>
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                Panier moyen
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ format_currency($averageBasket ?? 0) }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="bi bi-basket fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-600">Panier moyen</p>
+                    <p class="text-2xl font-bold text-gray-800">
+                        {{ number_format($averageBasket, 0, ',', ' ') }} FCFA
+                    </p>
+                </div>
+                <div class="bg-purple-100 p-3 rounded-full">
+                    <i class="fas fa-chart-line text-purple-600 text-xl"></i>
                 </div>
             </div>
         </div>
 
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                Ventes du mois
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ format_currency($monthlySales ?? 0) }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="bi bi-calendar-month fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-600">Ventes du mois</p>
+                    <p class="text-2xl font-bold text-gray-800">
+                        {{ number_format($monthlySales, 0, ',', ' ') }} FCFA
+                    </p>
+                </div>
+                <div class="bg-orange-100 p-3 rounded-full">
+                    <i class="fas fa-calendar text-orange-600 text-xl"></i>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Filtres rapides POS -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <div class="row align-items-center">
-                <div class="col">
-                    <h6 class="m-0 font-weight-bold text-primary">Filtres rapides</h6>
-                </div>
-                <div class="col-auto">
-                    <button class="btn btn-sm btn-outline-primary" onclick="resetFilters()">
-                        <i class="bi bi-arrow-clockwise"></i> Reset
-                    </button>
-                </div>
-            </div>
-        </div>
-        <div class="card-body">
-            <form method="GET" class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label">Période</label>
-                    <select name="period" class="form-select form-select-sm">
-                        <option value="">Toutes</option>
+    <!-- Filtres -->
+    <div class="bg-white rounded-lg shadow mb-6">
+        <div class="p-4">
+            <form method="GET" action="{{ route('sales.index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <!-- Filtre période -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Période</label>
+                    <select name="period" class="form-select w-full rounded-lg border-gray-300">
+                        <option value="">Toutes les périodes</option>
                         <option value="today" {{ request('period') == 'today' ? 'selected' : '' }}>Aujourd'hui</option>
                         <option value="yesterday" {{ request('period') == 'yesterday' ? 'selected' : '' }}>Hier</option>
                         <option value="week" {{ request('period') == 'week' ? 'selected' : '' }}>Cette semaine</option>
                         <option value="month" {{ request('period') == 'month' ? 'selected' : '' }}>Ce mois</option>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">Paiement</label>
-                    <select name="payment_method" class="form-select form-select-sm">
-                        <option value="">Tous</option>
-                        <option value="cash" {{ request('payment_method') == 'cash' ? 'selected' : '' }}>Espèces</option>
-                        <option value="card" {{ request('payment_method') == 'card' ? 'selected' : '' }}>Carte</option>
-                        <option value="check" {{ request('payment_method') == 'check' ? 'selected' : '' }}>Chèque</option>
+
+                <!-- Filtre magasin -->
+                @can('voir-tous-magasins')
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        <i class="fas fa-store mr-1"></i> Magasin
+                    </label>
+                    <select name="store_id" class="form-select w-full rounded-lg border-gray-300">
+                        <option value="">Tous les magasins</option>
+                        @foreach(\App\Models\Store::where('is_active', true)->get() as $store)
+                            <option value="{{ $store->id }}" {{ request('store_id') == $store->id ? 'selected' : '' }}>
+                                {{ $store->name }}
+                            </option>
+                        @endforeach
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label">Client</label>
-                    <select name="customer_id" class="form-select form-select-sm">
-                        <option value="">Tous</option>
-                        <option value="anonymous" {{ request('customer_id') == 'anonymous' ? 'selected' : '' }}>Ventes anonymes</option>
-                        @foreach($customers ?? [] as $customer)
+                @endcan
+
+                <!-- Filtre client -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Client</label>
+                    <select name="customer_id" class="form-select w-full rounded-lg border-gray-300">
+                        <option value="">Tous les clients</option>
+                        <option value="anonymous" {{ request('customer_id') == 'anonymous' ? 'selected' : '' }}>Ventes directes</option>
+                        @foreach($customers as $customer)
                             <option value="{{ $customer->id }}" {{ request('customer_id') == $customer->id ? 'selected' : '' }}>
                                 {{ $customer->name }}
                             </option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">Montant min.</label>
-                    <input type="number" name="min_amount" class="form-control form-control-sm" 
-                           value="{{ request('min_amount') }}" step="0.01">
+
+                <!-- Filtre paiement -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Paiement</label>
+                    <select name="payment_method" class="form-select w-full rounded-lg border-gray-300">
+                        <option value="">Tous</option>
+                        <option value="cash" {{ request('payment_method') == 'cash' ? 'selected' : '' }}>Espèces</option>
+                        <option value="card" {{ request('payment_method') == 'card' ? 'selected' : '' }}>Carte</option>
+                        <option value="mobile_money" {{ request('payment_method') == 'mobile_money' ? 'selected' : '' }}>Mobile Money</option>
+                        <option value="check" {{ request('payment_method') == 'check' ? 'selected' : '' }}>Chèque</option>
+                        <option value="bank_transfer" {{ request('payment_method') == 'bank_transfer' ? 'selected' : '' }}>Virement</option>
+                    </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">&nbsp;</label>
-                    <button type="submit" class="btn btn-primary btn-sm d-block w-100">
-                        <i class="bi bi-funnel"></i> Filtrer
+
+                <!-- Boutons -->
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="btn btn-primary flex-1">
+                        <i class="fas fa-filter mr-2"></i> Filtrer
                     </button>
+                    <a href="{{ route('sales.index') }}" class="btn btn-secondary">
+                        <i class="fas fa-redo"></i>
+                    </a>
                 </div>
             </form>
         </div>
+
+        <!-- Résumé des filtres appliqués -->
+        @if(request()->hasAny(['period', 'store_id', 'customer_id', 'payment_method', 'min_amount']))
+        <div class="px-4 pb-4">
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-3">
+                <div class="flex items-center justify-between">
+                    <div class="text-sm">
+                        <strong>Résultats filtrés :</strong> 
+                        {{ $filteredCount }} vente(s) - 
+                        Total : <strong>{{ number_format($filteredTotal, 0, ',', ' ') }} FCFA</strong>
+                    </div>
+                    <a href="{{ route('sales.index') }}" class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                        Réinitialiser les filtres
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
     </div>
 
-    <!-- Table des ventes POS -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <div class="d-flex justify-content-between align-items-center">
-                <h6 class="m-0 font-weight-bold text-primary">
-                    <i class="bi bi-list"></i> Historique des ventes 
-                    @if(request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
-                        <span class="badge bg-info">{{ $filteredCount ?? $sales->total() }} résultats filtrés</span>
-                    @else
-                        <span class="text-muted">({{ $sales->total() }} résultats)</span>
-                    @endif
-                </h6>
-                @if(request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
-                    <div class="text-end">
-                        <small class="text-muted">Total filtré:</small><br>
-                        <strong class="text-success h5">{{ format_currency($filteredTotal ?? 0) }}</strong>
-                    </div>
-                @endif
-            </div>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="dataTable" width="100%">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>ID</th>
-                            <th>Date</th>
-                            <th>Client</th>
-                            <th>Articles</th>
-                            <th class="text-end">Montant</th>
-                            <th>Paiement</th>
-                            <th>Statut</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($sales as $sale)
-                            <tr>
-                                <td>
-                                    <strong>#{{ str_pad($sale->id, 6, '0', STR_PAD_LEFT) }}</strong>
-                                </td>
-                                <td>
-                                    {{ $sale->created_at->format('d/m/Y H:i') }}
-                                    <br>
-                                    <small class="text-muted">{{ $sale->created_at->diffForHumans() }}</small>
-                                </td>
-                                <td>
-                                    @if($sale->customer)
-                                        <strong>{{ $sale->customer->name }}</strong>
-                                        <br>
-                                        <small class="text-muted">{{ $sale->customer->email }}</small>
+    <!-- Table des ventes -->
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        #ID
+                    </th>
+                    @can('voir-tous-magasins')
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Magasin
+                    </th>
+                    @endcan
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Date
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Client
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Articles
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Paiement
+                    </th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Montant
+                    </th>
+                    <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Actions
+                    </th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                @forelse($sales as $sale)
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="text-sm font-medium text-gray-900">#{{ $sale->id }}</span>
+                    </td>
+                    @can('voir-tous-magasins')
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            @if($sale->user->store)
+                                <div class="flex-shrink-0 h-8 w-8">
+                                    @if($sale->user->store->logo)
+                                        <img class="h-8 w-8 rounded object-contain" src="{{ Storage::url($sale->user->store->logo) }}" alt="">
                                     @else
-                                        <span class="badge bg-secondary">Vente anonyme</span>
+                                        <div class="h-8 w-8 rounded bg-gray-100 flex items-center justify-center">
+                                            <i class="fas fa-store text-gray-400 text-xs"></i>
+                                        </div>
                                     @endif
-                                </td>
-                                <td>
-                                    <span class="badge bg-info">{{ $sale->items_count }} articles</span>
-                                    <br>
-                                    <small class="text-muted">{{ $sale->total_quantity }} unités</small>
-                                </td>
-                                <td class="text-end">
-                                    <strong class="text-success">{{ format_currency($sale->total_amount) }}</strong>
-                                    @if($sale->tax_amount > 0)
-                                        <br>
-                                        <small class="text-muted">dont TVA: {{ format_currency($sale->tax_amount) }}</small>
-                                    @endif
-                                </td>
-                                <td>
-                                    @switch($sale->payment_method)
-                                        @case('cash')
-                                            <span class="badge bg-success">
-                                                <i class="bi bi-cash-coin"></i> Espèces
-                                            </span>
-                                            @break
-                                        @case('card')
-                                            <span class="badge bg-primary">
-                                                <i class="bi bi-credit-card"></i> Carte
-                                            </span>
-                                            @break
-                                        @case('check')
-                                            <span class="badge bg-warning">
-                                                <i class="bi bi-file-earmark-text"></i> Chèque
-                                            </span>
-                                            @break
-                                        @default
-                                            <span class="badge bg-secondary">{{ $sale->payment_method }}</span>
-                                    @endswitch
-                                </td>
-                                <td>
-                                    @switch($sale->status)
-                                        @case('completed')
-                                            <span class="badge bg-success">
-                                                <i class="bi bi-check-circle"></i> Finalisée
-                                            </span>
-                                            @break
-                                        @case('cancelled')
-                                            <span class="badge bg-danger">
-                                                <i class="bi bi-x-circle"></i> Annulée
-                                            </span>
-                                            @break
-                                        @case('refunded')
-                                            <span class="badge bg-warning">
-                                                <i class="bi bi-arrow-return-left"></i> Remboursée
-                                            </span>
-                                            @break
-                                        @default
-                                            <span class="badge bg-secondary">{{ $sale->status }}</span>
-                                    @endswitch
-                                </td>
-                                <td>
-                                    <div class="btn-group btn-group-sm" role="group">
-                                        <a href="{{ route('sales.show', $sale) }}" class="btn btn-outline-info" title="Détails">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                        <a href="{{ route('sales.receipt', $sale) }}" class="btn btn-outline-primary" 
-                                        title="Ticket" target="_blank">
-                                            <i class="bi bi-printer"></i>
-                                        </a>
-                                        @if($sale->status == 'completed' && $sale->can_be_refunded)
-                                            <button class="btn btn-outline-warning" title="Rembourser"
-                                                    onclick="confirmRefund({{ $sale->id }})">
-                                                <i class="bi bi-arrow-return-left"></i>
-                                            </button>
-                                        @endif
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm font-medium text-gray-900">
+                                        {{ $sale->user->store->name }}
                                     </div>
-                                </td>   
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="text-center py-4">
-                                    <i class="bi bi-basket text-muted" style="font-size: 2rem;"></i>
-                                    <p class="text-muted mt-2">Aucune vente trouvée</p>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                    
-                    <!-- Ligne de total (seulement si des filtres sont appliqués et qu'il y a des résultats) -->
-                    @if($sales->count() > 0 && request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
-                        <tfoot class="table-secondary">
-                            <tr class="fw-bold">
-                                <td colspan="4" class="text-end">
-                                    <strong>Total des ventes filtrées ({{ $filteredCount }} ventes) :</strong>
-                                </td>
-                                <td class="text-end">
-                                    <strong class="text-success fs-5">{{ format_currency($filteredTotal ?? 0) }}</strong>
-                                </td>
-                                <td colspan="3"></td>
-                            </tr>
-                        </tfoot>
-                    @endif
-                </table>
-            </div>
-
-            <!-- Pagination avec informations améliorées -->
-            @if($sales->hasPages() || $sales->total() > 0)
-                <div class="d-flex justify-content-between align-items-center mt-3">
-                    <div>
-                        <small class="text-muted">
-                            Affichage de {{ $sales->firstItem() ?? 0 }} à {{ $sales->lastItem() ?? 0 }} sur {{ $sales->total() }} résultats
-                            @if(request()->hasAny(['period', 'payment_method', 'customer_id', 'min_amount']))
-                                <br>
-                                <span class="badge bg-light text-dark">
-                                    Total filtré: {{ format_currency($filteredTotal ?? 0) }} 
-                                    ({{ $filteredCount ?? 0 }} ventes)
-                                </span>
+                                </div>
+                            @else
+                                <span class="text-sm text-gray-500">N/A</span>
                             @endif
-                        </small>
-                    </div>
-                    <div>
-                        {{ $sales->links() }}
-                    </div>
-                </div>
-            @endif
+                        </div>
+                    </td>
+                    @endcan
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-gray-900">{{ $sale->sale_date->format('d/m/Y') }}</div>
+                        <div class="text-xs text-gray-500">{{ $sale->sale_date->format('H:i') }}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-gray-900">
+                            {{ $sale->customer ? $sale->customer->name : 'Vente directe' }}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="text-sm text-gray-500">{{ $sale->items_count }} article(s)</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded-full {{ 
+                            $sale->payment_method == 'cash' ? 'bg-green-100 text-green-800' : 
+                            ($sale->payment_method == 'card' ? 'bg-blue-100 text-blue-800' : 
+                            ($sale->payment_method == 'mobile_money' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'))
+                        }}">
+                            {{ ucfirst($sale->payment_method) }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                        <span class="text-sm font-semibold text-gray-900">
+                            {{ number_format($sale->total_amount, 0, ',', ' ') }} FCFA
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
+                        <div class="flex items-center justify-center gap-2">
+                            <a href="{{ route('sales.show', $sale) }}" class="text-blue-600 hover:text-blue-900">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a href="{{ route('sales.receipt', $sale) }}" class="text-green-600 hover:text-green-900" target="_blank">
+                                <i class="fas fa-print"></i>
+                            </a>
+                            @can('update', $sale)
+                            <a href="{{ route('sales.edit', $sale) }}" class="text-orange-600 hover:text-orange-900">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            @endcan
+                        </div>
+                    </td>
+                </tr>
+                @empty
+                <tr>
+                    <td colspan="8" class="px-6 py-12 text-center">
+                        <i class="fas fa-shopping-cart text-gray-300 text-5xl mb-4"></i>
+                        <p class="text-gray-500">Aucune vente trouvée</p>
+                    </td>
+                </tr>
+                @endforelse
+            </tbody>
+        </table>
+
+        <!-- Pagination -->
+        @if($sales->hasPages())
+        <div class="px-6 py-4 border-t border-gray-200">
+            {{ $sales->links() }}
         </div>
+        @endif
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-function resetFilters() {
-    window.location.href = "{{ route('sales.index') }}";
-}
-
-function confirmRefund(saleId) {
-    if (confirm('Êtes-vous sûr de vouloir rembourser cette vente ?')) {
-        // Action de remboursement
-        fetch(`/sales/${saleId}/refund`, {
-            method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                'Accept': 'application/json'
-            }
-        }).then(response => {
-            if (response.ok) {
-                location.reload();
-            } else {
-                alert('Erreur lors du remboursement');
-            }
-        });
-    }
-}
-</script>
-@endpush

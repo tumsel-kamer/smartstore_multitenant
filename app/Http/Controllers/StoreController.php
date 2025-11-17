@@ -32,6 +32,7 @@ class StoreController extends Controller
                 ->get();
         }
         
+<<<<<<< HEAD
         // ✅ Ajoutez le magasin actif
         $activeStore = $user->store_id ? Store::find($user->store_id) : null;
         
@@ -61,6 +62,36 @@ class StoreController extends Controller
     }
 
     /**
+=======
+        // ✅ Récupérer le nom du magasin actif depuis config/store.php
+        $storeName = Config::get('store.name', 'SmartStore');
+        
+        return view('stores.index', compact('stores', 'storeName'));
+    }
+
+    /**
+     * Liste des magasins (API)
+     */
+    public function apiIndex()
+    {
+        $user = auth()->user();
+        
+        if ($user->can('voir-tous-magasins')) {
+            $stores = Store::withCount(['users', 'sales', 'products'])->get();
+        } else {
+            $stores = Store::where('id', $user->store_id)
+                ->withCount(['users', 'sales', 'products'])
+                ->get();
+        }
+        
+        return response()->json([
+            'stores' => $stores,
+            'current_store_id' => $user->store_id,
+        ]);
+    }
+
+    /**
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
      * Magasin actuel de l'utilisateur (API)
      */
     public function currentStore()
@@ -421,6 +452,7 @@ class StoreController extends Controller
             return back()->with('error', 'Erreur lors de la mise à jour des paramètres');
         }
     }
+<<<<<<< HEAD
 
         /**
      * Afficher la page de gestion des utilisateurs d'un magasin
@@ -510,4 +542,6 @@ class StoreController extends Controller
             ], 500);
         }
     }
+=======
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
 }

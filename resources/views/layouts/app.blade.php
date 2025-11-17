@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
+<<<<<<< HEAD
 
     <title>{{ config('app.name', 'BestComputer') }} - @yield('title', 'Tableau de Bord')</title>
 
@@ -114,23 +114,52 @@
     </script>
     <!-- Alpine.js pour les composants interactifs -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+=======
+    
+    <title>{{ config('app.name', 'SmartStore') }} - @yield('title', 'Dashboard')</title>
+
+    <!-- Vite Assets (CSS avec Bootstrap et FontAwesome inclus) -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    
+    @stack('styles')
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
 </head>
-<body class="d-flex flex-column min-vh-100 bg-light">
+<body class="d-flex flex-column min-vh-100">
     <div id="app">
-        {{-- En-tête de l'application --}}
+        {{-- Navigation --}}
         @include('partials.header')
 
-        <main class="flex-grow-1 py-4">
-            {{-- Inclusion du partiel unifié pour les alertes --}}
-            @include('partials.alerts')
+        {{-- Contenu principal --}}
+        <main class="flex-grow-1">
+            {{-- Messages flash --}}
+            @if(session('success'))
+                <div class="container-fluid mt-3">
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        <i class="fas fa-check-circle me-2"></i>
+                        {{ session('success') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                </div>
+            @endif
 
-            {{-- Contenu principal de la page --}}
+            @if(session('error'))
+                <div class="container-fluid mt-3">
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <i class="fas fa-exclamation-circle me-2"></i>
+                        {{ session('error') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                </div>
+            @endif
+
+            {{-- Contenu de la page --}}
             @yield('content')
         </main>
 
-        {{-- Inclusion du pied de page --}}
+        {{-- Footer --}}
         @include('partials.footer')
     </div>
+<<<<<<< HEAD
 
     {{-- Scripts Bootstrap Local (commenté) --}}
     {{-- <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script> --}}
@@ -296,5 +325,10 @@
             console.log('✅ Dropdowns manuels initialisés:', document.querySelectorAll('[data-bs-toggle="dropdown"]').length);
         });
     </script>
+=======
+    
+    {{-- Scripts spécifiques à la page --}}
+    @stack('scripts')
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
 </body>
 </html>

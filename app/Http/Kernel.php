@@ -67,10 +67,11 @@ class Kernel extends HttpKernel
         
         // Your custom middlewares
         'customer.access' => \App\Http\Middleware\CheckCustomerAccess::class,
-        'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class, // Fixed: Middleware not Middlewares
-        'role' => \Spatie\Permission\Middleware\RoleMiddleware::class, // Fixed: Middleware not Middlewares
+        'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+        'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
         //'block.suspicious.ips' => \App\Http\Middleware\BlockSuspiciousIps::class,
-        // ADD THESE LINES - MAKE SURE THEY EXACTLY MATCH
+        
+        // Security & Audit middlewares
         'audit.access' => \App\Http\Middleware\AuditAccess::class,
         'critical.action.monitor' => \App\Http\Middleware\CriticalActionMonitor::class,
         'role.rate.limit' => \App\Http\Middleware\RoleBasedRateLimit::class,
@@ -78,10 +79,17 @@ class Kernel extends HttpKernel
         'ownership' => \App\Http\Middleware\CheckOwnershipOrPermission::class,
         'time.permission' => \App\Http\Middleware\CheckTimeBasedPermission::class,
 
+<<<<<<< HEAD
         // Ajoutez le middleware SmartStore
         //'smartstore.permission' => \App\Http\Middleware\SmartStorePermissionCheck::class,
         //'ensure.store' => \App\Http\Middleware\EnsureUserHasActiveStore::class,
         //'store.scope' => \App\Http\Middleware\StoreScopeMiddleware::class,
 
+=======
+        // ✅ SmartStore middlewares (DÉCOMMENTÉS)
+        'smartstore.permission' => \App\Http\Middleware\SmartStorePermissionCheck::class,
+        'ensure.store' => \App\Http\Middleware\EnsureUserHasActiveStore::class,
+        'store.scope' => \App\Http\Middleware\StoreScopeMiddleware::class,
+>>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
     ];
 }
