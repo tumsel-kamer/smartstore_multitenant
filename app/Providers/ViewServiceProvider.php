@@ -27,11 +27,7 @@ class ViewServiceProvider extends ServiceProvider
        public function boot()
     {
         // Composer global pour toutes les vues
-<<<<<<< HEAD
-        // View::composer('*', StoreComposer::class);
-=======
         View::composer('*', StoreComposer::class);
->>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
         
         // Composer spécifique pour les formulaires clients
         View::composer(
