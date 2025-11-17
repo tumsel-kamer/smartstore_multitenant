@@ -6,13 +6,16 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Traits\BelongsToStore;
+use App\Models\Scopes\StoreScope;
 use Illuminate\Support\Facades\Auth;
 
 class Expense extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, BelongsToStore;
 
     protected $fillable = [
+        'store_id',
         'user_id',
         'expense_category_id',
         'reference',
@@ -43,6 +46,8 @@ class Expense extends Model
     protected static function boot(): void
     {
         parent::boot();
+        
+        static::addGlobalScope(new StoreScope);
 
         // Automatically set the user_id when creating a new expense.
         static::creating(function ($expense) {

@@ -93,7 +93,7 @@
                         </div>
                         <div class="flex-grow-1 ms-3">
                             <h6 class="text-muted mb-1">Boutique Active</h6>
-                            <p class="mb-0 small text-truncate">{{ $storeName ?? 'Aucune' }}</p>
+                            <p class="mb-0 small text-truncate">{{ $activeStore->name ?? 'Aucune' }}</p>
                         </div>
                     </div>
                 </div>

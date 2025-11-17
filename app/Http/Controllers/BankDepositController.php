@@ -23,12 +23,19 @@ class BankDepositController extends Controller
     public function create()
     {
         $bankAccounts = BankAccount::where('is_active', true)->get();
+        
+        // Vérifier s'il y a au moins un compte bancaire actif
+        if ($bankAccounts->isEmpty()) {
+            return redirect()->route('banking.accounts.index')
+                ->with('warning', 'Veuillez créer au moins un compte bancaire actif avant d\'enregistrer un versement.');
+        }
+        
         return view('banking.deposits.create', compact('bankAccounts'));
     }
 
     public function store(Request $request)
     {
-        // Validation renforcée
+        // Validation renforcée avec messages personnalisés
         $validated = $request->validate([
             'bank_account_id' => 'required|exists:bank_accounts,id',
             'amount' => 'required|numeric|min:0.01|max:999999999.99',
@@ -36,6 +43,22 @@ class BankDepositController extends Controller
             'payment_method' => 'required|string|in:cash,check,transfer,card|max:50',
             'description' => 'nullable|string|max:500',
             'proof_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
+        ], [
+            'bank_account_id.required' => 'Veuillez sélectionner un compte bancaire.',
+            'bank_account_id.exists' => 'Le compte bancaire sélectionné n\'existe pas.',
+            'amount.required' => 'Le montant est obligatoire.',
+            'amount.numeric' => 'Le montant doit être un nombre valide.',
+            'amount.min' => 'Le montant doit être supérieur à 0.',
+            'amount.max' => 'Le montant ne peut pas dépasser 999 999 999,99.',
+            'deposit_date.required' => 'La date du versement est obligatoire.',
+            'deposit_date.date' => 'La date du versement doit être une date valide.',
+            'deposit_date.before_or_equal' => 'La date du versement ne peut pas être dans le futur.',
+            'payment_method.required' => 'Veuillez sélectionner la nature du versement.',
+            'payment_method.in' => 'La nature du versement sélectionnée est invalide.',
+            'description.max' => 'La description ne peut pas dépasser 500 caractères.',
+            'proof_document.file' => 'Le document de preuve doit être un fichier valide.',
+            'proof_document.mimes' => 'Le document de preuve doit être au format PDF, JPG, JPEG, PNG, DOC ou DOCX.',
+            'proof_document.max' => 'Le document de preuve ne peut pas dépasser 5 MB.',
         ]);
 
         try {
@@ -136,6 +159,24 @@ class BankDepositController extends Controller
             'description' => 'nullable|string|max:500',
             'status' => 'required|in:pending,verified,rejected',
             'proof_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
+        ], [
+            'bank_account_id.required' => 'Veuillez sélectionner un compte bancaire.',
+            'bank_account_id.exists' => 'Le compte bancaire sélectionné n\'existe pas.',
+            'amount.required' => 'Le montant est obligatoire.',
+            'amount.numeric' => 'Le montant doit être un nombre valide.',
+            'amount.min' => 'Le montant doit être supérieur à 0.',
+            'amount.max' => 'Le montant ne peut pas dépasser 999 999 999,99.',
+            'deposit_date.required' => 'La date du versement est obligatoire.',
+            'deposit_date.date' => 'La date du versement doit être une date valide.',
+            'deposit_date.before_or_equal' => 'La date du versement ne peut pas être dans le futur.',
+            'payment_method.required' => 'Veuillez sélectionner la nature du versement.',
+            'payment_method.in' => 'La nature du versement sélectionnée est invalide.',
+            'description.max' => 'La description ne peut pas dépasser 500 caractères.',
+            'status.required' => 'Le statut est obligatoire.',
+            'status.in' => 'Le statut sélectionné est invalide.',
+            'proof_document.file' => 'Le document de preuve doit être un fichier valide.',
+            'proof_document.mimes' => 'Le document de preuve doit être au format PDF, JPG, JPEG, PNG, DOC ou DOCX.',
+            'proof_document.max' => 'Le document de preuve ne peut pas dépasser 5 MB.',
         ]);
 
         try {

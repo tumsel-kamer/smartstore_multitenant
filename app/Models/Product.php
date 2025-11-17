@@ -5,14 +5,16 @@ namespace App\Models;
 use App\Enums\ProductStatusEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Traits\BelongsToStore;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Scopes\StoreScope;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Product extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, BelongsToStore;
 
     /**
      * The attributes that are mass assignable.
@@ -20,6 +22,7 @@ class Product extends Model
      * @var array<int, string>
      */
     protected $fillable = [
+        'store_id',
         'name',
         'code',
         'barcode',
@@ -52,6 +55,11 @@ class Product extends Model
         'min_stock_alert' => 'integer',
     ];
 
+    protected static function boot()
+    {
+        parent::boot();
+        static::addGlobalScope(new StoreScope);
+    }
     /**
      * Get the category that owns the product.
      */

@@ -13,14 +13,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Events\CustomerCreated;
 use App\Events\CustomerUpdated;
 use Illuminate\Support\Facades\DB;
+use App\Models\Scopes\StoreScope;
+use App\Traits\BelongsToStore;
 
 class Customer extends Model
 {
-    use HasFactory, SoftDeletes, Notifiable;
+    use HasFactory, SoftDeletes, Notifiable, BelongsToStore;
 
     protected $fillable = [
-        'customer_code',
+        'customer_id',
         'type',
+        'store_id',
         'name',
         'first_name',
         'last_name',
@@ -61,6 +64,8 @@ class Customer extends Model
     protected static function boot()
     {
         parent::boot();
+    
+        static::addGlobalScope(new StoreScope);
         
         static::creating(function ($customer) {
             // Auto-générer le customer_code

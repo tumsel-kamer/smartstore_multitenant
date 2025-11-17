@@ -20,8 +20,6 @@ class Kernel extends HttpKernel
         \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
         \App\Http\Middleware\TrimStrings::class,
         \Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull::class,
-        \App\Http\Middleware\EnsureSessionExists::class,
-        \App\Http\Middleware\DetectElectronMode::class, // ADD THIS LINE
     ];
 
     /**
@@ -34,11 +32,11 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\EncryptCookies::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
+            // \Illuminate\Session\Middleware\AuthenticateSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-            \App\Http\Middleware\VerifyCsrfToken::class, // Fixed: Added missing namespace for SetActiveStore
-            \Illuminate\Routing\Middleware\SubstituteBindings::class, // Fixed: Added missing namespace for SetActiveStore
+            \App\Http\Middleware\VerifyCsrfToken::class,
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\InjectTheme::class,
-            \App\Http\Middleware\SetActiveStore::class,
         ],
 
         'api' => [
@@ -69,10 +67,11 @@ class Kernel extends HttpKernel
         
         // Your custom middlewares
         'customer.access' => \App\Http\Middleware\CheckCustomerAccess::class,
-        'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class, // Fixed: Middleware not Middlewares
-        'role' => \Spatie\Permission\Middleware\RoleMiddleware::class, // Fixed: Middleware not Middlewares
+        'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+        'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
         //'block.suspicious.ips' => \App\Http\Middleware\BlockSuspiciousIps::class,
-        // ADD THESE LINES - MAKE SURE THEY EXACTLY MATCH
+        
+        // Security & Audit middlewares
         'audit.access' => \App\Http\Middleware\AuditAccess::class,
         'critical.action.monitor' => \App\Http\Middleware\CriticalActionMonitor::class,
         'role.rate.limit' => \App\Http\Middleware\RoleBasedRateLimit::class,
@@ -80,7 +79,9 @@ class Kernel extends HttpKernel
         'ownership' => \App\Http\Middleware\CheckOwnershipOrPermission::class,
         'time.permission' => \App\Http\Middleware\CheckTimeBasedPermission::class,
 
-        // Ajoutez le middleware SmartStore
+        // ✅ SmartStore middlewares (DÉCOMMENTÉS)
         'smartstore.permission' => \App\Http\Middleware\SmartStorePermissionCheck::class,
+        'ensure.store' => \App\Http\Middleware\EnsureUserHasActiveStore::class,
+        'store.scope' => \App\Http\Middleware\StoreScopeMiddleware::class,
     ];
 }

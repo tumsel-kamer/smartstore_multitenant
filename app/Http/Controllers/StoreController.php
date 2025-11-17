@@ -3,27 +3,114 @@
 namespace App\Http\Controllers;
 
 use App\Models\Store;
+use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Config;
 
 class StoreController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('can:gerer-parametres-generaux')->except(['index', 'show', 'switch']);
+        $this->middleware('auth');
+        $this->middleware('can:gerer-boutiques')->except(['index', 'show', 'switch', 'apiIndex', 'currentStore']);
     }
 
     /**
-     * Display a listing of the resource.
+     * Liste des magasins (Web)
      */
     public function index()
     {
-        $stores = Store::withCount('users')->paginate(15);
-        return view('stores.index', compact('stores'));
+        $user = auth()->user();
+        
+        if ($user->can('voir-tous-magasins')) {
+            $stores = Store::withCount(['users', 'sales', 'products'])->get();
+        } else {
+            $stores = Store::where('id', $user->store_id)
+                ->withCount(['users', 'sales', 'products'])
+                ->get();
+        }
+        
+        // ✅ Récupérer le nom du magasin actif depuis config/store.php
+        $storeName = Config::get('store.name', 'SmartStore');
+        
+        return view('stores.index', compact('stores', 'storeName'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Liste des magasins (API)
+     */
+    public function apiIndex()
+    {
+        $user = auth()->user();
+        
+        if ($user->can('voir-tous-magasins')) {
+            $stores = Store::withCount(['users', 'sales', 'products'])->get();
+        } else {
+            $stores = Store::where('id', $user->store_id)
+                ->withCount(['users', 'sales', 'products'])
+                ->get();
+        }
+        
+        return response()->json([
+            'stores' => $stores,
+            'current_store_id' => $user->store_id,
+        ]);
+    }
+
+    /**
+     * Magasin actuel de l'utilisateur (API)
+     */
+    public function currentStore()
+    {
+        $user = auth()->user();
+        $store = $user->store;
+        
+        if (!$store) {
+            return response()->json([
+                'error' => 'Aucun magasin attribué à cet utilisateur'
+            ], 404);
+        }
+        
+        return response()->json([
+            'store' => $store->load(['users', 'settings']),
+            'stats' => [
+                'sales_count' => $store->sales()->count(),
+                'products_count' => $store->products()->count(),
+                'customers_count' => $store->customers()->count(),
+                'users_count' => $store->users()->count(),
+            ]
+        ]);
+    }
+
+    /**
+     * Afficher un magasin
+     */
+    public function show(Store $store)
+    {
+        $user = auth()->user();
+        
+        // Vérifier si l'utilisateur peut voir ce magasin
+        if (!$user->can('voir-tous-magasins') && $user->store_id !== $store->id) {
+            abort(403, 'Vous n\'avez pas accès à ce magasin.');
+        }
+        
+        $store->load(['users', 'settings']);
+        
+        $stats = [
+            'sales_today' => $store->sales()->whereDate('created_at', today())->count(),
+            'sales_month' => $store->sales()->whereMonth('created_at', now()->month)->count(),
+            'products_count' => $store->products()->count(),
+            'customers_count' => $store->customers()->count(),
+            'low_stock_products' => $store->products()->where('quantity', '<=', 5)->count(),
+        ];
+        
+        return view('stores.show', compact('store', 'stats'));
+    }
+
+    /**
+     * Formulaire de création
      */
     public function create()
     {
@@ -31,45 +118,66 @@ class StoreController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Enregistrer un nouveau magasin
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'logo' => 'nullable|image|mimes:jpg,jpeg,png,svg|max:2048',
-            'address' => 'nullable|string',
-            'phone' => 'nullable|string|max:50',
+            'address' => 'nullable|string|max:500',
+            'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
-            'currency' => 'required|string|max:10',
-            'currency_symbol' => 'required|string|max:10',
-            'tax_rate' => 'required|numeric|min:0|max:100',
-            'timezone' => 'required|string',
+            'tax_rate' => 'nullable|numeric|min:0|max:100',
+            'tax_number' => 'nullable|string|max:100',
+            'registration_number' => 'nullable|string|max:100',
+            'logo' => 'nullable|image|max:2048',
+            'currency' => 'nullable|string|max:3',
+            'currency_symbol' => 'nullable|string|max:10',
+            'receipt_header' => 'nullable|string|max:1000',
+            'receipt_footer' => 'nullable|string|max:1000',
             'is_active' => 'boolean',
         ]);
 
-        // Gérer l'upload du logo
-        if ($request->hasFile('logo')) {
-            $validated['logo'] = $request->file('logo')->store('logos', 'public');
+        try {
+            DB::beginTransaction();
+
+            // Upload du logo
+            if ($request->hasFile('logo')) {
+                $logoPath = $request->file('logo')->store('stores/logos', 'public');
+                $validated['logo'] = 'storage/' . $logoPath;
+            }
+
+            $store = Store::create($validated);
+
+            // Créer les paramètres par défaut
+            $defaultSettings = [
+                ['key' => 'low_stock_threshold', 'value' => '5', 'type' => 'integer'],
+                ['key' => 'auto_print_receipt', 'value' => 'false', 'type' => 'boolean'],
+                ['key' => 'receipt_copies', 'value' => '1', 'type' => 'integer'],
+                ['key' => 'enable_barcode_scanner', 'value' => 'true', 'type' => 'boolean'],
+                ['key' => 'default_payment_method', 'value' => 'cash', 'type' => 'string'],
+            ];
+
+            foreach ($defaultSettings as $setting) {
+                $store->settings()->create($setting);
+            }
+
+            DB::commit();
+
+            return redirect()->route('stores.show', $store)
+                ->with('success', 'Magasin créé avec succès!');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Erreur création magasin: ' . $e->getMessage());
+            
+            return back()->withInput()
+                ->with('error', 'Erreur lors de la création du magasin: ' . $e->getMessage());
         }
-
-        Store::create($validated);
-
-        return redirect()->route('stores.index')
-            ->with('success', 'Boutique créée avec succès.');
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(Store $store)
-    {
-        $store->load('users');
-        return view('stores.show', compact('store'));
-    }
-
-    /**
-     * Show the form for editing the specified resource.
+     * Formulaire d'édition
      */
     public function edit(Store $store)
     {
@@ -77,68 +185,239 @@ class StoreController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Mettre à jour un magasin
      */
     public function update(Request $request, Store $store)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'logo' => 'nullable|image|mimes:jpg,jpeg,png,svg|max:2048',
-            'address' => 'nullable|string',
-            'phone' => 'nullable|string|max:50',
+            'address' => 'nullable|string|max:500',
+            'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
-            'currency' => 'required|string|max:10',
-            'currency_symbol' => 'required|string|max:10',
-            'tax_rate' => 'required|numeric|min:0|max:100',
-            'timezone' => 'required|string',
+            'tax_rate' => 'nullable|numeric|min:0|max:100',
+            'tax_number' => 'nullable|string|max:100',
+            'registration_number' => 'nullable|string|max:100',
+            'logo' => 'nullable|image|max:2048',
+            'currency' => 'nullable|string|max:3',
+            'currency_symbol' => 'nullable|string|max:10',
+            'receipt_header' => 'nullable|string|max:1000',
+            'receipt_footer' => 'nullable|string|max:1000',
             'is_active' => 'boolean',
         ]);
 
-        // Gérer l'upload du nouveau logo
-        if ($request->hasFile('logo')) {
-            // Supprimer l'ancien logo
-            if ($store->logo && Storage::disk('public')->exists($store->logo)) {
-                Storage::disk('public')->delete($store->logo);
+        try {
+            // Upload du nouveau logo
+            if ($request->hasFile('logo')) {
+                // Supprimer l'ancien logo
+                if ($store->logo && file_exists(public_path($store->logo))) {
+                    unlink(public_path($store->logo));
+                }
+                
+                $logoPath = $request->file('logo')->store('stores/logos', 'public');
+                $validated['logo'] = 'storage/' . $logoPath;
             }
-            $validated['logo'] = $request->file('logo')->store('logos', 'public');
+
+            $store->update($validated);
+
+            return redirect()->route('stores.show', $store)
+                ->with('success', 'Magasin mis à jour avec succès!');
+
+        } catch (\Exception $e) {
+            Log::error('Erreur mise à jour magasin: ' . $e->getMessage());
+            
+            return back()->withInput()
+                ->with('error', 'Erreur lors de la mise à jour: ' . $e->getMessage());
         }
-
-        $store->update($validated);
-
-        return redirect()->route('stores.index')
-            ->with('success', 'Boutique mise à jour avec succès.');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Supprimer un magasin
      */
     public function destroy(Store $store)
     {
-        // Vérifier qu'aucun utilisateur n'est lié à cette boutique
-        if ($store->users()->count() > 0) {
+        try {
+            // Vérifier s'il y a des utilisateurs
+            if ($store->users()->count() > 0) {
+                return back()->with('error', 'Impossible de supprimer ce magasin car des utilisateurs y sont rattachés.');
+            }
+
+            // Vérifier s'il y a des données
+            if ($store->sales()->count() > 0 || $store->products()->count() > 0) {
+                return back()->with('error', 'Impossible de supprimer ce magasin car il contient des données.');
+            }
+
+            // Supprimer le logo
+            if ($store->logo && file_exists(public_path($store->logo))) {
+                unlink(public_path($store->logo));
+            }
+
+            $store->delete();
+
             return redirect()->route('stores.index')
-                ->with('error', 'Impossible de supprimer cette boutique car des utilisateurs y sont associés.');
+                ->with('success', 'Magasin supprimé avec succès!');
+
+        } catch (\Exception $e) {
+            Log::error('Erreur suppression magasin: ' . $e->getMessage());
+            
+            return back()->with('error', 'Erreur lors de la suppression: ' . $e->getMessage());
         }
-
-        $store->delete();
-
-        return redirect()->route('stores.index')
-            ->with('success', 'Boutique supprimée avec succès.');
     }
 
     /**
-     * Switch the active store for the current user.
+     * Changer de magasin actif
      */
-    public function switch(Store $store)
+    public function switch(Request $request, Store $store)
     {
-        if (!$store->is_active) {
+        try {
+            $user = auth()->user();
+            
+            // Vérifier si l'utilisateur a accès à ce magasin
+            if (!$user->can('voir-tous-magasins') && $user->store_id !== $store->id) {
+                return response()->json([
+                    'error' => 'Vous n\'avez pas accès à ce magasin.'
+                ], 403);
+            }
+
+            // Mettre à jour le magasin de l'utilisateur
+            $user->update(['store_id' => $store->id]);
+
+            // Réponse selon le type de requête
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Magasin changé avec succès',
+                    'store' => $store,
+                ]);
+            }
+
             return redirect()->back()
-                ->with('error', 'Cette boutique est inactive.');
+                ->with('success', "Vous êtes maintenant sur le magasin: {$store->name}");
+
+        } catch (\Exception $e) {
+            Log::error('Erreur changement magasin: ' . $e->getMessage());
+            
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'error' => 'Erreur lors du changement de magasin'
+                ], 500);
+            }
+            
+            return back()->with('error', 'Erreur lors du changement de magasin');
+        }
+    }
+
+    /**
+     * Synchroniser depuis .env
+     */
+    public function syncFromEnv()
+    {
+        try {
+            $storeName = env('STORE_NAME');
+            $storeLogo = env('STORE_LOGO');
+
+            if (!$storeName) {
+                return back()->with('error', 'STORE_NAME non défini dans .env');
+            }
+
+            // Trouver ou créer le magasin
+            $store = Store::firstOrCreate(
+                ['name' => $storeName],
+                [
+                    'logo' => $storeLogo,
+                    'is_active' => true,
+                    'tax_rate' => config('app.tax_rate', 19.25),
+                ]
+            );
+
+            return back()->with('success', "Magasin '{$store->name}' synchronisé avec succès!");
+
+        } catch (\Exception $e) {
+            Log::error('Erreur sync .env: ' . $e->getMessage());
+            return back()->with('error', 'Erreur lors de la synchronisation');
+        }
+    }
+
+    /**
+     * Stats globales de tous les magasins (Admin)
+     */
+    public function getStats()
+    {
+        $this->authorize('voir-tous-magasins');
+
+        $stores = Store::withCount(['users', 'sales', 'products', 'customers'])->get();
+
+        $stats = $stores->map(function ($store) {
+            return [
+                'id' => $store->id,
+                'name' => $store->name,
+                'users_count' => $store->users_count,
+                'sales_count' => $store->sales_count,
+                'products_count' => $store->products_count,
+                'customers_count' => $store->customers_count,
+                'sales_today' => $store->sales()->whereDate('created_at', today())->count(),
+                'revenue_today' => $store->sales()->whereDate('created_at', today())->sum('total_amount'),
+                'revenue_month' => $store->sales()->whereMonth('created_at', now()->month)->sum('total_amount'),
+            ];
+        });
+
+        return response()->json(['stats' => $stats]);
+    }
+
+    /**
+     * Stats d'un magasin spécifique
+     */
+    public function getStoreStats(Store $store)
+    {
+        $user = auth()->user();
+        
+        if (!$user->can('voir-tous-magasins') && $user->store_id !== $store->id) {
+            return response()->json(['error' => 'Accès refusé'], 403);
         }
 
-        auth()->user()->update(['store_id' => $store->id]); // Fixed: The method 'user()' was not called on the 'auth()' helper.
+        return response()->json([
+            'store' => $store,
+            'stats' => [
+                'sales_today' => $store->sales()->whereDate('created_at', today())->count(),
+                'sales_month' => $store->sales()->whereMonth('created_at', now()->month)->count(),
+                'revenue_today' => $store->sales()->whereDate('created_at', today())->sum('total_amount'),
+                'revenue_month' => $store->sales()->whereMonth('created_at', now()->month)->sum('total_amount'),
+                'products_count' => $store->products()->count(),
+                'customers_count' => $store->customers()->count(),
+                'low_stock_products' => $store->products()->where('quantity', '<=', 5)->count(),
+            ]
+        ]);
+    }
 
-        return redirect()->route('dashboard')
-            ->with('success', "Vous êtes maintenant sur la boutique : {$store->name}");
+    /**
+     * Afficher les paramètres d'un magasin
+     */
+    public function settings(Store $store)
+    {
+        $store->load('settings');
+        return view('stores.settings', compact('store'));
+    }
+
+    /**
+     * Mettre à jour les paramètres d'un magasin
+     */
+    public function updateSettings(Request $request, Store $store)
+    {
+        $validated = $request->validate([
+            'settings' => 'required|array',
+            'settings.*.key' => 'required|string',
+            'settings.*.value' => 'required',
+        ]);
+
+        try {
+            foreach ($validated['settings'] as $setting) {
+                $store->setSetting($setting['key'], $setting['value']);
+            }
+
+            return back()->with('success', 'Paramètres mis à jour avec succès!');
+
+        } catch (\Exception $e) {
+            Log::error('Erreur update settings: ' . $e->getMessage());
+            return back()->with('error', 'Erreur lors de la mise à jour des paramètres');
+        }
     }
 }
