@@ -20,7 +20,6 @@ class StoreComposer
      */
     public function compose(View $view)
     {
-<<<<<<< HEAD
         // ✅ IMPORTANT : Ne charger que pour les requêtes web ET les utilisateurs authentifiés
         if (app()->runningInConsole() || !Auth::check()) {
             // Fournir des valeurs par défaut pour les pages publiques (login, etc.)
@@ -30,10 +29,6 @@ class StoreComposer
                 'currencySymbol' => 'FCFA',
                 'activeStore' => null,
             ]);
-=======
-        // Ne charger que pour les requêtes web, pas pour les commandes console
-        if (app()->runningInConsole()) {
->>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
             return;
         }
 
@@ -49,15 +44,12 @@ class StoreComposer
                     'storeLogo' => $settings['store_logo'] ?? null,
                     'currencySymbol' => $settings['currency_symbol'] ?? 'FCFA',
                 ]);
-<<<<<<< HEAD
             } else {
                 $view->with([
                     'storeName' => config('app.name', 'SmartStore'),
                     'storeLogo' => null,
                     'currencySymbol' => 'FCFA',
                 ]);
-=======
->>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
             }
         } catch (\Exception $e) {
             Log::error("Erreur chargement settings: " . $e->getMessage());
@@ -71,7 +63,6 @@ class StoreComposer
         // 2. Charger le magasin actif de l'utilisateur connecté
         $user = Auth::user();
         if ($user && $user->store_id) {
-<<<<<<< HEAD
             try {
                 $activeStore = Store::find($user->store_id);
                 $view->with('activeStore', $activeStore);
@@ -79,10 +70,6 @@ class StoreComposer
                 Log::error("Erreur chargement store: " . $e->getMessage());
                 $view->with('activeStore', null);
             }
-=======
-            $activeStore = Store::find($user->store_id);
-            $view->with('activeStore', $activeStore);
->>>>>>> f515b8e93d99ee6217ebedcc56c374684590537c
         } else {
             $view->with('activeStore', null);
         }

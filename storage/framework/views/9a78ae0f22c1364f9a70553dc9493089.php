@@ -1,25 +1,15 @@
 <!-- Header Navigation -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark" id="main-navbar">
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container-fluid">
         <a class="navbar-brand fw-bold d-flex align-items-center" href="<?php echo e(route('dashboard')); ?>">
-            <?php if($storeLogo && file_exists(public_path($storeLogo))): ?>
-                <img src="<?php echo e(asset($storeLogo)); ?>" 
-                    alt="<?php echo e($storeName); ?>" 
-                    style="max-height: 40px; max-width: 150px; object-fit: contain;" 
-                    class="me-2"
-                    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
-                <span style="display: none;"><?php echo e($storeName); ?></span>
+            <?php if($storeLogo): ?>
+                <img src="<?php echo e(asset($storeLogo)); ?>" alt="<?php echo e($storeName ?? 'Logo'); ?>" style="max-height: 50px;" class="me-2">
+                <span><?php echo e($storeName ?? 'SmartStore'); ?></span>
             <?php else: ?>
-                <i class="fas fa-store me-2"></i>
-                <span><?php echo e($storeName); ?></span>
+                <i class="fas fa-store me-2"></i><?php echo e($storeName ?? 'SmartStore'); ?>
+
             <?php endif; ?>
         </a>
-        
-        <!-- Badge du magasin actif -->
-        <span class="badge bg-info ms-2" title="Magasin actif">
-            <i class="fas fa-store me-1"></i><?php echo e($storeName); ?>
-
-        </span>
 
         <!-- Indicateur Electron (visible uniquement en mode Electron) -->
         <span class="badge bg-success ms-2 electron-indicator" style="display: none;">
@@ -29,14 +19,11 @@
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
-
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <!-- 1. Tableau de bord -->
-                <li class="nav-item">
+                <!-- <li class="nav-item">
                     <a class="nav-link <?php echo e(Route::is('dashboard') ? 'active' : ''); ?>" href="<?php echo e(route('dashboard')); ?>">
-                        <span class="badge bg-primary me-2"><i class="fas fa-tachometer-alt"></i></span>
-                        Tableau de bord
+                        <i class="fas fa-tachometer-alt me-1"></i>Dashboard
                     </a>
                 </li>
 
@@ -115,7 +102,7 @@
                         <li><a class="dropdown-item" href="<?php echo e(route('banking.accounts.index')); ?>"><i class="fas fa-piggy-bank me-2"></i>Comptes bancaires</a></li>
                         <?php endif; ?>
 
-                        <!-- RECOUVREMENT / CRÉANCES -->
+                        <!-- 🆕 RECOUVREMENT / CRÉANCES -->
                         <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('voir-creances')): ?>
                         <li><hr class="dropdown-divider"></li>
                         <li class="dropdown dropend">
@@ -176,12 +163,14 @@
                         <li><a class="dropdown-item" href="<?php echo e(route('expenses.create')); ?>"><i class="fas fa-plus me-2"></i>Ajouter une dépense</a></li>
                         <li><a class="dropdown-item" href="<?php echo e(route('expenses.index')); ?>"><i class="fas fa-list me-2"></i>Liste des dépenses</a></li>
                         <li><a class="dropdown-item" href="<?php echo e(route('expense-categories.index')); ?>"><i class="fas fa-tags me-2"></i>Catégories dépenses</a></li>
+                        
+                        
                     </ul>
                 </li>
 
                 <!-- 5. Rapports & Admin -->
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle <?php echo e(Route::is('reports.*', 'admin.*', 'stores.*') ? 'active' : ''); ?>" 
+                    <a class="nav-link dropdown-toggle <?php echo e(Route::is('reports.*', 'admin.*') ? 'active' : ''); ?>" 
                     href="#" 
                     data-bs-toggle="dropdown">
                         <span class="badge bg-danger me-2"><i class="fas fa-chart-bar"></i></span>
@@ -305,21 +294,95 @@
                         <?php endif; ?>
                     </ul>
                 </li>
-            </ul>
+
+                <!-- CSS personnalisé pour les sous-menus imbriqués -->
+                <style>
+                /* Sous-menus déroulants sur la droite */
+                .dropdown-menu .dropdown-menu {
+                    top: 0;
+                    left: 100%;
+                    margin-top: -1px;
+                }
+
+                /* Hover sur les sous-menus */
+                .dropdown-menu .dropdown-item:hover {
+                    background-color: #f8f9fa;
+                }
+
+                /* Flèche pour indiquer sous-menu */
+                .dropdown-menu .dropdown-toggle::after {
+                    float: right;
+                    margin-top: 8px;
+                }
+
+                /* Amélioration mobile */
+                @media (max-width: 991px) {
+                    .dropdown-menu .dropdown-menu {
+                        position: static;
+                        left: 0;
+                        padding-left: 20px;
+                        box-shadow: none;
+                        border: none;
+                    }
+                }
+                </style>
+
+                <!-- Script pour gérer les sous-menus imbriqués -->
+                <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Gérer les sous-menus sur desktop
+                    const dropdowns = document.querySelectorAll('.dropdown-menu .dropdown');
+                    
+                    dropdowns.forEach(dropdown => {
+                        dropdown.addEventListener('mouseenter', function() {
+                            if (window.innerWidth > 991) {
+                                const submenu = this.querySelector('.dropdown-menu');
+                                if (submenu) {
+                                    submenu.classList.add('show');
+                                }
+                            }
+                        });
+                        
+                        dropdown.addEventListener('mouseleave', function() {
+                            if (window.innerWidth > 991) {
+                                const submenu = this.querySelector('.dropdown-menu');
+                                if (submenu) {
+                                    submenu.classList.remove('show');
+                                }
+                            }
+                        });
+                        
+                        // Gérer le clic pour mobile
+                        const toggle = dropdown.querySelector('.dropdown-toggle');
+                        if (toggle) {
+                            toggle.addEventListener('click', function(e) {
+                                if (window.innerWidth <= 991) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    const submenu = this.nextElementSibling;
+                                    if (submenu) {
+                                        submenu.classList.toggle('show');
+                                    }
+                                }
+                            });
+                        }
+                    });
+                });
+                </script>
             
             <!-- Menu utilisateur -->
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <?php echo $__env->make('components.avatar', ['user' => auth()->user(), 'size' => 'sm', 'classes' => 'me-2'], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-                        <span><?php echo e(Auth::user()->name ?? 'Guest'); ?></span>
+                    <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-user-circle me-1"></i><?php echo e(Auth::user()->name ?? 'Guest'); ?>
+
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li><a class="dropdown-item" href="<?php echo e(route('settings.index')); ?>"><i class="fas fa-cog me-2"></i>Paramètres</a></li>
-                        <li><a class="dropdown-item" href="<?php echo e(route('profile.edit')); ?>"><i class="fas fa-user me-2"></i>Mon Profil</a></li>
+                        <li><a class="dropdown-item" href="<?php echo e(route('profile.edit')); ?>"><i class="fas fa-user me-2"></i>Profil</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li>
-                            <form method="POST" action="<?php echo e(route('logout')); ?>" id="logout-form">
+                            <form method="POST" action="<?php echo e(route('logout')); ?>">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="dropdown-item">
                                     <i class="fas fa-sign-out-alt me-2"></i>Déconnexion
@@ -336,6 +399,7 @@
 <!-- Script pour détecter mode Electron -->
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Afficher l'indicateur Electron si en mode desktop
     if (window.isElectron || (typeof window.electron !== 'undefined' && window.electron.isElectron)) {
         const indicator = document.querySelector('.electron-indicator');
         if (indicator) {
@@ -343,28 +407,5 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         console.log('🖥️ Mode Electron détecté');
     }
-});
-</script>
-<!-- Support des dropdowns imbriqués dans Bootstrap 5 -->
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Activer tous les dropdowns imbriqués
-    const dropdowns = document.querySelectorAll('.dropdown-menu .dropdown');
-    
-    dropdowns.forEach(dropdown => {
-        dropdown.addEventListener('mouseenter', function() {
-            const menu = this.querySelector('.dropdown-menu');
-            if (menu) {
-                menu.classList.add('show');
-            }
-        });
-        
-        dropdown.addEventListener('mouseleave', function() {
-            const menu = this.querySelector('.dropdown-menu');
-            if (menu) {
-                menu.classList.remove('show');
-            }
-        });
-    });
 });
 </script><?php /**PATH C:\xampp\htdocs\smartstore\resources\views/partials/header.blade.php ENDPATH**/ ?>
